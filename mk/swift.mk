@@ -17,7 +17,7 @@ ifneq (,$(findstring CommandLineTools,$(DEV_DIR)))
                          -Xswiftc -F -Xswiftc $(TESTING_FW) -Xlinker -rpath -Xlinker $(TESTING_FW)
 endif
 
-.PHONY: swift-build swift-test app run test-e2e icon
+.PHONY: swift-build swift-test app dev run test-e2e icon
 ifneq ($(strip $(MODE)),release)
 $(BUILD)/release/libhyprcore.a: FORCE
 	$(MAKE) MODE=release core
@@ -31,7 +31,8 @@ swift-build: $(BUILD)/release/libhyprcore.a    ## build all Swift products
 swift-test: $(BUILD)/release/libhyprcore.a     ## run Swift Testing suites (FakeAX, coordinator)
 	swift test --package-path $(SWIFT_PKG) $(SWIFT_LINK) $(SWIFT_TESTING_FLAGS) $(SWIFT_TEST_ARGS)
 
-app: swift-build                               ## assemble + sign build/hyprMac.app (ad-hoc, or the local identity from make sign-identity)
+app: $(BUILD)/release/libhyprcore.a            ## assemble + sign build/hyprMac.app (ad-hoc, or the local identity from make sign-identity)
+	swift build --package-path $(SWIFT_PKG) -c $(SWIFT_CONF) $(SWIFT_LINK) --product hyprMac
 	@BIN=$$(swift build --package-path $(SWIFT_PKG) -c $(SWIFT_CONF) $(SWIFT_LINK) --show-bin-path); \
 	rm -rf $(APP_BUNDLE); \
 	mkdir -p $(APP_BUNDLE)/Contents/MacOS $(APP_BUNDLE)/Contents/Resources/scripts/lib; \
@@ -54,6 +55,9 @@ icon:                                          ## rebuild Assets.car + AppIcon.i
 run: app                                       ## run the app from build/ (foreground, logs to terminal)
 	$(APP_BUNDLE)/Contents/MacOS/hyprMac
 
-test-e2e: app                                  ## real-macOS end-to-end tests (needs Accessibility)
+dev:                                           ## quick local loop: debug build, install and reload (a few seconds after a small edit)
+	$(MAKE) update SWIFT_CONF=debug
+
+test-e2e: app swift-build                      ## real-macOS end-to-end tests (needs Accessibility)
 	@BIN=$$(swift build --package-path $(SWIFT_PKG) -c $(SWIFT_CONF) $(SWIFT_LINK) --show-bin-path); \
 	$$BIN/hyprmac-e2e --app $(abspath $(APP_BUNDLE)) --fixture $$BIN/hyprmac-fixture $(E2E_ARGS)

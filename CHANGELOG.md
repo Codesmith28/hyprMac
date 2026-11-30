@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 📥 **One-line install**: `curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh`.
 - ⌨️ **`hyprmac` command**: `--update`, `--uninstall`, `--reload`.
 
+### 🔄 Changed
+- ⚡ **`make dev`**: a debug build that installs and reloads in a few seconds after a small edit. `make app` now builds only the app.
+
 ---
 
 ## [0.3.1] - 2026-11-30
