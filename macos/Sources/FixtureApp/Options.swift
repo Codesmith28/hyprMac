@@ -77,13 +77,9 @@ struct FixtureOptions {
             case "--windows": o.windows = try int(a)
             case "--title": o.title = try value(a)
             case "--min-size":
-                let v = try value(a)
-                let parts = v.split(separator: "@", maxSplits: 1).map(String.init)
-                o.minSize = try parseSize(a, parts[0])
-                if parts.count == 2 {
-                    guard let idx = Int(parts[1]), idx >= 0 else { throw OptionError("\(a): bad index in '\(v)'") }
-                    o.minSizeIndex = idx
-                }
+                let (size, index) = try parseSizeAndIndex(a, try value(a))
+                o.minSize = size
+                if let index { o.minSizeIndex = index }
             case "--non-resizable": o.nonResizableAll = true
             case "--non-resizable-at": o.nonResizableIndices.insert(try int(a))
             case "--tabs": o.tabs = try int(a)
@@ -101,15 +97,8 @@ struct FixtureOptions {
             case "--fullscreen-after": o.fullscreenAfter = try double(a, try value(a))
             case "--stagger": o.staggerMS = try int(a)
             case "--size":
-                let v = try value(a)
-                let parts = v.split(separator: "@", maxSplits: 1).map(String.init)
-                let size = try parseSize(a, parts[0])
-                if parts.count == 2 {
-                    guard let idx = Int(parts[1]), idx >= 0 else { throw OptionError("\(a): bad index in '\(v)'") }
-                    o.windowSizes[idx] = size
-                } else {
-                    o.windowSize = size
-                }
+                let (size, index) = try parseSizeAndIndex(a, try value(a))
+                if let index { o.windowSizes[index] = size } else { o.windowSize = size }
             case "--titlebar":
                 let v = try value(a)
                 guard let t = TitlebarStyle(rawValue: v) else {
@@ -148,6 +137,15 @@ enum TitlebarStyle: String {
 struct OptionError: Error, CustomStringConvertible {
     let description: String
     init(_ d: String) { description = d }
+}
+
+/// `WxH` or `WxH@I`.
+private func parseSizeAndIndex(_ flag: String, _ v: String) throws -> (size: CGSize, index: Int?) {
+    let parts = v.split(separator: "@", maxSplits: 1).map(String.init)
+    let size = try parseSize(flag, parts[0])
+    guard parts.count == 2 else { return (size, nil) }
+    guard let idx = Int(parts[1]), idx >= 0 else { throw OptionError("\(flag): bad index in '\(v)'") }
+    return (size, idx)
 }
 
 private func parseSize(_ flag: String, _ s: String) throws -> CGSize {
