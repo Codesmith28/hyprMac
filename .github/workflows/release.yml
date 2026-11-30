@@ -6,6 +6,8 @@ name: Release
 #     in the same run builds, zips and publishes it. (A tag pushed with the default GITHUB_TOKEN
 #     would not start another workflow, so the release runs here instead.)
 #  2. Push a tag like v0.3.0 yourself. The `release` job runs on that tag.
+# Tests are not repeated here: CI already ran them on the PR and on the merge commit on main.
+# Only the checks and the build that need macOS run on a macOS runner (10x minutes).
 on:
   push:
     tags: ["v*"]
@@ -26,8 +28,8 @@ jobs:
       github.event_name == 'pull_request' && github.event.pull_request.merged == true &&
       github.event.pull_request.base.ref == 'main' &&
       startsWith(github.event.pull_request.head.ref, 'release/v')
-    runs-on: macos-15
-    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     env:
@@ -41,7 +43,7 @@ jobs:
       - name: Check the branch, Info.plist and CHANGELOG agree
         run: |
           VERSION="${BRANCH#release/v}"
-          PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' macos/Resources/Info.plist)"
+          PLIST_VERSION="$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleShortVersionString"])' macos/Resources/Info.plist)"
           if [ "$VERSION" != "$PLIST_VERSION" ]; then
             echo "::error::branch $BRANCH is version $VERSION but Info.plist says $PLIST_VERSION"
             exit 1
@@ -76,13 +78,18 @@ jobs:
     # Tag pushes run directly. Merged release PRs run once the `tag` job has succeeded.
     if: always() && (github.event_name == 'push' || needs.tag.result == 'success')
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 25
     env:
       TAG: ${{ github.event_name == 'push' && github.ref_name || needs.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'push' && github.ref || format('refs/tags/{0}', needs.tag.outputs.tag) }}
+
+      - uses: actions/cache@v6
+        with:
+          path: third_party/lua-5.4.7
+          key: lua-${{ hashFiles('scripts/fetch_lua.sh') }}
 
       - name: Check the tag matches the app version
         run: |
@@ -96,9 +103,6 @@ jobs:
 
       - name: Release notes from CHANGELOG.md
         run: scripts/release/notes.sh "$VERSION" --sha256 pending >/dev/null
-
-      - name: Test
-        run: make test
 
       - name: Build (ad-hoc signed)
         env:
