@@ -97,7 +97,7 @@ public:
     hm_status relayout(SpaceId space, Plan &out);
     hm_status report_min_size(WindowId w, double min_w, double min_h);
     hm_status swap(WindowId a, WindowId b, Plan &out);
-    // The user resized `w` to `desired`: move the adjacent split boundaries (see engine.cpp) and
+    // The user resized `w` to `desired`: move the adjacent split boundaries (see engine_resize.cpp) and
     // return the plan for the window's space. HM_ERR_UNKNOWN_WINDOW unless `w` is a tiled leaf.
     hm_status resize(WindowId w, const Rect &desired, Plan &out);
     // Keyboard actions; each returns the plan for the affected space.
@@ -135,12 +135,16 @@ private:
     LayoutResult layout(const Space &space, bool smart = true) const;
     Config effective_config(const Space &space, bool smart) const;
     MinSize subtree_min(const Node *n, double gap) const;
+    double clamp_to_child_mins(const Node *split, bool vertical, double avail, double gap, double l1) const;
+    Space *tiled_space(WindowId w); // space whose tree holds w, or nullptr
     void make_plan(Space &space, Plan &out);
     void restore(Space &space, WindowId w, const Snapshot &s, const std::unordered_set<WindowId> &pending);
     void dwindle_insert(Space &space, WindowId w, const Snapshot &s, const std::unordered_set<WindowId> &pending);
     WindowId choose_target(const Space &space, const Snapshot &s,
                            const std::unordered_set<WindowId> &pending) const;
     void drop_if_untracked(WindowId w);
+    void remove_absent_windows(Space &space, const Snapshot &s);
+    void sort_window_states(const Snapshot &s, std::vector<WindowId> &restores, std::vector<WindowId> &inserts);
 
     Config cfg_;
     bool smart_gaps_ = false;

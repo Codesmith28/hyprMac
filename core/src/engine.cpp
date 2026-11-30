@@ -11,8 +11,6 @@ namespace hypr {
 
 namespace {
 
-bool valid_min(double v) { return is_valid_scalar(v); }
-
 // Per axis: a positive value replaces the stored one, 0 (or negative) means
 // "unknown on this axis" and keeps it. The executor reports only the axis
 // that overflowed, so a later report must not erase the other axis.
@@ -53,6 +51,41 @@ bool pairwise_precedes(const Rect &a, std::size_t a_idx,
     return a_idx > b_idx;
 }
 
+// Insertion order for the first fill of an empty space: each window scores one point per other
+// window it precedes on screen, and the highest score goes in first, so the dwindle follows the
+// arrangement the user already has.
+std::vector<WindowId> insertion_order_by_position(const std::vector<WindowId> &inserts,
+                                                  const std::vector<WindowInfo> &windows) {
+    std::unordered_map<WindowId, Rect> frames;
+    frames.reserve(windows.size());
+    for (const WindowInfo &w : windows) frames.emplace(w.id, w.frame);
+
+    const std::size_t n = inserts.size();
+    std::vector<int> scores(n, 0);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            if (i != j && pairwise_precedes(frames[inserts[i]], i, frames[inserts[j]], j)) scores[i]++;
+
+    std::vector<std::size_t> order(n);
+    for (std::size_t i = 0; i < n; ++i) order[i] = i;
+    std::sort(order.begin(), order.end(), [&](std::size_t i, std::size_t j) {
+        if (scores[i] != scores[j]) return scores[i] > scores[j];
+        return i > j;
+    });
+
+    std::vector<WindowId> out;
+    out.reserve(n);
+    for (std::size_t idx : order) out.push_back(inserts[idx]);
+    return out;
+}
+
+void equalize_splits(LayoutTree &tree, const Node *n, double ratio) {
+    if (n->is_leaf()) return;
+    tree.set_ratio(n, ratio);
+    equalize_splits(tree, n->child[0].get(), ratio);
+    equalize_splits(tree, n->child[1].get(), ratio);
+}
+
 } // namespace
 
 Engine::Engine(const Config &cfg) : cfg_(cfg) {}
@@ -69,7 +102,7 @@ hm_status Engine::validate(const Snapshot &s) {
         if (w.id == 0) return HM_ERR_INVALID_ARGUMENT;
         if (static_cast<unsigned>(w.state) > static_cast<unsigned>(WindowState::Hidden))
             return HM_ERR_INVALID_ARGUMENT;
-        if (!is_valid_rect(w.frame) || !valid_min(w.min_w) || !valid_min(w.min_h)) return HM_ERR_INVALID_ARGUMENT;
+        if (!is_valid_rect(w.frame) || !is_valid_scalar(w.min_w) || !is_valid_scalar(w.min_h)) return HM_ERR_INVALID_ARGUMENT;
     }
     return HM_OK;
 }
@@ -124,6 +157,11 @@ void Engine::make_plan(Space &space, Plan &out) {
     out = std::move(p);
 }
 
+Space *Engine::tiled_space(WindowId w) {
+    const SpaceId sid = model_.tree_space_of(w);
+    return sid ? model_.find_space(sid) : nullptr;
+}
+
 void Engine::drop_if_untracked(WindowId w) {
     if (model_.space_of(w) == 0) mins_.erase(w);
 }
@@ -169,6 +207,53 @@ void Engine::restore(Space &space, WindowId w, const Snapshot &s, const std::uno
     dwindle_insert(space, w, s, pending);
 }
 
+// Tree windows absent from the snapshot are gone for good.
+void Engine::remove_absent_windows(Space &space, const Snapshot &s) {
+    std::unordered_set<WindowId> present;
+    for (const WindowInfo &w : s.windows) present.insert(w.id);
+    for (WindowId w : space.tree.windows()) {
+        if (present.count(w)) continue;
+        model_.remove(w, false);
+        drop_if_untracked(w);
+    }
+}
+
+// Walks the snapshot and takes windows out of the model that no longer belong in this space's tree
+// (floating: no ghost; minimized/fullscreen/hidden: ghost). Tiled windows that need a place in this
+// tree are returned: `restores` have a ghost here, `inserts` are new to it.
+void Engine::sort_window_states(const Snapshot &s, std::vector<WindowId> &restores, std::vector<WindowId> &inserts) {
+    for (const WindowInfo &w : s.windows) {
+        const SpaceId in_tree = model_.tree_space_of(w.id);
+        switch (w.state) {
+        case WindowState::Tiled:
+            if (in_tree == s.space) break;
+            if (in_tree != 0) {
+                model_.remove(w.id, false); // moved from another space
+                inserts.push_back(w.id);
+            } else if (const Ghost *g = model_.ghost(w.id)) {
+                if (g->space == s.space) {
+                    restores.push_back(w.id);
+                } else {
+                    model_.drop_ghost(w.id);
+                    inserts.push_back(w.id);
+                }
+            } else {
+                inserts.push_back(w.id);
+            }
+            break;
+        case WindowState::Floating:
+            if (in_tree != 0) model_.remove(w.id, false);
+            model_.drop_ghost(w.id);
+            break;
+        case WindowState::Minimized:
+        case WindowState::Fullscreen:
+        case WindowState::Hidden:
+            if (in_tree != 0) model_.remove(w.id, true);
+            break;
+        }
+    }
+}
+
 hm_status Engine::reconcile(const Snapshot &s, Plan &out) {
     if (hm_status st = validate(s); st != HM_OK) return st;
 
@@ -191,49 +276,11 @@ hm_status Engine::reconcile(const Snapshot &s, Plan &out) {
         if (w.min_w > 0 || w.min_h > 0) merge_min(mins_[w.id].hint, w.min_w, w.min_h);
     }
 
-    // Tree windows absent from the snapshot are gone for good.
-    {
-        std::unordered_set<WindowId> present;
-        for (const WindowInfo &w : snap.windows) present.insert(w.id);
-        for (WindowId w : space.tree.windows()) {
-            if (present.count(w)) continue;
-            model_.remove(w, false);
-            drop_if_untracked(w);
-        }
-    }
+    remove_absent_windows(space, snap);
 
     std::vector<WindowId> restores;
     std::vector<WindowId> inserts;
-    for (const WindowInfo &w : snap.windows) {
-        const SpaceId in_tree = model_.tree_space_of(w.id);
-        switch (w.state) {
-        case WindowState::Tiled:
-            if (in_tree == snap.space) break;
-            if (in_tree != 0) {
-                model_.remove(w.id, false); // moved from another space
-                inserts.push_back(w.id);
-            } else if (const Ghost *g = model_.ghost(w.id)) {
-                if (g->space == snap.space) {
-                    restores.push_back(w.id);
-                } else {
-                    model_.drop_ghost(w.id);
-                    inserts.push_back(w.id);
-                }
-            } else {
-                inserts.push_back(w.id);
-            }
-            break;
-        case WindowState::Floating:
-            if (in_tree != 0) model_.remove(w.id, false);
-            model_.drop_ghost(w.id);
-            break;
-        case WindowState::Minimized:
-        case WindowState::Fullscreen:
-        case WindowState::Hidden:
-            if (in_tree != 0) model_.remove(w.id, true);
-            break;
-        }
-    }
+    sort_window_states(snap, restores, inserts);
 
     std::unordered_set<WindowId> pending(restores.begin(), restores.end());
     pending.insert(inserts.begin(), inserts.end());
@@ -242,41 +289,10 @@ hm_status Engine::reconcile(const Snapshot &s, Plan &out) {
               [this](WindowId a, WindowId b) { return model_.ghost(a)->seq > model_.ghost(b)->seq; });
     for (WindowId w : restores) restore(space, w, snap, pending);
 
-    if (space.tree.empty() && inserts.size() > 1) {
-        std::unordered_map<WindowId, Rect> frames;
-        frames.reserve(snap.windows.size());
-        for (const WindowInfo &w : snap.windows) {
-            frames.emplace(w.id, w.frame);
-        }
-
-        const std::size_t n = inserts.size();
-        std::vector<int> scores(n, 0);
-        for (std::size_t i = 0; i < n; ++i) {
-            const Rect &r_i = frames[inserts[i]];
-            for (std::size_t j = 0; j < n; ++j) {
-                if (i != j) {
-                    const Rect &r_j = frames[inserts[j]];
-                    if (pairwise_precedes(r_i, i, r_j, j)) {
-                        scores[i]++;
-                    }
-                }
-            }
-        }
-
-        std::vector<std::size_t> order(n);
-        for (std::size_t i = 0; i < n; ++i) order[i] = i;
-
-        std::sort(order.begin(), order.end(), [&](std::size_t i, std::size_t j) {
-            if (scores[i] != scores[j]) return scores[i] > scores[j];
-            return i > j;
-        });
-
-        for (std::size_t idx : order) {
-            dwindle_insert(space, inserts[idx], snap, pending);
-        }
-    } else {
-        for (auto it = inserts.rbegin(); it != inserts.rend(); ++it) dwindle_insert(space, *it, snap, pending);
-    }
+    const std::vector<WindowId> order = (space.tree.empty() && inserts.size() > 1)
+                                            ? insertion_order_by_position(inserts, snap.windows)
+                                            : std::vector<WindowId>(inserts.rbegin(), inserts.rend());
+    for (WindowId w : order) dwindle_insert(space, w, snap, pending);
 
     // Zoom survives only while nothing joins the space and focus stays on the zoomed window.
     if (space.zoomed != 0) {
@@ -298,7 +314,7 @@ hm_status Engine::relayout(SpaceId id, Plan &out) {
 }
 
 hm_status Engine::report_min_size(WindowId w, double min_w, double min_h) {
-    if (w == 0 || !valid_min(min_w) || !valid_min(min_h) || min_w < 0 || min_h < 0) return HM_ERR_INVALID_ARGUMENT;
+    if (w == 0 || !is_valid_scalar(min_w) || !is_valid_scalar(min_h) || min_w < 0 || min_h < 0) return HM_ERR_INVALID_ARGUMENT;
     if (model_.space_of(w) == 0) return HM_ERR_UNKNOWN_WINDOW;
     merge_min(mins_[w].reported, min_w, min_h);
     return HM_OK;
@@ -317,176 +333,18 @@ hm_status Engine::swap(WindowId a, WindowId b, Plan &out) {
     return HM_OK;
 }
 
-namespace {
-
-Rect subtree_rect(const LayoutResult &l, const Node *n) {
-    std::vector<WindowId> ids;
-    LayoutTree::collect(n, ids);
-    double x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
-    for (WindowId id : ids) {
-        if (auto f = find_frame(l, id)) {
-            x0 = std::min(x0, f->x);
-            y0 = std::min(y0, f->y);
-            x1 = std::max(x1, f->right());
-            y1 = std::max(y1, f->bottom());
-        }
-    }
-    return {x0, y0, x1 - x0, y1 - y0};
-}
-
-} // namespace
-
-MinSize Engine::subtree_min(const Node *n, double g) const {
-    if (n->is_leaf()) {
-        const MinSize m = min_size(n->window);
-        return {std::max(m.w, 1.0), std::max(m.h, 1.0)};
-    }
-    const MinSize a = subtree_min(n->child[0].get(), g);
-    const MinSize b = subtree_min(n->child[1].get(), g);
-    if (n->orientation == Orientation::Vertical) return {a.w + b.w + g, std::max(a.h, b.h)};
-    return {std::max(a.w, b.w), a.h + b.h + g};
-}
-
-hm_status Engine::resize(WindowId w, const Rect &desired, Plan &out) {
-    if (w == 0 || !is_valid_rect(desired)) return HM_ERR_INVALID_ARGUMENT;
-    const SpaceId sid = model_.tree_space_of(w);
-    if (sid == 0) return HM_ERR_UNKNOWN_WINDOW;
-    Space *space = model_.find_space(sid);
-    if (!space) return HM_ERR_UNKNOWN_WINDOW;
-
-    constexpr double kEdgeEps = 0.5;
-    const std::optional<Rect> cur = find_frame(layout(*space), w);
-    if (!cur) return HM_ERR_UNKNOWN_WINDOW;
-    space->zoomed = 0;
-
-    // 0 = left, 1 = right (vertical splits); 2 = top, 3 = bottom (horizontal splits).
-    struct Task {
-        const Node *split;
-        int edge;
-        int depth;
-    };
-    std::vector<Task> tasks;
-    for (int edge = 0; edge < 4; ++edge) {
-        const bool vertical = edge < 2;
-        const double now = edge == 0 ? cur->x : edge == 1 ? cur->right() : edge == 2 ? cur->y : cur->bottom();
-        const double want = edge == 0   ? desired.x
-                            : edge == 1 ? desired.right()
-                            : edge == 2 ? desired.y
-                                        : desired.bottom();
-        if (std::abs(want - now) <= kEdgeEps) continue;
-        const bool want_second = edge == 0 || edge == 2; // left/top edge: window in the SECOND child
-        const Orientation o = vertical ? Orientation::Vertical : Orientation::Horizontal;
-        const Node *child = space->tree.find(w);
-        for (const Node *p = child->parent; p; child = p, p = p->parent) {
-            if (p->orientation != o) continue;
-            if ((p->child[want_second ? 1 : 0].get()) == child) break;
-        }
-        const Node *split = child ? child->parent : nullptr;
-        if (!split) continue;
-        int depth = 0;
-        for (const Node *p = split; p->parent; p = p->parent) ++depth;
-        tasks.push_back({split, edge, depth});
-    }
-    std::sort(tasks.begin(), tasks.end(), [](const Task &a, const Task &b) { return a.depth < b.depth; });
-
-    const double g = effective_config(*space, false).inner_gap;
-    const auto min_of = [this, g](const Node *n) { return subtree_min(n, g); };
-
-    for (const Task &t : tasks) {
-        const LayoutResult l = layout(*space); // earlier tasks may have moved this split's rect
-        const Rect r = subtree_rect(l, t.split);
-        const bool vertical = t.edge < 2;
-        const double start = vertical ? r.x : r.y;
-        const double length = vertical ? r.w : r.h;
-        const double avail = length - g;
-        if (!(avail > 0)) continue;
-        const double boundary = t.edge == 0   ? desired.x
-                                : t.edge == 1 ? desired.right()
-                                : t.edge == 2 ? desired.y
-                                              : desired.bottom();
-        // Right/bottom edge: the first child ends at the boundary; left/top: the second child starts there.
-        double l1 = (t.edge == 1 || t.edge == 3) ? boundary - start : boundary - g - start;
-        l1 = std::clamp(l1, avail * kMinRatio, avail * kMaxRatio);
-        const MinSize m1 = min_of(t.split->child[0].get());
-        const MinSize m2 = min_of(t.split->child[1].get());
-        const double lo = vertical ? m1.w : m1.h;
-        const double hi = avail - (vertical ? m2.w : m2.h);
-        if (lo <= hi) l1 = std::clamp(l1, lo, hi);
-        space->tree.set_ratio(t.split, l1 / avail);
-    }
-
-    make_plan(*space, out);
-    return HM_OK;
-}
-
-hm_status Engine::resize_step(WindowId w, Direction dir, Plan &out) {
-    if (w == 0) return HM_ERR_INVALID_ARGUMENT;
-    const SpaceId sid = model_.tree_space_of(w);
-    Space *space = sid ? model_.find_space(sid) : nullptr;
-    if (!space) return HM_ERR_UNKNOWN_WINDOW;
-    space->zoomed = 0;
-
-    const bool vertical = dir == Direction::Left || dir == Direction::Right;
-    const bool grow_first = dir == Direction::Right || dir == Direction::Down; // boundary moves +
-    const Orientation o = vertical ? Orientation::Vertical : Orientation::Horizontal;
-    // The window's own edge in `dir` is a boundary when it sits in the first child (right/down)
-    // or the second child (left/up) of a split on that axis. Otherwise any split on the axis will do.
-    const Node *split = nullptr, *fallback = nullptr;
-    const Node *child = space->tree.find(w);
-    for (const Node *p = child->parent; p; child = p, p = p->parent) {
-        if (p->orientation != o) continue;
-        if (!fallback) fallback = p;
-        if (p->child[grow_first ? 0 : 1].get() == child) {
-            split = p;
-            break;
-        }
-    }
-    if (!split) split = fallback;
-    if (split) {
-        const LayoutResult l = layout(*space);
-        const Rect r = subtree_rect(l, split);
-        const Rect r0 = subtree_rect(l, split->child[0].get());
-        const double gap = effective_config(*space, false).inner_gap;
-        const double avail = (vertical ? r.w : r.h) - gap;
-        if (avail > 0) {
-            // Step from where the boundary is drawn now: minimum sizes may have shifted it away
-            // from the stored ratio, and a key press must move what the user sees.
-            const double shown = std::clamp((vertical ? r0.w : r0.h) / avail, kMinRatio, kMaxRatio);
-            double target = std::clamp(shown + (grow_first ? 1 : -1) * cfg_.resize_step / 100.0, kMinRatio, kMaxRatio);
-            double l1 = avail * target;
-            const MinSize m1 = subtree_min(split->child[0].get(), gap);
-            const MinSize m2 = subtree_min(split->child[1].get(), gap);
-            const double lo = vertical ? m1.w : m1.h;
-            const double hi = avail - (vertical ? m2.w : m2.h);
-            if (lo <= hi) l1 = std::clamp(l1, lo, hi);
-            target = l1 / avail;
-            target = grow_first ? std::max(target, shown) : std::min(target, shown); // never against the key
-            space->tree.set_ratio(split, target);
-        }
-    }
-    make_plan(*space, out);
-    return HM_OK;
-}
-
 hm_status Engine::equalize(SpaceId id, Plan &out) {
     Space *space = model_.find_space(id);
     if (!space) return HM_ERR_UNKNOWN_SPACE;
     space->zoomed = 0;
-    std::function<void(const Node *)> walk = [&](const Node *n) {
-        if (n->is_leaf()) return;
-        space->tree.set_ratio(n, cfg_.split_ratio);
-        walk(n->child[0].get());
-        walk(n->child[1].get());
-    };
-    if (space->tree.root()) walk(space->tree.root());
+    if (space->tree.root()) equalize_splits(space->tree, space->tree.root(), cfg_.split_ratio);
     make_plan(*space, out);
     return HM_OK;
 }
 
 hm_status Engine::rotate_split(WindowId w, Plan &out) {
     if (w == 0) return HM_ERR_INVALID_ARGUMENT;
-    const SpaceId sid = model_.tree_space_of(w);
-    Space *space = sid ? model_.find_space(sid) : nullptr;
+    Space *space = tiled_space(w);
     if (!space) return HM_ERR_UNKNOWN_WINDOW;
     space->zoomed = 0;
     if (const Node *parent = space->tree.find(w)->parent)
@@ -514,8 +372,7 @@ hm_status Engine::move_beside(WindowId w, WindowId target, Direction side, Plan 
 
 hm_status Engine::toggle_zoom(WindowId w, Plan &out) {
     if (w == 0) return HM_ERR_INVALID_ARGUMENT;
-    const SpaceId sid = model_.tree_space_of(w);
-    Space *space = sid ? model_.find_space(sid) : nullptr;
+    Space *space = tiled_space(w);
     if (!space) return HM_ERR_UNKNOWN_WINDOW;
     // A lone window already fills the space; there is nothing to zoom.
     space->zoomed = (space->zoomed == w || space->tree.leaf_count() < 2) ? 0 : w;
