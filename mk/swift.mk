@@ -39,7 +39,7 @@ app: swift-build                               ## assemble + sign build/hyprMac.
 	cp macos/Resources/Info.plist $(APP_BUNDLE)/Contents/Info.plist; \
 	cp config/init.lua.example $(APP_BUNDLE)/Contents/Resources/; \
 	if [ -f macos/Resources/AppIcon.icns ]; then cp macos/Resources/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/; fi; \
-	cp scripts/*.sh $(APP_BUNDLE)/Contents/Resources/scripts/ 2>/dev/null || true; \
+	cp scripts/*.sh scripts/hyprmac $(APP_BUNDLE)/Contents/Resources/scripts/ 2>/dev/null || true; \
 	cp scripts/lib/*.sh $(APP_BUNDLE)/Contents/Resources/scripts/lib/ 2>/dev/null || true; \
 	scripts/sign_identity.sh sign $(APP_BUNDLE); \
 	echo "built $(APP_BUNDLE)"

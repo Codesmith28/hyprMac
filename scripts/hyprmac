@@ -1,0 +1,36 @@
+#!/bin/sh
+# hyprmac: update, uninstall or reload hyprMac. install.sh links it into ~/.local/bin.
+set -eu
+
+usage() {
+    cat <<'USAGE'
+usage: hyprmac --update      install the latest release
+       hyprmac --uninstall   remove hyprMac and undo what it changed
+       hyprmac --reload      reload ~/.config/hyprmac/init.lua
+       hyprmac -h, --help    show this help
+USAGE
+}
+
+self=$0
+[ -L "$self" ] && self=$(readlink "$self")
+dir=$(cd "$(dirname "$self")" && pwd)
+
+case "${1:-} $#" in
+    "--update 1")
+        curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh
+        ;;
+    "--uninstall 1")
+        "$dir/uninstall.sh"
+        [ "${DRY_RUN:-0}" = 1 ] || rm -f "$HOME/.local/bin/hyprmac"
+        ;;
+    "--reload 1")
+        pkill -HUP -x hyprMac || { echo "hyprMac isn't running." >&2; exit 1; }
+        ;;
+    " 0" | "-h 1" | "--help 1")
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
