@@ -110,90 +110,53 @@ public final class Engine {
             hm_window_info(id: w.id, state: w.state.c, frame: hm_rect(Self.sanitized(w.frame)),
                            min_w: Self.sanitizedMin(w.minSize.width), min_h: Self.sanitizedMin(w.minSize.height))
         }
-        var plan = hm_plan()
-        defer { hm_plan_free(&plan) }
-        let status = infos.withUnsafeBufferPointer { buf -> hm_status in
-            var snap = hm_space_snapshot(display: display, space: space, usable: hm_rect(usable),
-                                         focused: focused ?? 0, windows: buf.baseAddress,
-                                         window_count: buf.count)
-            return hm_engine_reconcile(handle, &snap, &plan)
+        return try plan { out in
+            infos.withUnsafeBufferPointer { buf in
+                var snap = hm_space_snapshot(display: display, space: space, usable: hm_rect(usable),
+                                             focused: focused ?? 0, windows: buf.baseAddress,
+                                             window_count: buf.count)
+                return hm_engine_reconcile(handle, &snap, out)
+            }
         }
-        try check(status)
-        return Plan(plan)
     }
 
     public func relayout(space: UInt64) throws -> Plan {
-        var plan = hm_plan()
-        defer { hm_plan_free(&plan) }
-        try check(hm_engine_relayout(handle, space, &plan))
-        return Plan(plan)
+        try plan { hm_engine_relayout(handle, space, $0) }
     }
 
     /// The user resized `window` to `desired`: adopts the new edges by moving the adjacent split
     /// ratios and returns the plan for the window's Space. Throws `.unknownWindow` unless the window
     /// is tiled, `.invalidArgument` for a non-finite rect.
     public func resize(window: UInt64, desired: CGRect) throws -> Plan {
-        var plan = hm_plan()
-        defer { hm_plan_free(&plan) }
-        try check(hm_engine_resize(handle, window, hm_rect(desired), &plan))
-        return Plan(plan)
+        try plan { hm_engine_resize(handle, window, hm_rect(desired), $0) }
     }
 
     /// Keyboard resize: moves the nearest boundary in `direction` by `Config.resizeStep` percent.
     /// Throws `.unknownWindow` unless the window is tiled. A blocked step is a successful no-op.
     public func resizeStep(window: UInt64, direction: Direction) throws -> Plan {
-        var plan = hm_plan()
-        defer { hm_plan_free(&plan) }
-        let d: hm_direction
-        switch direction {
-        case .left: d = HM_DIR_LEFT
-        case .down: d = HM_DIR_DOWN
-        case .up: d = HM_DIR_UP
-        case .right: d = HM_DIR_RIGHT
-        }
-        try check(hm_engine_resize_step(handle, window, d, &plan))
-        return Plan(plan)
+        try plan { hm_engine_resize_step(handle, window, direction.c, $0) }
     }
 
     /// Resets every split ratio of `space` to `split_ratio`.
     public func equalize(space: UInt64) throws -> Plan {
-        var plan = hm_plan()
-        defer { hm_plan_free(&plan) }
-        try check(hm_engine_equalize(handle, space, &plan))
-        return Plan(plan)
+        try plan { hm_engine_equalize(handle, space, $0) }
     }
 
     /// Toggles the orientation of the split holding `window`.
     public func rotateSplit(window: UInt64) throws -> Plan {
-        var plan = hm_plan()
-        defer { hm_plan_free(&plan) }
-        try check(hm_engine_rotate_split(handle, window, &plan))
-        return Plan(plan)
+        try plan { hm_engine_rotate_split(handle, window, $0) }
     }
 
     /// Re-split: moves `window` out of its place and beside `target`, on `side` of it (left/right =
     /// side by side, up/down = stacked). Throws `.unknownWindow` unless both are tiled and
     /// `.invalidArgument` for the same window or different Spaces.
     public func moveBeside(window: UInt64, target: UInt64, side: Direction) throws -> Plan {
-        var plan = hm_plan()
-        defer { hm_plan_free(&plan) }
-        let d: hm_direction
-        switch side {
-        case .left: d = HM_DIR_LEFT
-        case .down: d = HM_DIR_DOWN
-        case .up: d = HM_DIR_UP
-        case .right: d = HM_DIR_RIGHT
-        }
-        try check(hm_engine_move_beside(handle, window, target, d, &plan))
-        return Plan(plan)
+        try plan { hm_engine_move_beside(handle, window, target, side.c, $0) }
     }
 
     /// Toggles monocle for `window`.
     public func toggleZoom(window: UInt64) throws -> Plan {
-        var plan = hm_plan()
-        defer { hm_plan_free(&plan) }
-        try check(hm_engine_toggle_zoom(handle, window, &plan))
-        return Plan(plan)
+        try plan { hm_engine_toggle_zoom(handle, window, $0) }
     }
 
     public func zoomedWindow(space: UInt64) -> UInt64? {
@@ -214,21 +177,13 @@ public final class Engine {
     /// resulting plan. Throws `.unknownWindow` if either is not tiled, `.invalidArgument` if
     /// they are on different Spaces.
     public func swap(window a: UInt64, with b: UInt64) throws -> Plan {
-        var p = hm_plan()
-        defer { hm_plan_free(&p) }
-        try check(hm_engine_swap(handle, a, b, &p))
-        return Plan(p)
+        try plan { hm_engine_swap(handle, a, b, $0) }
     }
 
-    /// Records a minimum size discovered by read-back (0 on an axis = unknown, keeps the
-    /// previous value). Throws `.unknownWindow` for windows the engine doesn't hold.
-    public func reportMinSize(window: UInt64, size: CGSize) throws {
-        _ = try reportMinSizeChanged(window: window, size: size)
-    }
-
-    /// Like `reportMinSize`, but returns `true` only when the stored minimum changed, i.e.
-    /// when a relayout can produce different geometry. Callers should skip the relayout on
-    /// `false`: re-reporting an unsatisfiable minimum otherwise loops
+    /// Records a minimum size discovered by read-back (0 on an axis = unknown, keeps the previous
+    /// value; throws `.unknownWindow` for windows the engine doesn't hold). Returns `true` only when
+    /// the stored minimum changed, i.e. when a relayout can produce different geometry. Callers
+    /// should skip the relayout on `false`: re-reporting an unsatisfiable minimum otherwise loops
     /// write → read-back → report → relayout → write.
     public func reportMinSizeChanged(window: UInt64, size: CGSize) throws -> Bool {
         let w = Self.sanitizedMin(size.width), h = Self.sanitizedMin(size.height)
@@ -248,25 +203,24 @@ public final class Engine {
         hm_engine_forget_window(handle, window)
         reportedMinSizes[window] = nil
     }
-    public func forget(space: UInt64) { hm_engine_forget_space(handle, space) }
     public func space(of window: UInt64) -> UInt64? {
         let s = hm_engine_space_of(handle, window); return s == 0 ? nil : s
     }
     public func tiledCount(space: UInt64) -> Int { Int(hm_engine_tiled_count(handle, space)) }
 
-    public func debugDump(space: UInt64) -> String {
-        let needed = hm_engine_debug_dump(handle, space, nil, 0)
-        guard needed > 0 else { return "" }
-        var buf = [CChar](repeating: 0, count: needed + 1)
-        let written = buf.withUnsafeMutableBufferPointer { hm_engine_debug_dump(handle, space, $0.baseAddress, $0.count) }
-        let length = min(needed, written)
-        return String(decoding: buf.prefix(length).map { UInt8(bitPattern: $0) }, as: UTF8.self)
-    }
-
     public static var version: String { String(cString: hm_version()) }
 
     private func check(_ s: hm_status) throws {
         if s != HM_OK { throw EngineError(s) }
+    }
+
+    /// Runs one C call that fills an `hm_plan`. The plan is freed on every path once its
+    /// placements are copied into Swift values.
+    private func plan(_ call: (UnsafeMutablePointer<hm_plan>) -> hm_status) throws -> Plan {
+        var plan = hm_plan()
+        defer { hm_plan_free(&plan) }
+        try check(call(&plan))
+        return Plan(plan)
     }
 
     // MARK: sanitising
@@ -280,6 +234,17 @@ public final class Engine {
 
     /// Minimum sizes: non-finite, negative or absurd values mean "unknown" (0).
     static func sanitizedMin(_ v: CGFloat) -> Double { isUsable(v) && v > 0 ? Double(v) : 0 }
+}
+
+extension Direction {
+    var c: hm_direction {
+        switch self {
+        case .left: return HM_DIR_LEFT
+        case .down: return HM_DIR_DOWN
+        case .up: return HM_DIR_UP
+        case .right: return HM_DIR_RIGHT
+        }
+    }
 }
 
 extension hm_rect {
