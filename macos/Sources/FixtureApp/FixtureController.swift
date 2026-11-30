@@ -1,19 +1,10 @@
 import AppKit
 
-func NSScreenPrimaryHeight() -> CGFloat {
-    NSScreen.screens.first?.frame.height ?? 0
-}
-
 /// Calling the (deprecated in 14) forced activation through a protocol keeps
 /// the build warning-free; cooperative `activate()` does not reliably take
 /// focus from the launching terminal.
 private protocol LegacyActivation { func activate(ignoringOtherApps flag: Bool) }
 extension NSApplication: LegacyActivation {}
-
-/// Window whose Accessibility subrole is AXDialog, like a real alert/dialog.
-final class DialogWindow: NSWindow {
-    override func accessibilitySubrole() -> NSAccessibility.Subrole? { .dialog }
-}
 
 final class FixtureController: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate {
     let options: FixtureOptions
@@ -141,9 +132,7 @@ final class FixtureController: NSObject, NSApplicationDelegate, NSWindowDelegate
         applyTitlebar(w)
         windows[idx] = w
         indexOf[ObjectIdentifier(w)] = idx
-        internalChange += 1
-        place(w, slot: idx)
-        internalChange -= 1
+        withInternalChange { place(w, slot: idx) }
         originalSize[idx] = w.frame.size
         appliedFrame[idx] = w.frame
         w.makeKeyAndOrderFront(nil)
@@ -171,62 +160,6 @@ final class FixtureController: NSObject, NSApplicationDelegate, NSWindowDelegate
         first.makeKeyAndOrderFront(nil)   // select the first tab again
     }
 
-    /// A plain container with a centred label, so the titlebar band (which full-size content
-    /// extends under) is empty content, as in most real apps.
-    private func label(_ text: String) -> NSView {
-        let container = NSView(frame: NSRect(origin: .zero, size: options.windowSize))
-        let v = NSTextField(labelWithString: text)
-        v.alignment = .center
-        v.font = .systemFont(ofSize: 18, weight: .medium)
-        v.sizeToFit()
-        v.frame.origin = NSPoint(x: (container.bounds.width - v.frame.width) / 2,
-                                 y: (container.bounds.height - v.frame.height) / 2)
-        v.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
-        container.addSubview(v)
-        return container
-    }
-
-    private func applyTitlebar(_ w: NSWindow) {
-        switch options.titlebar {
-        case .standard, .tabs:
-            break
-        case .transparent:
-            w.titlebarAppearsTransparent = true
-        case .toolbar:
-            let tb = NSToolbar(identifier: "hyprmac-fixture-toolbar")
-            tb.delegate = self
-            tb.displayMode = .iconOnly
-            tb.allowsUserCustomization = false
-            w.toolbar = tb
-            w.toolbarStyle = .unified
-        }
-    }
-
-    // MARK: NSToolbarDelegate (--titlebar toolbar)
-
-    private static let toolbarButtons = ["back", "share", "settings"].map { NSToolbarItem.Identifier("fixture.\($0)") }
-
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.toolbarButtons[0], .flexibleSpace, Self.toolbarButtons[1], Self.toolbarButtons[2]]
-    }
-
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        Self.toolbarButtons + [.flexibleSpace]
-    }
-
-    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
-                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        let item = NSToolbarItem(itemIdentifier: id)
-        let name = id.rawValue.replacingOccurrences(of: "fixture.", with: "")
-        item.label = name
-        let symbol = ["back": "chevron.left", "share": "square.and.arrow.up", "settings": "gearshape"][name] ?? "circle"
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: name)
-        item.isBordered = true
-        item.target = nil
-        item.action = nil
-        return item
-    }
-
     /// Cascade from the top-left of the usable area; slots wrap so nothing
     /// lands off-screen.
     private func place(_ w: NSWindow, slot: Int) {
@@ -240,6 +173,13 @@ final class FixtureController: NSObject, NSApplicationDelegate, NSWindowDelegate
     private func emitAux(_ w: NSWindow, kind: String) {
         Out.emit(["event": "aux", "kind": kind, "windowNumber": w.windowNumber,
                   "pid": Int(getpid()), "frame": topLeftArray(w.frame)])
+    }
+
+    /// Frame changes we make ourselves must not be mistaken for the tiler's in `externalChange`.
+    private func withInternalChange(_ body: () -> Void) {
+        internalChange += 1
+        body()
+        internalChange -= 1
     }
 
     private func index(of n: Notification) -> Int? {
@@ -259,16 +199,12 @@ final class FixtureController: NSObject, NSApplicationDelegate, NSWindowDelegate
             // Revert now, apply the requested frame late (debounced).
             pendingFrame[idx] = w.frame
             if let applied = appliedFrame[idx], applied != w.frame {
-                internalChange += 1
-                w.setFrame(applied, display: true)
-                internalChange -= 1
+                withInternalChange { w.setFrame(applied, display: true) }
             }
             slowTimers[idx]?.cancel()
             let item = DispatchWorkItem { [weak self] in
                 guard let self, let w = self.windows[idx], let target = self.pendingFrame[idx] else { return }
-                self.internalChange += 1
-                w.setFrame(target, display: true)
-                self.internalChange -= 1
+                self.withInternalChange { w.setFrame(target, display: true) }
                 self.appliedFrame[idx] = target
                 Out.emit(["event": "slow_resize_applied", "index": idx, "frame": topLeftArray(target)])
                 if self.options.snapBack { self.scheduleSnapBack(idx) }
@@ -288,9 +224,7 @@ final class FixtureController: NSObject, NSApplicationDelegate, NSWindowDelegate
             guard w.frame.size != size, !w.styleMask.contains(.fullScreen) else { return }
             let top = NSPoint(x: w.frame.minX, y: w.frame.maxY)
             let f = NSRect(x: top.x, y: top.y - size.height, width: size.width, height: size.height)
-            self.internalChange += 1
-            w.setFrame(f, display: true)
-            self.internalChange -= 1
+            self.withInternalChange { w.setFrame(f, display: true) }
             self.appliedFrame[idx] = f
             Out.emit(["event": "snap_back", "index": idx, "frame": topLeftArray(f)])
         }

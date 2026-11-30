@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Line-delimited JSON on stdout, flushed per line. Safe from any thread.
 enum Out {
@@ -20,6 +20,6 @@ enum Out {
 
 /// Top-left-origin rect as [x, y, w, h] (the Accessibility / CGWindowList convention).
 func topLeftArray(_ r: CGRect) -> [Double] {
-    let primaryHeight = NSScreenPrimaryHeight()
+    let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
     return [r.origin.x, primaryHeight - (r.origin.y + r.height), r.width, r.height].map { Double($0) }
 }
