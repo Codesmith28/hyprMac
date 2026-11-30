@@ -6,19 +6,17 @@ import HyprPlatform
 /// Application state persistence (floating / tiled / fullscreen) across app close/reopen.
 extension Coordinator {
 
-    /// Retrieves the bundle ID for a window ref.
     func bundleID(for ref: HyprPlatform.WindowRef) -> String? {
         deps.apps.application(pid: ref.pid)?.bundleID
             ?? deps.apps.runningApplications().first(where: { $0.pid == ref.pid })?.bundleID
     }
 
-    /// Retrieves the bundle ID for an engine ID.
     func bundleID(for id: UInt64) -> String? {
         guard let ref = identity.ref(forEngineID: id) else { return nil }
         return bundleID(for: ref)
     }
 
-    /// Retrieves the display name (or bundle ID) for a window ref.
+    /// The app's display name for notices, falling back to its bundle id.
     func appDisplayName(for ref: HyprPlatform.WindowRef) -> String? {
         if let name = deps.apps.application(pid: ref.pid)?.name, !name.isEmpty {
             return name
@@ -27,12 +25,6 @@ extension Coordinator {
             return name
         }
         return bundleID(for: ref)
-    }
-
-    /// Retrieves the display name (or bundle ID) for an engine ID.
-    func appDisplayName(for id: UInt64) -> String? {
-        guard let ref = identity.ref(forEngineID: id) else { return nil }
-        return appDisplayName(for: ref)
     }
 
     /// Persists the window's state for its app; a no-op when the app has no bundle id.

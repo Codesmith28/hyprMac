@@ -106,10 +106,6 @@ extension Coordinator {
 
     // MARK: helpers (on `queue`)
 
-    private func actionsAllowed() -> Bool {
-        running && !userPaused && !stageManagerPaused && !dragging && !throwInFlight
-    }
-
     private func focusedTiled() -> (window: HyprPlatform.WindowRef, id: UInt64, space: UInt64)? {
         guard actionsAllowed(), let (pid, window) = resolveFocusedWindow(), !isIgnored(pid: pid),
               let id = idByRef[window], lastStates[id] == .tiled, let space = engine.space(of: id) else { return nil }

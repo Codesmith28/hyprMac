@@ -353,6 +353,11 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         }
     }
 
+    /// Hotkey actions and hover focus act only while tiling is live and nothing is mid-flight.
+    func actionsAllowed() -> Bool {
+        running && !userPaused && !stageManagerPaused && !dragging && !throwInFlight
+    }
+
     // MARK: reconcile
 
     func scheduleReconcile(after delay: TimeInterval) {

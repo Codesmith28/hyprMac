@@ -50,15 +50,13 @@ extension Coordinator {
               let id = idByRef[target], lastStates[id] == .tiled || lastStates[id] == .floating else { return }
         activity += 1
         _ = try? deps.ax.raise(target)
-        if let app = NSRunningApplication(processIdentifier: target.pid) {
-            if #available(macOS 14.0, *) { app.activate() } else { app.activate(options: .activateIgnoringOtherApps) }
-        }
+        activate(pid: target.pid)
         trackedFocusedRef = target
         EventLog.shared.emit("focus_hover", ["window": Int(target.windowID)])
     }
 
     private var hoverActive: Bool {
-        running && currentConfig.focusFollowsMouse && !userPaused && !stageManagerPaused && !dragging && !throwInFlight
+        currentConfig.focusFollowsMouse && actionsAllowed()
     }
 
     /// The managed (tiled or floating) window under `point`; nil over the menu bar, Dock, popups,

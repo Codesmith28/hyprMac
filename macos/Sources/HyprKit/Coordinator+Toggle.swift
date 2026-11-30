@@ -19,7 +19,7 @@ extension Coordinator {
     /// On `queue`. Internal for tests.
     func toggleFocusedFloatNow() {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard running, !userPaused, !stageManagerPaused, !dragging, !throwInFlight else { return }
+        guard actionsAllowed() else { return }
         guard let (pid, window) = resolveFocusedWindow(),
               !isIgnored(pid: pid), let id = idByRef[window], let state = lastStates[id] else { return }
         // Fullscreen / minimized / hidden windows are left alone (checked live too: the cached
@@ -93,14 +93,6 @@ extension Coordinator {
     /// The window's first-seen size, centred on its display's usable rect and clamped inside it.
     private func restoreFrame(for window: HyprPlatform.WindowRef, id: UInt64) -> CGRect? {
         guard let original = firstSeenFrame[id] else { return nil }
-        let current = try? deps.ax.frame(of: window)
-        let displays = deps.displays.displays()
-        let display = current.flatMap { deps.displays.display(for: $0) }
-            ?? displays.first(where: { $0.isMain }) ?? displays.first
-        guard let usable = display?.visibleFrame, usable.width > 0, usable.height > 0 else { return nil }
-        let w = min(original.width, usable.width), h = min(original.height, usable.height)
-        let x = min(max(usable.midX - w / 2, usable.minX), usable.maxX - w)
-        let y = min(max(usable.midY - h / 2, usable.minY), usable.maxY - h)
-        return CGRect(x: x, y: y, width: w, height: h)
+        return centered(size: original.size, on: try? deps.ax.frame(of: window))
     }
 }

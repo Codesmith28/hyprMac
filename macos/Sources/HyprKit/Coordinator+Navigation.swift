@@ -48,26 +48,18 @@ extension Coordinator {
 
     func focusNow(direction: Direction) {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard running, !userPaused, !stageManagerPaused, !dragging, !throwInFlight else { return }
+        guard actionsAllowed() else { return }
         guard let (pid, window) = resolveFocusedWindow(),
               !isIgnored(pid: pid),
               let id = idByRef[window] else { return }
         guard let currentFrame = lastTargets[id] ?? (try? deps.ax.frame(of: window)) else { return }
-        let sid = engine.space(of: id)
-            ?? deps.displays.display(for: currentFrame).flatMap { deps.spaces.activeSpace(display: $0.id) }
-            ?? 0
+        let sid = spaceID(of: id, near: currentFrame)
 
         guard let targetId = findCandidate(from: id, currentFrame: currentFrame, space: sid, direction: direction),
               let targetRef = ref(for: targetId) else { return }
 
         _ = try? deps.ax.raise(targetRef)
-        if let app = NSRunningApplication(processIdentifier: targetRef.pid) {
-            if #available(macOS 14.0, *) {
-                app.activate()
-            } else {
-                app.activate(options: .activateIgnoringOtherApps)
-            }
-        }
+        activate(pid: targetRef.pid)
         if let targetFrame = lastTargets[targetId] ?? (try? deps.ax.frame(of: targetRef)) {
             let center = CGPoint(x: targetFrame.midX, y: targetFrame.midY)
             hoverGate.noteWarp(now: deps.clock.now()) // focus_follows_mouse must not react to our own warp
@@ -78,15 +70,13 @@ extension Coordinator {
 
     func moveNow(direction: Direction) {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard running, !userPaused, !stageManagerPaused, !dragging, !throwInFlight else { return }
+        guard actionsAllowed() else { return }
         guard let (pid, window) = resolveFocusedWindow(),
               !isIgnored(pid: pid),
               let id = idByRef[window],
               lastStates[id] == .tiled else { return }
         guard let currentFrame = lastTargets[id] else { return }
-        let sid = engine.space(of: id)
-            ?? deps.displays.display(for: currentFrame).flatMap { deps.spaces.activeSpace(display: $0.id) }
-            ?? 0
+        let sid = spaceID(of: id, near: currentFrame)
 
         guard let targetId = findCandidate(from: id, currentFrame: currentFrame, space: sid, direction: direction) else { return }
         guard let plan = try? engine.swap(window: id, with: targetId) else { return }
@@ -95,19 +85,13 @@ extension Coordinator {
 
         // Keep focus on the moved window
         _ = try? deps.ax.raise(window)
-        if let app = NSRunningApplication(processIdentifier: window.pid) {
-            if #available(macOS 14.0, *) {
-                app.activate()
-            } else {
-                app.activate(options: .activateIgnoringOtherApps)
-            }
-        }
+        activate(pid: window.pid)
         EventLog.shared.emit("move_direction", ["window": Int(window.windowID), "target": Int(targetId), "direction": direction.rawValue])
     }
 
     func centerFocusedWindowNow() {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard running, !userPaused, !stageManagerPaused, !dragging, !throwInFlight else { return }
+        guard actionsAllowed() else { return }
         guard let (pid, window) = resolveFocusedWindow(),
               !isIgnored(pid: pid),
               let id = idByRef[window],
@@ -158,14 +142,33 @@ extension Coordinator {
         } else {
             size = CGSize(width: 800, height: 600)
         }
+        return centered(size: size, on: currentFrame)
+    }
+
+    /// `size` clamped to, and centred in, the usable area of the display holding `current`
+    /// (the main display when `current` is unknown).
+    func centered(size: CGSize, on current: CGRect?) -> CGRect? {
         let displays = deps.displays.displays()
-        let display = currentFrame.flatMap { deps.displays.display(for: $0) }
+        let display = current.flatMap { deps.displays.display(for: $0) }
             ?? displays.first(where: { $0.isMain }) ?? displays.first
         guard let usable = display?.visibleFrame, usable.width > 0, usable.height > 0 else { return nil }
         let w = min(size.width, usable.width), h = min(size.height, usable.height)
         let x = min(max(usable.midX - w / 2, usable.minX), usable.maxX - w)
         let y = min(max(usable.midY - h / 2, usable.minY), usable.maxY - h)
         return CGRect(x: x, y: y, width: w, height: h)
+    }
+
+    /// The engine Space of a window, else the active Space of the display holding `frame`, else 0.
+    private func spaceID(of id: UInt64, near frame: CGRect) -> UInt64 {
+        engine.space(of: id)
+            ?? deps.displays.display(for: frame).flatMap { deps.spaces.activeSpace(display: $0.id) }
+            ?? 0
+    }
+
+    /// Brings the app to the front (`activate()` needs macOS 14).
+    func activate(pid: pid_t) {
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+        if #available(macOS 14.0, *) { app.activate() } else { app.activate(options: .activateIgnoringOtherApps) }
     }
 
     func ref(for id: UInt64) -> HyprPlatform.WindowRef? {
