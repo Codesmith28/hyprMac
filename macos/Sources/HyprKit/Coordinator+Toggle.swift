@@ -43,8 +43,7 @@ extension Coordinator {
         case .floating:
             guard !platformFloating.contains(id) else { return } // eligibility floats stay floating
             floatOverride[id] = false
-            uncooperative.remove(id)
-            fights[id] = nil
+            fights.forget(id)
             let lastFrame = firstSeenFrame[id] ?? (try? deps.ax.frame(of: window))
             if let bundle = bundleID(for: window) {
                 appStateStore.save(bundleID: bundle, state: SavedAppState(state: .tiled, frame: lastFrame))
@@ -73,7 +72,7 @@ extension Coordinator {
               current == .tiled || current == .floating else { return current }
         if wantFloat { return .floating }
         // Forced into the tree but it keeps fighting its tile again: give up rather than loop.
-        if uncooperative.contains(id) {
+        if fights.isUncooperative(id) {
             floatOverride[id] = nil
             EventLog.shared.emit("toggle_float", ["window": Int(id), "state": "floating", "reason": "fights"])
             return .floating

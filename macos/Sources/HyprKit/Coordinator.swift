@@ -100,8 +100,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     /// A throw requested while another was in flight; runs when that one finishes.
     var pendingThrow: Int?
     private var idsByPid: [pid_t: Set<UInt64>] = [:]
-    var fights: [UInt64: [TimeInterval]] = [:]
-    var uncooperative: Set<UInt64> = []
+    var fights = FightTracker()
     /// Small-window float decision per window id, made once from the first-seen size (sticky).
     var floatDecided: [UInt64: Bool] = [:]
     /// `rules.float_title` decision per window id (Coordinator+Float.swift), sticky.
@@ -231,8 +230,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     public func retileAll() {
         queue.async { [self] in
             engine.clearZoom() // a retile starts from the plain tree layout
-            uncooperative.removeAll()
-            fights.removeAll()
+            fights.reset()
             scheduleReconcile(after: 0)
         }
     }
@@ -340,10 +338,9 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     func forgetEngineWindow(_ id: UInt64) {
         engine.forget(window: id)
         identity.forget(engineID: id)
-        uncooperative.remove(id)
         forgetToggleState(id)
         stateRestored.remove(id)
-        fights[id] = nil
+        fights.forget(id)
         titleFloatDecided[id] = nil
         lastTargets[id] = nil
         lastStates[id] = nil
@@ -352,12 +349,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
 
     private func noteFight(_ window: HyprPlatform.WindowRef) {
         guard let id = idByRef[window], lastTargets[id] != nil else { return } // never tiled by us: not a fight
-        let now = deps.clock.now()
-        var list = (fights[id] ?? []).filter { now - $0 <= tuning.fightWindow }
-        list.append(now)
-        fights[id] = list
-        if list.count >= tuning.fightLimit, !uncooperative.contains(id) {
-            uncooperative.insert(id)
+        if fights.note(id, now: deps.clock.now(), limit: tuning.fightLimit, window: tuning.fightWindow) {
             logger.notice("window \(window.description) keeps resizing itself; floating it")
             EventLog.shared.emit("floated", ["window": Int(window.windowID), "reason": "fights"])
         }
@@ -423,7 +415,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
                 idsByPid[w.ref.pid, default: []].insert(id)
                 restoreSavedStateIfNeeded(id: id, ref: w.ref, platform: w.state, frame: w.frame)
                 var state = Self.tileState(w.state)
-                if state == .tiled, uncooperative.contains(id) { state = .floating }
+                if state == .tiled, fights.isUncooperative(id) { state = .floating }
                 if state == .tiled, floatsAsSmall(id: id, frame: w.frame) { state = .floating }
                 if state == .tiled, ruleFloat.contains(w.ref.pid) { state = .floating } // rules.float
                 if state == .tiled, floatsByTitle(id: id, title: w.title) { state = .floating } // rules.float_title
@@ -512,7 +504,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             case let .mismatch(ref, _, _):
                 // The app put itself somewhere else (snapped back, clamped). Count it as a fight
                 // and re-plan; after `fightLimit` the window floats, which ends the loop.
-                guard let id = idByRef[ref], !uncooperative.contains(id) else { return }
+                guard let id = idByRef[ref], !fights.isUncooperative(id) else { return }
                 noteFight(ref)
                 scheduleReconcile(after: tuning.debounce)
             case .landed, .failed:
@@ -624,7 +616,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
 
     // Test hooks
     func testStartWithoutInput() { queue.sync { running = true; applyConfig(reload: false); checkSystemState() } }
-    func testUncooperative() -> Set<UInt64> { queue.sync { uncooperative } }
+    func testUncooperative() -> Set<UInt64> { queue.sync { fights.uncooperative } }
     /// The engine id last assigned to `ref` (nil if never reconciled). Doesn't touch generations.
     func testEngineID(_ ref: HyprPlatform.WindowRef) -> UInt64? { queue.sync { idByRef[ref] } }
     func testTiledCount(space: UInt64) -> Int { queue.sync { engine.tiledCount(space: space) } }
@@ -633,7 +625,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     func testTrackedStateCount() -> (states: Int, targets: Int, ids: Int) {
         queue.sync { (lastStates.count, lastTargets.count, idByRef.count) }
     }
-    func testFightCount(_ id: UInt64) -> Int { queue.sync { fights[id]?.count ?? 0 } }
+    func testFightCount(_ id: UInt64) -> Int { queue.sync { fights.count(id) } }
     func testFloatOverride() -> [UInt64: Bool] { queue.sync { floatOverride } }
     func testFirstSeenFrame(_ id: UInt64) -> CGRect? { queue.sync { firstSeenFrame[id] } }
     func testStateRestored() -> Set<UInt64> { queue.sync { stateRestored } }
