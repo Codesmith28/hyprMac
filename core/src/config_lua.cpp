@@ -137,79 +137,43 @@ std::string validate_title_rules(const hypr::Rules &rules, std::string *needle) 
 // as in a Lua string literal), else of the key name when `needle` is a rule key, else 0.
 int find_line(const char *src, size_t len, const std::string &needle) {
     const std::string text(src, len);
-    std::vector<std::string> candidates = {needle, replace_all(needle, "\\", "\\\\")};
-    for (const std::string &c : candidates) {
+    auto line_of = [&](size_t at) {
+        return 1 + static_cast<int>(std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'));
+    };
+    for (const std::string &c : {needle, replace_all(needle, "\\", "\\\\")}) {
         size_t at = text.find(c);
-        if (at != std::string::npos) return 1 + static_cast<int>(std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'));
+        if (at != std::string::npos) return line_of(at);
     }
     for (const char *key : {"float_title", "ignore_title"}) {
         size_t at = text.find(key);
-        if (at != std::string::npos) return 1 + static_cast<int>(std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'));
+        if (at != std::string::npos) return line_of(at);
     }
     return 0;
 }
 
-hm_status run(const char *src, size_t len, const std::string &path, hm_config *inout, hypr::Extras *extras_out,
-              char *err, size_t err_cap) {
-    if (len > kMaxSourceBytes) {
-        write_err(err, err_cap,
-                  path + ": config file too large (" + std::to_string(len) + " bytes, max " +
-                      std::to_string(kMaxSourceBytes) + ")");
-        return HM_ERR_CONFIG;
-    }
+std::string too_large_message(const std::string &path, size_t bytes) {
+    return path + ": config file too large (" + std::to_string(bytes) + " bytes, max " +
+           std::to_string(kMaxSourceBytes) + ")";
+}
 
-    Sandbox sb;
-    lua_State *L = lua_newstate(sandbox_alloc, &sb);
-    if (L == nullptr) {
-        write_err(err, err_cap, path + ": cannot create Lua state");
-        return HM_ERR_CONFIG;
-    }
-    StateCloser closer{L, &sb};
+// Message for a chunk that failed to load or run: time limit, memory limit, or the script's own error.
+std::string script_error_message(lua_State *L, int rc, const Sandbox &sb, const std::string &path) {
+    if (sb.tripped) return format_lua_message(sb.timeout_msg[0] ? sb.timeout_msg : kTimeoutMsg, path);
+    std::string text = error_object_text(L);
+    if ((rc == LUA_ERRMEM || sb.alloc_refused) && text.find("not enough memory") != std::string::npos)
+        return path + ": configuration used too much memory (limit " + std::to_string(kMemLimit / (1024 * 1024)) +
+               " MB)";
+    return format_lua_message(std::move(text), path);
+}
 
-    std::string message;
-    hm_status status = HM_OK;
-    hypr::Config cfg;  // missing keys take built-in defaults
-    hypr::Extras extras;
+// Reads the `config` table at the top of the stack into cfg/extras. Returns "" or the first error
+// (schema first, then the key grammar).
+std::string read_config(lua_State *L, hypr::Config &cfg, hypr::Extras &extras) {
     std::vector<KeyText> key_texts;
     for (const hypr::KeyBinding &b : hypr::kBindingKeys) key_texts.push_back({&b, std::nullopt});
     for (const hypr::KeyBinding &a : hypr::kActionKeys) key_texts.push_back({&a, std::nullopt});
 
-    lua_pushcfunction(L, setup_state);
-    if (lua_pcall(L, 0, 0, 0) != LUA_OK) {
-        write_err(err, err_cap, path + ": cannot initialise Lua sandbox");
-        return HM_ERR_CONFIG;
-    }
-    arm_hook(L);
-
-    std::string chunkname = std::string("=") + kChunkTag;
-    int rc = luaL_loadbufferx(L, src, len, chunkname.c_str(), "t");
-    if (rc == LUA_OK) rc = lua_pcall(L, 0, 0, 0);
-    // The hook stays armed: fetch_config below may trigger a GC step.
-    if (rc != LUA_OK) {
-        if (sb.tripped) {
-            write_err(err, err_cap,
-                      format_lua_message(sb.timeout_msg[0] ? sb.timeout_msg : kTimeoutMsg, path));
-            return HM_ERR_CONFIG;
-        }
-        std::string text = error_object_text(L);
-        if ((rc == LUA_ERRMEM || sb.alloc_refused) && text.find("not enough memory") != std::string::npos) {
-            write_err(err, err_cap,
-                      path + ": configuration used too much memory (limit " +
-                          std::to_string(kMemLimit / (1024 * 1024)) + " MB)");
-            return HM_ERR_CONFIG;
-        }
-        write_err(err, err_cap, format_lua_message(std::move(text), path));
-        return HM_ERR_CONFIG;
-    }
-
-    // Give the walk some headroom in case the script exhausted the budget.
-    sb.limit = kMemLimit + 256 * 1024;
-    lua_settop(L, 0);
-    lua_pushcfunction(L, fetch_config);
-    if (lua_pcall(L, 0, 1, 0) != LUA_OK) {
-        write_err(err, err_cap, path + ": configuration used too much memory");
-        return HM_ERR_CONFIG;
-    }
+    std::string message;
     if (!lua_isnil(L, -1)) {
         if (lua_type(L, -1) != LUA_TTABLE) {
             message = std::string("config must be a table, got ") + luaL_typename(L, -1);
@@ -234,20 +198,64 @@ hm_status run(const char *src, size_t len, const std::string &path, hm_config *i
             message = check_table(L, "config", schema);
         }
     }
-    if (message.empty())
-        message = parse_keys(key_texts, &extras.keys);
+    if (message.empty()) message = parse_keys(key_texts, &extras.keys);
+    return message;
+}
+
+hm_status run(const char *src, size_t len, const std::string &path, hm_config *inout, hypr::Extras *extras_out,
+              char *err, size_t err_cap) {
+    if (len > kMaxSourceBytes) {
+        write_err(err, err_cap, too_large_message(path, len));
+        return HM_ERR_CONFIG;
+    }
+
+    Sandbox sb;
+    lua_State *L = lua_newstate(sandbox_alloc, &sb);
+    if (L == nullptr) {
+        write_err(err, err_cap, path + ": cannot create Lua state");
+        return HM_ERR_CONFIG;
+    }
+    StateCloser closer{L, &sb};
+
+    lua_pushcfunction(L, setup_state);
+    if (lua_pcall(L, 0, 0, 0) != LUA_OK) {
+        write_err(err, err_cap, path + ": cannot initialise Lua sandbox");
+        return HM_ERR_CONFIG;
+    }
+    arm_hook(L);
+
+    std::string chunkname = std::string("=") + kChunkTag;
+    int rc = luaL_loadbufferx(L, src, len, chunkname.c_str(), "t");
+    if (rc == LUA_OK) rc = lua_pcall(L, 0, 0, 0);
+    // The hook stays armed: fetch_config below may trigger a GC step.
+    if (rc != LUA_OK) {
+        write_err(err, err_cap, script_error_message(L, rc, sb, path));
+        return HM_ERR_CONFIG;
+    }
+
+    // Give the walk some headroom in case the script exhausted the budget.
+    sb.limit = kMemLimit + 256 * 1024;
+    lua_settop(L, 0);
+    lua_pushcfunction(L, fetch_config);
+    if (lua_pcall(L, 0, 1, 0) != LUA_OK) {
+        write_err(err, err_cap, path + ": configuration used too much memory");
+        return HM_ERR_CONFIG;
+    }
+
+    hypr::Config cfg;  // missing keys take built-in defaults
+    hypr::Extras extras;
+    std::string message = read_config(L, cfg, extras);
     if (message.empty()) message = hypr::validate(cfg);
     std::string needle;  // text to locate in the source for a "<path>:<line>:" prefix
     if (message.empty()) message = validate_title_rules(extras.rules, &needle);
     if (!message.empty()) {
         const int line = needle.empty() ? 0 : find_line(src, len, needle);
         write_err(err, err_cap, path + (line > 0 ? ":" + std::to_string(line) : std::string()) + ": " + message);
-        status = HM_ERR_CONFIG;
-    } else {
-        *inout = cfg.to_c();
-        if (extras_out != nullptr) *extras_out = std::move(extras);
+        return HM_ERR_CONFIG;
     }
-    return status;
+    *inout = cfg.to_c();
+    if (extras_out != nullptr) *extras_out = std::move(extras);
+    return HM_OK;
 }
 
 }  // namespace
@@ -293,9 +301,7 @@ hm_status load_file_impl(const char *path, hm_config *inout, hypr::Extras *extra
             return HM_ERR_CONFIG;
         }
         if (static_cast<size_t>(st.st_size) > kMaxSourceBytes) {
-            write_err(err, err_cap,
-                      p + ": config file too large (" + std::to_string(st.st_size) + " bytes, max " +
-                          std::to_string(kMaxSourceBytes) + ")");
+            write_err(err, err_cap, too_large_message(p, static_cast<size_t>(st.st_size)));
             return HM_ERR_CONFIG;
         }
         FILE *f = std::fopen(path, "rb");
