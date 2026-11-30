@@ -2,6 +2,8 @@
 
 #include "hypr/workspace_model.hpp"
 
+#include <algorithm>
+
 using namespace hypr;
 
 TEST_SUITE("workspace_model") {
