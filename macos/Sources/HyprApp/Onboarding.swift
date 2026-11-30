@@ -20,9 +20,7 @@ enum Onboarding {
         if alert.runModal() == .alertFirstButtonReturn {
             let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(opts)
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                NSWorkspace.shared.open(url)
-            }
+            if let url = NotificationAction.accessibility.settingsURL { NSWorkspace.shared.open(url) }
         }
     }
 }
