@@ -14,20 +14,19 @@
 // Lua is compiled as C and reports errors with longjmp. Every C function that
 // Lua may unwind through (hook, pcall wrappers, setup) therefore keeps only
 // trivially destructible locals.
+#include "config_schema.hpp"
+#include "lua_sandbox.hpp"
+
 #include "hypr/config.hpp"
 #include "hypr/hypr_core.h"
 #include "hypr/keyspec.hpp"
 #include "hypr/rules.hpp"
 
-#include "lua.hpp"
-
 #include <sys/stat.h>
 
 #include <algorithm>
-#include <cctype>
 #include <cerrno>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -36,130 +35,9 @@
 
 namespace {
 
-constexpr size_t kMemLimit = 8u * 1024u * 1024u;        // 8 MB
-constexpr long kInstrLimit = 10'000'000;                // ~10M VM instructions
-constexpr int kHookEvery = 1000;                        // hook granularity
-constexpr size_t kMaxSourceBytes = 256u * 1024u;        // 256 KB
-constexpr const char *kChunkTag = "@@hyprcfg@@";        // replaced by the path in messages
-constexpr const char *kTimeoutMsg = "configuration took too long";
+using namespace hypr::lua;
 
-struct Sandbox {
-    size_t used = 0;
-    size_t limit = kMemLimit;
-    bool alloc_refused = false;
-    long instructions = 0;
-    bool tripped = false;          // time limit hit: every hook / pcall rethrows
-    char timeout_msg[160] = {0};   // "<tag>:<line>: configuration took too long"
-};
-
-void *sandbox_alloc(void *ud, void *ptr, size_t osize, size_t nsize) {
-    auto *sb = static_cast<Sandbox *>(ud);
-    if (ptr == nullptr) osize = 0;  // osize encodes the object type when ptr is NULL
-    if (nsize == 0) {
-        std::free(ptr);
-        sb->used -= osize;
-        return nullptr;
-    }
-    if (nsize > osize && sb->used - osize + nsize > sb->limit) {
-        sb->alloc_refused = true;
-        return nullptr;  // Lua raises "not enough memory"
-    }
-    void *p = std::realloc(ptr, nsize);
-    if (p == nullptr) {
-        sb->alloc_refused = true;
-        return nullptr;
-    }
-    sb->used = sb->used - osize + nsize;
-    return p;
-}
-
-Sandbox *sandbox_of(lua_State *L) {
-    void *ud = nullptr;
-    lua_getallocf(L, &ud);
-    return static_cast<Sandbox *>(ud);
-}
-
-[[noreturn]] void throw_timeout(lua_State *L, Sandbox *sb) {
-    lua_pushstring(L, sb->timeout_msg[0] ? sb->timeout_msg : kTimeoutMsg);
-    lua_error(L);
-    std::abort();  // unreachable: lua_error never returns
-}
-
-void count_hook(lua_State *L, lua_Debug *ar) {
-    Sandbox *sb = sandbox_of(L);
-    sb->instructions += kHookEvery;
-    if (!sb->tripped && sb->instructions < kInstrLimit) return;
-    if (!sb->tripped) {
-        sb->tripped = true;
-        int line = -1;
-        if (lua_getinfo(L, "Sl", ar) && ar->currentline > 0) line = ar->currentline;
-        if (line > 0)
-            std::snprintf(sb->timeout_msg, sizeof sb->timeout_msg, "%s:%d: %s", ar->short_src, line,
-                          kTimeoutMsg);
-        else
-            std::snprintf(sb->timeout_msg, sizeof sb->timeout_msg, "%s", kTimeoutMsg);
-    }
-    throw_timeout(L, sb);
-}
-
-int noop_print(lua_State *) { return 0; }
-
-// pcall/xpcall wrapper: upvalue 1 is the original function. If the time limit
-// tripped while the protected call ran, re-raise instead of returning false.
-int guarded_pcall(lua_State *L) {
-    int n = lua_gettop(L);
-    lua_pushvalue(L, lua_upvalueindex(1));
-    lua_insert(L, 1);
-    lua_call(L, n, LUA_MULTRET);
-    Sandbox *sb = sandbox_of(L);
-    if (sb->tripped) throw_timeout(L, sb);
-    return lua_gettop(L);
-}
-
-// setmetatable wrapper: Lua runs __gc finalizers with debug hooks disabled,
-// so a looping finalizer would escape the instruction limit. Lua 5.4 only
-// marks an object for finalization when its metatable has __gc at the moment
-// setmetatable is called, and debug.setmetatable is not available, so
-// rejecting __gc here is sufficient.
-int guarded_setmetatable(lua_State *L) {
-    if (lua_type(L, 2) == LUA_TTABLE) {
-        lua_pushliteral(L, "__gc");
-        int t = lua_rawget(L, 2);
-        lua_pop(L, 1);
-        if (t != LUA_TNIL) return luaL_error(L, "__gc metamethods are not allowed in the configuration");
-    }
-    int n = lua_gettop(L);
-    lua_pushvalue(L, lua_upvalueindex(1));
-    lua_insert(L, 1);
-    lua_call(L, n, LUA_MULTRET);
-    return lua_gettop(L);
-}
-
-void wrap_global(lua_State *L, const char *name, lua_CFunction wrapper) {
-    lua_getglobal(L, name);
-    lua_pushcclosure(L, wrapper, 1);
-    lua_setglobal(L, name);
-}
-
-// Runs under lua_pcall so that allocation failures are reported, not fatal.
-int setup_state(lua_State *L) {
-    luaL_requiref(L, LUA_GNAME, luaopen_base, 1);
-    luaL_requiref(L, LUA_STRLIBNAME, luaopen_string, 1);
-    luaL_requiref(L, LUA_MATHLIBNAME, luaopen_math, 1);
-    luaL_requiref(L, LUA_TABLIBNAME, luaopen_table, 1);
-    lua_settop(L, 0);
-    static const char *const removed[] = {"dofile", "loadfile", "load", "require", "collectgarbage"};
-    for (const char *name : removed) {
-        lua_pushnil(L);
-        lua_setglobal(L, name);
-    }
-    lua_pushcfunction(L, noop_print);
-    lua_setglobal(L, "print");
-    wrap_global(L, "pcall", guarded_pcall);
-    wrap_global(L, "xpcall", guarded_pcall);
-    wrap_global(L, "setmetatable", guarded_setmetatable);
-    return 0;
-}
+constexpr size_t kMaxSourceBytes = 256u * 1024u;  // 256 KB
 
 // ---------- error helpers ----------
 
@@ -206,282 +84,6 @@ std::string error_object_text(lua_State *L) {
     default:
         return std::string("(error object is a ") + luaL_typename(L, -1) + " value)";
     }
-}
-
-// ---------- schema ----------
-
-size_t edit_distance(std::string_view a, std::string_view b) {
-    std::vector<size_t> prev(b.size() + 1), cur(b.size() + 1);
-    for (size_t j = 0; j <= b.size(); ++j) prev[j] = j;
-    for (size_t i = 1; i <= a.size(); ++i) {
-        cur[0] = i;
-        for (size_t j = 1; j <= b.size(); ++j) {
-            size_t sub = prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1);
-            cur[j] = std::min({prev[j] + 1, cur[j - 1] + 1, sub});
-        }
-        std::swap(prev, cur);
-    }
-    return prev[b.size()];
-}
-
-std::string lower(std::string_view s) {
-    std::string out(s);
-    for (char &c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return out;
-}
-
-std::string suggest(std::string_view key, const std::vector<std::string_view> &known) {
-    std::string lk = lower(key);
-    std::string best;
-    size_t best_d = SIZE_MAX;
-    for (auto k : known) {
-        std::string lkn = lower(k);
-        size_t d = edit_distance(lk, lkn);
-        bool close = d <= 2 && d < lk.size();
-        bool contains = lk.size() >= 3 && (lkn.find(lk) != std::string::npos || lk.find(lkn) != std::string::npos);
-        if ((close || contains) && d < best_d) {
-            best_d = d;
-            best = std::string(k);
-        }
-    }
-    return best;
-}
-
-std::string describe_key(lua_State *L, int idx) {
-    switch (lua_type(L, idx)) {
-    case LUA_TSTRING: {
-        size_t len = 0;
-        const char *s = lua_tolstring(L, idx, &len);
-        return "'" + std::string(s, len) + "'";
-    }
-    case LUA_TNUMBER:
-        // No lua_tostring here: it would allocate/convert in place during lua_next.
-        return lua_isinteger(L, idx) ? "[" + std::to_string(lua_tointeger(L, idx)) + "]"
-                                     : "[" + std::to_string(lua_tonumber(L, idx)) + "]";
-    default:
-        return std::string("of type ") + luaL_typename(L, idx);
-    }
-}
-
-struct Field {
-    std::string_view name;
-    enum Kind { Number, Table, String, StringList, Boolean, DesktopMap, DisplayMap } kind;
-    double *target;                          // Number
-    std::vector<Field> children;             // Table
-    std::optional<std::string> *str;         // String
-    std::vector<std::string> *list;          // StringList
-    bool *boolean;                           // Boolean
-    std::vector<std::pair<std::string, int>> *desktop;  // DesktopMap
-    std::vector<hypr::DisplayGaps> *displays;           // DisplayMap
-    bool *seen;                              // Number: set when the key is present (optional)
-};
-
-Field num_field(std::string_view n, double *t) { return {n, Field::Number, t, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}; }
-Field opt_num_field(std::string_view n, double *t, bool *seen) { return {n, Field::Number, t, {}, nullptr, nullptr, nullptr, nullptr, nullptr, seen}; }
-Field table_field(std::string_view n, std::vector<Field> c) { return {n, Field::Table, nullptr, std::move(c), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}; }
-Field str_field(std::string_view n, std::optional<std::string> *t) { return {n, Field::String, nullptr, {}, t, nullptr, nullptr, nullptr, nullptr, nullptr}; }
-Field list_field(std::string_view n, std::vector<std::string> *t) { return {n, Field::StringList, nullptr, {}, nullptr, t, nullptr, nullptr, nullptr, nullptr}; }
-Field bool_field(std::string_view n, bool *t) { return {n, Field::Boolean, nullptr, {}, nullptr, nullptr, t, nullptr, nullptr, nullptr}; }
-Field desktop_field(std::string_view n, std::vector<std::pair<std::string, int>> *t) { return {n, Field::DesktopMap, nullptr, {}, nullptr, nullptr, nullptr, t, nullptr, nullptr}; }
-Field displays_field(std::string_view n, std::vector<hypr::DisplayGaps> *t) { return {n, Field::DisplayMap, nullptr, {}, nullptr, nullptr, nullptr, nullptr, t, nullptr}; }
-
-std::string check_table(lua_State *L, const std::string &where, const std::vector<Field> &fields);
-
-// rules.desktop: { ["bundle.id"] = N }. The map is at the top of the stack. Raw API only.
-std::string read_desktop_map(lua_State *L, const std::string &path, std::vector<std::pair<std::string, int>> *out) {
-    const int t = lua_gettop(L);
-    std::vector<std::pair<std::string, double>> items;
-    std::string error;
-    lua_pushnil(L);
-    while (lua_next(L, t) != 0) {
-        if (error.empty()) {
-            if (lua_type(L, -2) != LUA_TSTRING) {
-                error = path + " must map bundle ids to Desktop numbers (found key " + describe_key(L, -2) + ")";
-            } else if (items.size() >= hypr::kMaxRuleEntries) {
-                error = path + " has too many entries (max " + std::to_string(hypr::kMaxRuleEntries) + ")";
-            } else if (lua_type(L, -1) != LUA_TNUMBER) {
-                error = path + "[" + describe_key(L, -2) + "] must be a number, got " + luaL_typename(L, -1);
-            } else {
-                size_t len = 0;
-                const char *k = lua_tolstring(L, -2, &len);
-                items.emplace_back(std::string(k, len), static_cast<double>(lua_tonumber(L, -1)));
-            }
-        }
-        lua_pop(L, 1);
-    }
-    if (!error.empty()) return error;
-    std::sort(items.begin(), items.end());
-    out->clear();
-    for (const auto &it : items) {
-        if (std::string e = hypr::validate_desktop_entry(it.first, it.second); !e.empty()) return path + ": " + e;
-        out->emplace_back(it.first, static_cast<int>(it.second));
-    }
-    return "";
-}
-
-// config.displays: { ["Display Name"] = { inner = 4, outer = 8 } }. The map is at the top of the stack.
-std::string read_display_map(lua_State *L, const std::string &path, std::vector<hypr::DisplayGaps> *out) {
-    const int t = lua_gettop(L);
-    std::vector<hypr::DisplayGaps> items;
-    std::string error;
-    lua_pushnil(L);
-    while (lua_next(L, t) != 0) {
-        if (error.empty()) {
-            if (lua_type(L, -2) != LUA_TSTRING) {
-                error = path + " must map display names to gap tables (found key " + describe_key(L, -2) + ")";
-            } else if (items.size() >= hypr::kMaxDisplayEntries) {
-                error = path + " has too many entries (max " + std::to_string(hypr::kMaxDisplayEntries) + ")";
-            } else {
-                size_t len = 0;
-                const char *k = lua_tolstring(L, -2, &len);
-                hypr::DisplayGaps d;
-                d.name.assign(k, len);
-                const std::string where = path + "[" + describe_key(L, -2) + "]";
-                if (std::string e = hypr::validate_display_name(d.name); !e.empty()) {
-                    error = path + ": " + e;
-                } else if (lua_type(L, -1) != LUA_TTABLE) {
-                    error = where + " must be a table, got " + luaL_typename(L, -1);
-                } else {
-                    double inner = 0, outer = 0;
-                    bool has_inner = false, has_outer = false;
-                    error = check_table(L, where, {opt_num_field("inner", &inner, &has_inner),
-                                                   opt_num_field("outer", &outer, &has_outer)});
-                    if (error.empty() && has_inner) {
-                        error = hypr::validate_display_gap("inner", inner);
-                        if (!error.empty()) error = where + "." + error;
-                        d.inner = inner;
-                    }
-                    if (error.empty() && has_outer) {
-                        error = hypr::validate_display_gap("outer", outer);
-                        if (!error.empty()) error = where + "." + error;
-                        d.outer = outer;
-                    }
-                    if (error.empty()) items.push_back(std::move(d));
-                }
-            }
-        }
-        lua_pop(L, 1);
-    }
-    if (!error.empty()) return error;
-    std::sort(items.begin(), items.end(), [](const hypr::DisplayGaps &a, const hypr::DisplayGaps &b) { return a.name < b.name; });
-    *out = std::move(items);
-    return "";
-}
-
-// Reads the list at the top of the stack into `out`: a Lua sequence of non-empty strings,
-// at most hypr::kMaxRuleEntries. Raw, non-allocating API only. Returns an error or "".
-std::string read_string_list(lua_State *L, const std::string &path, std::vector<std::string> *out) {
-    const int t = lua_gettop(L);
-    std::vector<std::pair<lua_Integer, std::string>> items;
-    std::string error;
-    lua_pushnil(L);
-    while (lua_next(L, t) != 0) {
-        if (error.empty()) {
-            if (!lua_isinteger(L, -2) || lua_tointeger(L, -2) < 1) {
-                error = path + " must be a list of strings (found key " + describe_key(L, -2) + ")";
-            } else if (items.size() >= hypr::kMaxRuleEntries) {
-                error = path + " has too many entries (max " + std::to_string(hypr::kMaxRuleEntries) + ")";
-            } else {
-                lua_Integer idx = lua_tointeger(L, -2);
-                std::string elem = path + "[" + std::to_string(idx) + "]";
-                if (lua_type(L, -1) != LUA_TSTRING) {
-                    error = elem + " must be a string, got " + luaL_typename(L, -1);
-                } else {
-                    size_t len = 0;
-                    const char *v = lua_tolstring(L, -1, &len);
-                    if (len == 0) error = elem + " must not be empty";
-                    else items.emplace_back(idx, std::string(v, len));
-                }
-            }
-        }
-        lua_pop(L, 1);
-    }
-    if (!error.empty()) return error;
-    std::sort(items.begin(), items.end());
-    for (size_t i = 0; i < items.size(); ++i)
-        if (items[i].first != static_cast<lua_Integer>(i + 1)) return path + " must be a list without holes";
-    out->clear();
-    for (auto &it : items) out->push_back(std::move(it.second));
-    return "";
-}
-
-// Walks the table at the top of the stack. Only raw, non-allocating API calls
-// are used, so no Lua code runs and nothing can raise.
-std::string check_table(lua_State *L, const std::string &where, const std::vector<Field> &fields) {
-    std::vector<std::string_view> known;
-    for (const auto &f : fields) known.push_back(f.name);
-
-    std::vector<std::string> unknown;  // sorted later for deterministic reports
-    std::string type_error;
-    const int t = lua_gettop(L);
-    lua_pushnil(L);
-    while (lua_next(L, t) != 0) {
-        const Field *match = nullptr;
-        if (lua_type(L, -2) == LUA_TSTRING) {
-            size_t len = 0;
-            const char *k = lua_tolstring(L, -2, &len);
-            std::string_view key(k, len);
-            for (const auto &f : fields)
-                if (f.name == key) match = &f;
-        }
-        if (match == nullptr) {
-            unknown.push_back(describe_key(L, -2));
-        } else if (type_error.empty()) {
-            std::string path = where + "." + std::string(match->name);
-            if (match->kind == Field::Number) {
-                if (lua_type(L, -1) == LUA_TNUMBER) {
-                    *match->target = static_cast<double>(lua_tonumber(L, -1));
-                    if (match->seen != nullptr) *match->seen = true;
-                } else
-                    type_error = path + " must be a number, got " + luaL_typename(L, -1);
-            } else if (match->kind == Field::String) {
-                if (lua_type(L, -1) == LUA_TSTRING) {
-                    size_t len = 0;
-                    const char *v = lua_tolstring(L, -1, &len);
-                    *match->str = std::string(v, len);
-                } else {
-                    type_error = path + " must be a string, got " + luaL_typename(L, -1);
-                }
-            } else if (match->kind == Field::StringList) {
-                if (lua_type(L, -1) == LUA_TTABLE)
-                    type_error = read_string_list(L, path, match->list);
-                else
-                    type_error = path + " must be a list of strings, got " + luaL_typename(L, -1);
-            } else if (match->kind == Field::DesktopMap) {
-                if (lua_type(L, -1) == LUA_TTABLE)
-                    type_error = read_desktop_map(L, path, match->desktop);
-                else
-                    type_error = path + " must be a table, got " + luaL_typename(L, -1);
-            } else if (match->kind == Field::DisplayMap) {
-                if (lua_type(L, -1) == LUA_TTABLE)
-                    type_error = read_display_map(L, path, match->displays);
-                else
-                    type_error = path + " must be a table, got " + luaL_typename(L, -1);
-            } else if (match->kind == Field::Boolean) {
-                if (lua_type(L, -1) == LUA_TBOOLEAN) {
-                    if (match->boolean != nullptr) *match->boolean = (lua_toboolean(L, -1) != 0);
-                } else {
-                    type_error = path + " must be a boolean, got " + luaL_typename(L, -1);
-                }
-            } else if (lua_type(L, -1) == LUA_TTABLE) {
-                type_error = check_table(L, path, match->children);
-            } else {
-                type_error = path + " must be a table, got " + luaL_typename(L, -1);
-            }
-        }
-        lua_pop(L, 1);
-    }
-    if (!unknown.empty()) {
-        std::sort(unknown.begin(), unknown.end());
-        const std::string &key = unknown.front();
-        std::string msg = "unknown key " + key + " in " + where;
-        if (key.size() >= 2 && key.front() == '\'') {
-            std::string s = suggest(std::string_view(key).substr(1, key.size() - 2), known);
-            if (!s.empty()) msg += " (did you mean '" + s + "'?)";
-        }
-        return msg;
-    }
-    return type_error;
 }
 
 // Protected part of the schema read: lua_pushstring may allocate, so the
@@ -586,17 +188,7 @@ hm_status run(const char *src, size_t len, const std::string &path, hm_config *i
         write_err(err, err_cap, path + ": cannot create Lua state");
         return HM_ERR_CONFIG;
     }
-    struct Closer {
-        lua_State *L;
-        Sandbox *sb;
-        ~Closer() {
-            // __gc is refused by setmetatable, so lua_close runs no script code;
-            // keep the hook armed anyway as a second line of defence.
-            sb->tripped = true;
-            lua_sethook(L, count_hook, LUA_MASKCOUNT, kHookEvery);
-            lua_close(L);
-        }
-    } closer{L, &sb};
+    StateCloser closer{L, &sb};
 
     std::string message;
     hm_status status = HM_OK;
@@ -612,7 +204,7 @@ hm_status run(const char *src, size_t len, const std::string &path, hm_config *i
         write_err(err, err_cap, path + ": cannot initialise Lua sandbox");
         return HM_ERR_CONFIG;
     }
-    lua_sethook(L, count_hook, LUA_MASKCOUNT, kHookEvery);
+    arm_hook(L);
 
     std::string chunkname = std::string("=") + kChunkTag;
     int rc = luaL_loadbufferx(L, src, len, chunkname.c_str(), "t");
