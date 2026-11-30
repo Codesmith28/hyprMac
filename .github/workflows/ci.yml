@@ -1,36 +1,92 @@
 name: CI
 
 # Runs only what needs no macOS permissions: no e2e, no install, no launching the app.
+# macOS minutes cost 10x, so: PRs and main only (a branch push with an open PR would run twice),
+# docs-only changes skip CI, and the slow install/uninstall sandbox tests run only when they could change.
 on:
   push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "assets/**", "web/**", "pages/**", "demo/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "assets/**", "web/**", "pages/**", "demo/**"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: make test
-    runs-on: macos-15
-    timeout-minutes: 45
+  # Pure C++ core under ASan/UBSan. No Apple headers or frameworks, so Linux is enough (1x, not 10x).
+  asan:
+    name: make test-asan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: third_party/lua-5.4.7
+          key: lua-${{ hashFiles('scripts/fetch_lua.sh') }}
+      - name: make test-asan
+        run: make test-asan
+
+  # Could this change affect the slow macOS sandbox tests below?
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scripts: ${{ steps.diff.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # No usable base (new branch, force push): assume yes.
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "scripts=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE" HEAD | grep -qE '^(scripts/|mk/|Makefile|macos/Resources/|config/)'; then
+            echo "scripts=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "scripts=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Release core tests + Swift tests (FakeAX, coordinator). The part that needs macOS.
+  test:
+    name: core + swift tests
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: third_party/lua-5.4.7
+          key: lua-${{ hashFiles('scripts/fetch_lua.sh') }}
       - name: Toolchain
         run: |
           xcode-select -p
           swift --version
-      - name: make test
-        run: make test
+      - name: make core-test swift-test
+        run: make core-test swift-test
 
-  asan:
-    name: make test-asan
+  # install/uninstall sandbox tests (fake HOME, shimmed system tools). About 10 of the 12 macOS minutes
+  # in the old single job, so they run in parallel with the job above and only when they could change.
+  scripts:
+    name: make scripts-test
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: make test-asan
-        run: make test-asan
+      - uses: actions/cache@v4
+        with:
+          path: third_party/lua-5.4.7
+          key: lua-${{ hashFiles('scripts/fetch_lua.sh') }}
+      - name: make scripts-test
+        run: make scripts-test
