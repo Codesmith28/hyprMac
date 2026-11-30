@@ -130,13 +130,3 @@ public final class SystemNativeSwitchShortcuts: NativeSwitchShortcuts {
         return SymbolicHotkeys.chords(value as? [String: Any] ?? [:])
     }
 }
-
-public final class FakeNativeSwitchShortcuts: NativeSwitchShortcuts {
-    public var shortcuts: [Int: CGEventFlags]
-    public var chords: [SystemChord]
-    public init(_ shortcuts: [Int: CGEventFlags] = [:], chords: [SystemChord] = []) {
-        self.shortcuts = shortcuts; self.chords = chords
-    }
-    public func enabledModifiers() -> [Int: CGEventFlags] { shortcuts }
-    public func enabledChords() -> [SystemChord] { chords }
-}

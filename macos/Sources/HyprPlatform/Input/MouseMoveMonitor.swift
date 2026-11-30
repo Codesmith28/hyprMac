@@ -36,16 +36,3 @@ public final class SystemMouseMoveMonitor: MouseMoveMonitoring {
         monitor = nil
     }
 }
-
-/// Test double: `move(to:)` plays a mouse-moved event.
-public final class FakeMouseMoveMonitor: MouseMoveMonitoring {
-    public private(set) var running = false
-    public private(set) var startCount = 0
-    private var handler: ((CGPoint) -> Void)?
-    public init() {}
-    public func start(_ handler: @escaping (CGPoint) -> Void) -> Bool {
-        running = true; startCount += 1; self.handler = handler; return true
-    }
-    public func stop() { running = false; handler = nil }
-    public func move(to p: CGPoint) { handler?(p) }
-}

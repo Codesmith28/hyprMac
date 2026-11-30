@@ -211,3 +211,49 @@ public final class FakeAXBackend: AXBackend, @unchecked Sendable {
         return desk.locked { desk.hitTest(point) }
     }
 }
+
+/// `AXObserverRegistrar` that fails a configurable number of times per pid.
+public final class FakeAXObserverRegistrar: AXObserverRegistrar, @unchecked Sendable {
+    private let lock = NSLock()
+    /// Failures before a registration succeeds (`Int.max` = always fail).
+    public var failuresBeforeSuccess: [pid_t: Int] = [:]
+    public private(set) var attempts: [pid_t] = []
+    public private(set) var unregistered: [pid_t] = []
+    private var sinks: [pid_t: (PlatformEvent) -> Void] = [:]
+
+    final class Token { let pid: pid_t; init(_ p: pid_t) { pid = p } }
+
+    public init() {}
+
+    public func register(pid: pid_t, sink: @escaping (PlatformEvent) -> Void) throws -> AnyObject {
+        lock.lock(); defer { lock.unlock() }
+        attempts.append(pid)
+        let left = failuresBeforeSuccess[pid, default: 0]
+        if left > 0 {
+            failuresBeforeSuccess[pid] = left == Int.max ? left : left - 1
+            throw AXBackendError.cannotComplete
+        }
+        sinks[pid] = sink
+        return Token(pid)
+    }
+
+    public func unregister(_ token: AnyObject) {
+        guard let t = token as? Token else { return }
+        lock.lock(); sinks[t.pid] = nil; unregistered.append(t.pid); lock.unlock()
+    }
+
+    public private(set) var rewatched: [pid_t] = []
+
+    public func rewatch(_ token: AnyObject) {
+        guard let t = token as? Token else { return }
+        lock.lock(); rewatched.append(t.pid); lock.unlock()
+    }
+
+    /// Deliver an event as if the observer for `pid` fired. Returns false if not registered.
+    @discardableResult
+    public func fire(_ event: PlatformEvent, pid: pid_t) -> Bool {
+        lock.lock(); let s = sinks[pid]; lock.unlock()
+        s?(event)
+        return s != nil
+    }
+}

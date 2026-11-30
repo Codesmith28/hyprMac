@@ -1,88 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// `AXObserverRegistrar` that fails a configurable number of times per pid.
-public final class FakeAXObserverRegistrar: AXObserverRegistrar, @unchecked Sendable {
-    private let lock = NSLock()
-    /// Failures before a registration succeeds (`Int.max` = always fail).
-    public var failuresBeforeSuccess: [pid_t: Int] = [:]
-    public private(set) var attempts: [pid_t] = []
-    public private(set) var unregistered: [pid_t] = []
-    private var sinks: [pid_t: (PlatformEvent) -> Void] = [:]
-
-    final class Token { let pid: pid_t; init(_ p: pid_t) { pid = p } }
-
-    public init() {}
-
-    public func register(pid: pid_t, sink: @escaping (PlatformEvent) -> Void) throws -> AnyObject {
-        lock.lock(); defer { lock.unlock() }
-        attempts.append(pid)
-        let left = failuresBeforeSuccess[pid, default: 0]
-        if left > 0 {
-            failuresBeforeSuccess[pid] = left == Int.max ? left : left - 1
-            throw AXBackendError.cannotComplete
-        }
-        sinks[pid] = sink
-        return Token(pid)
-    }
-
-    public func unregister(_ token: AnyObject) {
-        guard let t = token as? Token else { return }
-        lock.lock(); sinks[t.pid] = nil; unregistered.append(t.pid); lock.unlock()
-    }
-
-    public private(set) var rewatched: [pid_t] = []
-
-    public func rewatch(_ token: AnyObject) {
-        guard let t = token as? Token else { return }
-        lock.lock(); rewatched.append(t.pid); lock.unlock()
-    }
-
-    /// Deliver an event as if the observer for `pid` fired. Returns false if not registered.
-    @discardableResult
-    public func fire(_ event: PlatformEvent, pid: pid_t) -> Bool {
-        lock.lock(); let s = sinks[pid]; lock.unlock()
-        s?(event)
-        return s != nil
-    }
-}
-
-/// `DelayScheduler` that records delays and runs work only when told.
-public final class FakeDelayScheduler: DelayScheduler, @unchecked Sendable {
-    private let lock = NSLock()
-    private var queue: [(TimeInterval, () -> Void)] = []
-    public private(set) var requestedDelays: [TimeInterval] = []
-    public init() {}
-
-    public func schedule(after delay: TimeInterval, _ work: @escaping () -> Void) {
-        lock.lock(); requestedDelays.append(delay); queue.append((delay, work)); lock.unlock()
-    }
-
-    public var pendingCount: Int { lock.lock(); defer { lock.unlock() }; return queue.count }
-
-    /// Runs only the oldest scheduled work item. Returns false if nothing was pending.
-    @discardableResult
-    public func runNext() -> Bool {
-        lock.lock()
-        guard !queue.isEmpty else { lock.unlock(); return false }
-        let (_, work) = queue.removeFirst()
-        lock.unlock()
-        work()
-        return true
-    }
-
-    /// Runs scheduled work (including work scheduled while running) until none is left.
-    public func runAll() {
-        while true {
-            lock.lock()
-            guard !queue.isEmpty else { lock.unlock(); return }
-            let (_, work) = queue.removeFirst()
-            lock.unlock()
-            work()
-        }
-    }
-}
-
 public final class FakeMouseMonitor: MouseMonitoring {
     private var handler: ((PlatformEvent) -> Void)?
     public init() {}
@@ -149,4 +67,118 @@ public final class FakeSpaceKeyObserver: SpaceKeyObserving {
             onSwitch?(n)
         }
     }
+}
+
+/// `EventPoster` over a `FakeDesktop` that also models the native drag trick: a left
+/// mouse-down on a draggable titlebar spot grabs the window; a posted ⌥N switches to user
+/// Space N of the cursor's display after `switchLatency` (unless a transition is animating,
+/// in which case the key is silently dropped) and carries the grabbed window along.
+public final class FakeEventPoster: EventPoster {
+    let desk: FakeDesktop
+    /// Called after every post (outside the lock). Stored on the desk.
+    public var onPost: ((SyntheticEvent) -> Void)? {
+        get { desk.locked { desk.posterOnPost } }
+        set { desk.locked { desk.posterOnPost = newValue } }
+    }
+    init(_ desk: FakeDesktop) { self.desk = desk }
+
+    public func cursorLocation() -> CGPoint { desk.locked { desk.cursor } }
+
+    public func physicalModifierFlags() -> CGEventFlags {
+        desk.locked {
+            if let at = desk.heldModifiersReleaseAt, desk.clock.now() >= at { return [] }
+            return desk.heldModifiers
+        }
+    }
+
+    public func isButtonHeld(_ button: CGMouseButton = .left) -> Bool {
+        desk.locked { button == .left && desk.mouseIsDown }
+    }
+
+    public func setCursor(_ p: CGPoint) { desk.locked { desk.cursor = p } }
+
+    public func post(_ event: SyntheticEvent) {
+        desk.locked {
+            desk.postedEvents.append(event)
+            switch event {
+            case .mouseMove(let p), .warpCursor(let p):
+                desk.cursor = p
+            case .leftMouseDown(let p):
+                desk.cursor = p
+                desk.mouseIsDown = true
+                desk.dragEvents = 0
+                desk.dragEngaged = false
+                if let hit = desk.hitTest(p), let w = hit.window, SpaceMover.isAcceptableGrab(hit, for: w) {
+                    desk.grabbed = w
+                }
+            case .leftMouseDragged(let p):
+                let previous = desk.cursor
+                desk.cursor = p
+                if desk.mouseIsDown && desk.grabbed == nil,
+                   let hit = desk.hitTest(p), let w = hit.window, SpaceMover.isAcceptableGrab(hit, for: w) {
+                    desk.grabbed = w
+                }
+                if desk.mouseIsDown, let g = desk.grabbed, var w = desk.windowTable[g] {
+                    desk.dragEvents += 1
+                    if desk.dragEvents > w.quirks.dragLag {
+                        desk.dragEngaged = true
+                        w.frame.origin.x += p.x - previous.x
+                        w.frame.origin.y += p.y - previous.y
+                        desk.windowTable[g] = w
+                    }
+                }
+            case .leftMouseUp(let p):
+                desk.cursor = p
+                desk.mouseIsDown = false
+                desk.grabbed = nil
+                desk.dragEngaged = false
+            case .keyDown(let code, let flags):
+                requestNativeSwitch(keyCode: code, flags: flags)
+            case .keyUp:
+                break
+            }
+        }
+        desk.locked { desk.posterOnPost }?(event)
+    }
+
+    /// A posted ⌥N (lock held): schedules the Space switch, or drops it while a transition animates.
+    private func requestNativeSwitch(keyCode code: CGKeyCode, flags: CGEventFlags) {
+        guard desk.nativeSwitchEnabled,
+              flags.intersection(SpaceKeyFilter.relevantModifiers) == desk.nativeSwitchFlags,
+              let n = DigitKeys.digit(forKeyCode: code),
+              let info = DisplayGeometry.display(containing: desk.cursor, in: desk.displayList.map(\.info)),
+              let d = desk.displayList.first(where: { $0.info.id == info.id }),
+              let target = d.spaces.first(where: { $0.kind == .user && $0.index == n }),
+              target.id != d.active else { return }
+        let now = desk.clock.now()
+        if now < desk.transitionEnd || desk.pendingSwitch != nil {
+            desk.droppedSwitchCount += 1
+            return
+        }
+        desk.pendingSwitch = (info.id, target.id, now + desk.switchLatency, desk.mouseIsDown && desk.dragEngaged ? desk.grabbed : nil)
+        desk.transitionEnd = now + desk.transitionDuration
+    }
+}
+
+public final class FakeNativeSwitchShortcuts: NativeSwitchShortcuts {
+    public var shortcuts: [Int: CGEventFlags]
+    public var chords: [SystemChord]
+    public init(_ shortcuts: [Int: CGEventFlags] = [:], chords: [SystemChord] = []) {
+        self.shortcuts = shortcuts; self.chords = chords
+    }
+    public func enabledModifiers() -> [Int: CGEventFlags] { shortcuts }
+    public func enabledChords() -> [SystemChord] { chords }
+}
+
+/// Test double: `move(to:)` plays a mouse-moved event.
+public final class FakeMouseMoveMonitor: MouseMoveMonitoring {
+    public private(set) var running = false
+    public private(set) var startCount = 0
+    private var handler: ((CGPoint) -> Void)?
+    public init() {}
+    public func start(_ handler: @escaping (CGPoint) -> Void) -> Bool {
+        running = true; startCount += 1; self.handler = handler; return true
+    }
+    public func stop() { running = false; handler = nil }
+    public func move(to p: CGPoint) { handler?(p) }
 }
