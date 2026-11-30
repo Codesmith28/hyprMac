@@ -130,6 +130,8 @@ public struct KeyBindings: Equatable, Sendable {
     public var prefix: KeyModifiers
     /// Center the window (default: pref + c, i.e. ⌥⇧C).
     public var centerWindow: KeySpec
+    /// Toggle native macOS fullscreen for the focused window (default: pref + cmd + f, i.e. ⌥⇧⌘F).
+    public var toggleFullscreen: KeySpec
     /// Move focus in the BSP tree (pref + h/j/k/l and pref + arrow keys, i.e. ⌥⇧H/J/K/L, ⌥⇧←/↓/↑/→).
     public var focusKeys: [(direction: Direction, spec: KeySpec)]
     /// Move windows in the BSP tree (pref + cmd + h/j/k/l and pref + cmd + arrow keys, i.e. ⌥⇧⌘H/J/K/L, ⌥⇧⌘←/↓/↑/→).
@@ -146,6 +148,7 @@ public struct KeyBindings: Equatable, Sendable {
         switchModifiers: KeyModifiers,
         prefix: KeyModifiers = [.option, .shift],
         centerWindow: KeySpec? = nil,
+        toggleFullscreen: KeySpec? = nil,
         focusKeys: [(direction: Direction, spec: KeySpec)]? = nil,
         moveKeys: [(direction: Direction, spec: KeySpec)]? = nil
     ) {
@@ -156,6 +159,7 @@ public struct KeyBindings: Equatable, Sendable {
         self.centerWindow = centerWindow ?? KeySpec(modifiers: prefix, key: "c")!
         self.actionKeys = [.rotateSplit: KeySpec(modifiers: prefix, key: "r")!]
         let moveMods = prefix.contains(.shift) ? prefix.union(.command) : prefix.union(.shift)
+        self.toggleFullscreen = toggleFullscreen ?? KeySpec(modifiers: moveMods, key: "f")!
         self.focusKeys = focusKeys ?? [
             (.left, KeySpec(modifiers: prefix, key: "h")!),
             (.left, KeySpec(modifiers: prefix, key: "left")!),
@@ -184,6 +188,7 @@ public struct KeyBindings: Equatable, Sendable {
             && a.switchModifiers == b.switchModifiers
             && a.prefix == b.prefix
             && a.centerWindow == b.centerWindow
+            && a.toggleFullscreen == b.toggleFullscreen
             && a.focusKeys.count == b.focusKeys.count
             && zip(a.focusKeys, b.focusKeys).allSatisfy { $0.direction == $1.direction && $0.spec == $1.spec }
             && a.moveKeys.count == b.moveKeys.count

@@ -6,6 +6,14 @@ public protocol WindowServerQuery: AnyObject {
     /// `CGWindowListCopyWindowInfo(.optionOnScreenOnly)` — windows visible on the current
     /// Space(s) of every display, front to back.
     func onscreenWindows() -> [OnscreenWindow]
+    /// Window-server bounds of one window, nil when it isn't on screen.
+    func bounds(of id: CGWindowID) -> CGRect?
+}
+
+extension WindowServerQuery {
+    public func bounds(of id: CGWindowID) -> CGRect? {
+        onscreenWindows().first { $0.id == id }?.bounds
+    }
 }
 
 public final class SystemWindowServerQuery: WindowServerQuery {
@@ -15,6 +23,12 @@ public final class SystemWindowServerQuery: WindowServerQuery {
         let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let raw = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] else { return [] }
         return WindowListParser.parse(raw)
+    }
+
+    /// One-window query: cheap enough to poll while a throw waits for the drag to take hold.
+    public func bounds(of id: CGWindowID) -> CGRect? {
+        guard let raw = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]] else { return nil }
+        return WindowListParser.parse(raw).first { $0.id == id && $0.isOnscreen }?.bounds
     }
 }
 

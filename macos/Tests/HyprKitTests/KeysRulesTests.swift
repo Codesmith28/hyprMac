@@ -38,6 +38,14 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
         #expect(keys.moveKeys.count == 2)
     }
 
+    @Test func toggleFullscreenDefaultsToPrefixCmdFAndParses() throws {
+        let base = #"{"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt"KEYS},"rules":{"ignore":[],"float":[]}}"#
+        let d = try #require(Config.parseExtras(json: base.replacingOccurrences(of: "KEYS", with: ""))).keys
+        #expect(d.toggleFullscreen.display == "⌥⇧⌘F" && d == .defaults)
+        let custom = base.replacingOccurrences(of: "KEYS", with: #","toggle_fullscreen":"ctrl+alt+g""#)
+        #expect(try #require(Config.parseExtras(json: custom)).keys.toggleFullscreen.display == "⌃⌥G")
+    }
+
     @Test func defaultsWhenAbsent() {
         let (s, dir) = store("config = { gaps = { inner = 3 } }\n")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -76,7 +84,7 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
         let h = Harness(config: ctrlAltKeys); h.start()
         let b = h.hotkeys.bindings
         #expect(b?.throwModifiers == [.control, .option] && b?.toggleFloat.display == "⌃⌥T")
-        #expect(h.hotkeys.registrations.count == 28)
+        #expect(h.hotkeys.registrations.count == 29)
         #expect(h.spaceKeys.modifiers == .maskControl)
         #expect(h.recorder.notices.isEmpty)
     }

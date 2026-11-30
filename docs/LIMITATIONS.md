@@ -5,24 +5,30 @@ What macOS makes impossible or fragile for a tiler that keeps native Spaces, and
 ## Moving windows between Spaces
 macOS has no public API for moving a window to another Space. The private SkyLight calls that can do it need System Integrity Protection partly off. That's how yabai works. hyprMac doesn't go that way.
 
+The SkyLight tricks that worked without SIP stopped working in macOS 14.5. They can't move another app's window any more (*verified on 27.2*).
+
 Instead, ⌥⇧N uses the **drag trick**:
 1. Find a safe point in the titlebar, 8 pt below the top edge. Candidates are 25 %, 50 % and 75 % of the width, and 80 pt from the left, just past the traffic lights. A point is accepted only if Accessibility says it's the window itself or a plain titlebar or tab-strip area. Buttons, tabs, text fields, pop-ups and toolbars are rejected.
-2. Post a mouse-down there, then the native ⌥N.
-3. Wait up to 1 s for the active Space to become Desktop N, then 0.4 s more for the animation.
-4. Post the mouse-up and put the cursor back. This always happens, even on failure.
+2. Post a mouse-down there and drag a little. Hold until the window actually moves, nudging the pointer meanwhile (at most 0.3 s). Herdr starts its drag late and misses a quick one.
+3. Post the native ⌥N.
+4. Wait up to 1 s for the active Space to become Desktop N, then 0.4 s more for the animation.
+5. Post the mouse-up and put the cursor back. This always happens, even on failure.
 
-The window moves with the "drag" and stays focused on the new Desktop. It works on ordinary AppKit windows, and on Chrome and Brave by grabbing the tab-strip background (*verified*). It fails in these cases:
+The window moves with the "drag" and stays focused on the new Desktop. It works on ordinary AppKit windows, on Chrome and Brave (by the tab-strip background), and on Zed and Herdr (*verified*). It fails in these cases:
 
 | Result | When | What you see |
 |---|---|---|
 | `noGrabPoint` | No safe titlebar spot. The titlebar is all tabs, a unified toolbar covers every candidate, the chrome is custom, or there's no titlebar. | "This window has no titlebar area to grab." Nothing moves. |
 | `timedOut` | The Space didn't change within 1 s. Usually ⌥N isn't bound to "Switch to Desktop N". | A notification asking you to check that binding. |
+| `leftBehind` | The Desktop changed, but the window didn't come along. | "The Desktop switched, but the window stayed behind." |
 | `noSuchSpace` | Desktop N doesn't exist on that display. | "Desktop N doesn't exist." |
 | `refusedFullscreen` | The window is fullscreen and has its own Space. | A notification. |
 | `transitionInFlight` | A Space switch is still animating. | Nothing. Press again. |
 | `alreadyThere` | The window is already on Desktop N. | Nothing. |
 
 **Presses during a Space animation are dropped** (*verified*). hyprMac won't start a throw within 0.5 s of the last Space change. Your own ⌥N presses during an animation can be dropped the same way. That's macOS.
+
+**Zed and Herdr draw their own titlebar.** Accessibility can't see its buttons, so hyprMac grabs the empty gap between the traffic lights.
 
 **One throw at a time.** A ⌥⇧N pressed during a throw is ignored.
 

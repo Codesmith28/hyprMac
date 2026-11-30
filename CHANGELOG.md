@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.3.1] - 2026-11-30
+
+### 🚀 Added
+- ⛶ **Fullscreen**: `⌥⇧⌘F` toggles fullscreen. The window goes back to its tile afterwards.
+
+### 🐛 Fixed
+- 🪟 **Hold until the window follows**: throwing a Herdr window no longer leaves it behind. hyprMac keeps holding the titlebar until the window actually moves, then switches Desktops.
+- 💬 **Clearer notice**: if a window still stays behind, the notice says so.
+
+---
+
 ## [0.3.0] - 2026-11-13
 
 ### 🚀 Added

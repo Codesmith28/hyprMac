@@ -74,6 +74,32 @@ import Testing
         #expect(h.recorder.notices.contains(.windowStateToggled(app: "com.example.editor", state: .floating)))
     }
 
+    @Test func toggleFullscreenEntersAndLeavesNativeFullscreenOnTheFocusedWindow() {
+        let h = started()
+        let a = h.open(1), b = h.open(2)
+        h.desk.focus(b)
+        h.settle()
+        #expect((try? h.desk.ax.bool(.fullscreen, of: b)) == false)
+
+        h.hotkeys.pressToggleFullscreen()
+        h.settle()
+        #expect((try? h.desk.ax.bool(.fullscreen, of: b)) == true)
+        #expect((try? h.desk.ax.bool(.fullscreen, of: a)) == false)
+
+        h.hotkeys.pressToggleFullscreen()
+        h.settle()
+        #expect((try? h.desk.ax.bool(.fullscreen, of: b)) == false)
+        // Tiling untouched: the window is back in its tile.
+        #expect(h.frame(a) == leftHalf)
+        #expect(h.frame(b) == rightHalf)
+    }
+
+    @Test func toggleFullscreenWithNoFocusedWindowIsIgnored() {
+        let h = started()
+        h.hotkeys.pressToggleFullscreen()
+        h.settle()
+    }
+
     @Test func centerWindowReCentersAlreadyFloatingWindow() {
         let h = started()
         let a = h.open(1, frame: rect(100, 100, 400, 300))

@@ -497,6 +497,7 @@ int fetch_config(lua_State *L) {
 std::string parse_keys(const std::optional<std::string> &t, const std::optional<std::string> &tf,
                        const std::optional<std::string> &sw,
                        const std::optional<std::string> &pref, const std::optional<std::string> &cw,
+                       const std::optional<std::string> &tfs,
                        const std::optional<std::string> &fl, const std::optional<std::string> &fd,
                        const std::optional<std::string> &fu, const std::optional<std::string> &fr,
                        const std::optional<std::string> &ml, const std::optional<std::string> &md,
@@ -508,6 +509,7 @@ std::string parse_keys(const std::optional<std::string> &t, const std::optional<
                           {"switch", &sw, false, &out->switch_to},
                           {"prefix", &pref, false, &out->prefix},
                           {"center_window", &cw, true, &out->center_window},
+                          {"toggle_fullscreen", &tfs, true, &out->toggle_fullscreen},
                           {"focus_left", &fl, true, &out->focus_left},
                           {"focus_down", &fd, true, &out->focus_down},
                           {"focus_up", &fu, true, &out->focus_up},
@@ -600,7 +602,7 @@ hm_status run(const char *src, size_t len, const std::string &path, hm_config *i
     hm_status status = HM_OK;
     hypr::Config cfg;  // missing keys take built-in defaults
     hypr::Extras extras;
-    std::optional<std::string> key_throw, key_toggle, key_switch, key_prefix, key_center;
+    std::optional<std::string> key_throw, key_toggle, key_switch, key_prefix, key_center, key_fullscreen;
     std::optional<std::string> key_focus_left, key_focus_down, key_focus_up, key_focus_right;
     std::optional<std::string> key_move_left, key_move_down, key_move_up, key_move_right;
     std::optional<std::string> key_actions[hypr::kActionKeyCount];
@@ -648,6 +650,7 @@ hm_status run(const char *src, size_t len, const std::string &path, hm_config *i
             std::vector<Field> key_fields = {str_field("throw", &key_throw), str_field("toggle_float", &key_toggle),
                                              str_field("switch", &key_switch),
                                              str_field("prefix", &key_prefix), str_field("center_window", &key_center),
+                                             str_field("toggle_fullscreen", &key_fullscreen),
                                              str_field("focus_left", &key_focus_left), str_field("focus_down", &key_focus_down),
                                              str_field("focus_up", &key_focus_up), str_field("focus_right", &key_focus_right),
                                              str_field("move_left", &key_move_left), str_field("move_down", &key_move_down),
@@ -673,7 +676,7 @@ hm_status run(const char *src, size_t len, const std::string &path, hm_config *i
         }
     }
     if (message.empty())
-        message = parse_keys(key_throw, key_toggle, key_switch, key_prefix, key_center, key_focus_left,
+        message = parse_keys(key_throw, key_toggle, key_switch, key_prefix, key_center, key_fullscreen, key_focus_left,
                              key_focus_down, key_focus_up, key_focus_right, key_move_left, key_move_down,
                              key_move_up, key_move_right, key_actions, &extras.keys);
     if (message.empty()) message = hypr::validate(cfg);

@@ -25,6 +25,7 @@ extension Coordinator {
             deps.hotkeys.onAction = { [weak self] action in self?.perform(action) }
             deps.hotkeys.onToggleFloat = { [weak self] in self?.toggleFocusedFloat() }
             deps.hotkeys.onCenterWindow = { [weak self] in self?.centerFocusedWindow() }
+            deps.hotkeys.onToggleFullscreen = { [weak self] in self?.toggleFocusedFullscreen() }
             deps.hotkeys.onFocusDirection = { [weak self] dir in self?.focus(direction: dir) }
             deps.hotkeys.onMoveDirection = { [weak self] dir in self?.move(direction: dir) }
             let failed = deps.hotkeys.start(bindings: effective) { [weak self] n in self?.throwFocusedWindow(toSpace: n) }

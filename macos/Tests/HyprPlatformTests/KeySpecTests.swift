@@ -76,7 +76,7 @@ import Testing
 
     @Test func registrationsFollowTheSpec() {
         let regs = HotkeyCenter.registrations(for: custom)
-        #expect(regs.count == 28)  // 9 throws + toggle float + center + 8 focus + 8 move + flip split
+        #expect(regs.count == 29)  // 9 throws + toggle float + center + toggle fullscreen + 8 focus + 8 move + flip split
         let ctrlAlt = UInt32(controlKey | optionKey)
         for n in 1...9 {
             #expect(regs[n - 1].id == UInt32(n) && regs[n - 1].modifiers == ctrlAlt)
@@ -90,6 +90,9 @@ import Testing
         }
         #expect(d[9].keyCode == UInt32(kVK_ANSI_F))
         #expect(d[10].id == HotkeyCenter.centerWindowID && d[10].keyCode == 8) // 'c'
+        #expect(d[11].id == HotkeyCenter.toggleFullscreenID && d[11].keyCode == UInt32(kVK_ANSI_F))
+        #expect(d[11].modifiers == UInt32(optionKey | shiftKey | cmdKey))
+        #expect(KeyBindings.defaults.toggleFullscreen.display == "⌥⇧⌘F")
     }
 
     @Test func fakeHotkeysRegisterFromTheSpecAndReRegister() {

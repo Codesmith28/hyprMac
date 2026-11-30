@@ -97,6 +97,7 @@ public final class FakeThrowHotkeys: ThrowHotkeys {
     public var failingDigits: [Int] = []
     public var onToggleFloat: (() -> Void)?
     public var onCenterWindow: (() -> Void)?
+    public var onToggleFullscreen: (() -> Void)?
     public var onFocusDirection: ((Direction) -> Void)?
     public var onMoveDirection: ((Direction) -> Void)?
     public var onAction: ((KeyAction) -> Void)?
@@ -119,6 +120,7 @@ public final class FakeThrowHotkeys: ThrowHotkeys {
     /// Simulates ⌥⇧F.
     public func pressToggleFloat() { onToggleFloat?() }
     public func pressCenterWindow() { onCenterWindow?() }
+    public func pressToggleFullscreen() { onToggleFullscreen?() }
     public func pressFocus(_ direction: Direction) { onFocusDirection?(direction) }
     public func pressMove(_ direction: Direction) { onMoveDirection?(direction) }
     public func pressAction(_ action: KeyAction) { onAction?(action) }

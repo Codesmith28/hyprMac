@@ -14,6 +14,7 @@ enum ShortcutList {
         rows += switchDesktop(keys)
         rows += throwWindow(keys)
         rows += toggleFloat(keys)
+        rows += toggleFullscreen(keys)
         rows += centerWindow(keys)
         rows += focus(keys)
         rows += move(keys)
@@ -36,6 +37,10 @@ enum ShortcutList {
 
     private static func toggleFloat(_ keys: KeyBindings) -> [ShortcutRow] {
         [ShortcutRow(label: "Float / tile the focused window", chord: format(keys.toggleFloat))]
+    }
+
+    private static func toggleFullscreen(_ keys: KeyBindings) -> [ShortcutRow] {
+        [ShortcutRow(label: "Toggle fullscreen for the focused window", chord: format(keys.toggleFullscreen))]
     }
 
     private static func centerWindow(_ keys: KeyBindings) -> [ShortcutRow] {

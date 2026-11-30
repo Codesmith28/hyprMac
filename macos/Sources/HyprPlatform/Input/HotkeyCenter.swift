@@ -7,6 +7,8 @@ public protocol ThrowHotkeys: AnyObject {
     var onToggleFloat: (() -> Void)? { get set }
     /// Center the window (⌃⌥C by default). Set before `start`.
     var onCenterWindow: (() -> Void)? { get set }
+    /// Toggle native fullscreen of the focused window (⌥⇧⌘F by default). Set before `start`.
+    var onToggleFullscreen: (() -> Void)? { get set }
     /// Change focus in the BSP tree in the given direction. Set before `start`.
     var onFocusDirection: ((Direction) -> Void)? { get set }
     /// Move window in the BSP tree in the given direction. Set before `start`.
@@ -39,6 +41,7 @@ public final class HotkeyCenter: ThrowHotkeys {
     fileprivate var onThrow: ((Int) -> Void)?
     public var onToggleFloat: (() -> Void)?
     public var onCenterWindow: (() -> Void)?
+    public var onToggleFullscreen: (() -> Void)?
     public var onFocusDirection: ((Direction) -> Void)?
     public var onMoveDirection: ((Direction) -> Void)?
     public var onAction: ((KeyAction) -> Void)?
@@ -49,6 +52,8 @@ public final class HotkeyCenter: ThrowHotkeys {
     public static let toggleFloatID: UInt32 = 100
     /// Hotkey id of Center Window (⌥⇧C).
     public static let centerWindowID: UInt32 = 200
+    /// Hotkey id of Toggle Fullscreen (⌥⇧⌘F).
+    public static let toggleFullscreenID: UInt32 = 201
     /// Base ID for focus direction shortcuts.
     public static let focusBaseID: UInt32 = 210
     /// Base ID for move direction shortcuts.
@@ -70,6 +75,7 @@ public final class HotkeyCenter: ThrowHotkeys {
         var list: [(id: UInt32, name: String, spec: KeySpec)] = []
         list.append((toggleFloatID, "toggle_float", bindings.toggleFloat))
         list.append((centerWindowID, "center_window", bindings.centerWindow))
+        list.append((toggleFullscreenID, "toggle_fullscreen", bindings.toggleFullscreen))
         for (i, item) in bindings.focusKeys.enumerated() {
             list.append((focusBaseID + UInt32(i), "focus_\(item.direction.rawValue)", item.spec))
         }
@@ -122,6 +128,8 @@ public final class HotkeyCenter: ThrowHotkeys {
                 center.onToggleFloat?()
             } else if id.id == HotkeyCenter.centerWindowID {
                 center.onCenterWindow?()
+            } else if id.id == HotkeyCenter.toggleFullscreenID {
+                center.onToggleFullscreen?()
             } else if id.id >= HotkeyCenter.focusBaseID && id.id < HotkeyCenter.focusBaseID + UInt32(center.currentBindings?.focusKeys.count ?? 0) {
                 let idx = Int(id.id - HotkeyCenter.focusBaseID)
                 if let direction = center.currentBindings?.focusKeys[idx].direction {

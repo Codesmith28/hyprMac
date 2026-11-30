@@ -164,6 +164,8 @@ std::string validate_keys(const Keys &k) {
     const Chord moves{kModAlt | kModShift | kModCmd, ""};
     all.push_back({k.center_window.key.empty() ? "the default center_window shortcut" : "keys.center_window",
                    k.center_window.key.empty() ? Chord{prefix.mods, "c"} : k.center_window, false});
+    all.push_back({k.toggle_fullscreen.key.empty() ? "the default toggle_fullscreen shortcut" : "keys.toggle_fullscreen",
+                   k.toggle_fullscreen.key.empty() ? Chord{moves.mods, "f"} : k.toggle_fullscreen, false});
     const struct { const char *name; const Chord *set; Chord base; } groups[] = {
         {"focus", &k.focus_left, prefix}, {"move", &k.move_left, moves}};
     for (const auto &g : groups) {
@@ -210,6 +212,10 @@ std::string extras_to_json(const Extras &e) {
     if (!e.keys.center_window.key.empty()) {
         out += ",\"center_window\":";
         json_string(out, format_chord(e.keys.center_window));
+    }
+    if (!e.keys.toggle_fullscreen.key.empty()) {
+        out += ",\"toggle_fullscreen\":";
+        json_string(out, format_chord(e.keys.toggle_fullscreen));
     }
     if (!e.keys.focus_left.key.empty()) {
         out += ",\"focus_left\":";

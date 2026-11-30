@@ -7,6 +7,7 @@ import HyprPlatform
 /// - Directional focus in the BSP tree (⌥⇧H/J/K/L, ⌥⇧←/↓/↑/→)
 /// - Directional window move/swap in the BSP tree (⌥⇧⌘H/J/K/L, ⌥⇧⌘←/↓/↑/→)
 /// - Center window (⌥⇧C)
+/// - Toggle native fullscreen (⌥⇧⌘F)
 extension Coordinator {
 
     public func focus(direction: Direction) {
@@ -21,7 +22,29 @@ extension Coordinator {
         queue.async { [self] in centerFocusedWindowNow() }
     }
 
+    public func toggleFocusedFullscreen() {
+        queue.async { [self] in toggleFocusedFullscreenNow() }
+    }
+
     // MARK: - Internal implementations on serial `queue`
+
+    /// Toggles native macOS fullscreen of the focused window. Tiling is untouched: the fullscreen
+    /// handling in `Coordinator+Fullscreen` returns the window to its tile when it leaves fullscreen.
+    func toggleFocusedFullscreenNow() {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard running, !dragging, !throwInFlight else { return }
+        guard let (_, window) = resolveFocusedWindow() else {
+            logger.notice("toggle_fullscreen: no focused window")
+            return
+        }
+        do {
+            let target = !(try deps.ax.bool(.fullscreen, of: window))
+            try deps.ax.setBool(.fullscreen, target, of: window)
+            EventLog.shared.emit("toggle_fullscreen", ["window": Int(window.windowID), "state": target ? "fullscreen" : "windowed"])
+        } catch {
+            logger.error("toggle_fullscreen failed: \(String(describing: error), privacy: .public)")
+        }
+    }
 
     func focusNow(direction: Direction) {
         dispatchPrecondition(condition: .onQueue(queue))

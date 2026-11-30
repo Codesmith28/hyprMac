@@ -107,19 +107,32 @@ public final class FakeEventPoster: EventPoster {
             case .leftMouseDown(let p):
                 desk.cursor = p
                 desk.mouseIsDown = true
+                desk.dragEvents = 0
+                desk.dragEngaged = false
                 if let hit = desk.hitTest(p), let w = hit.window, SpaceMover.isAcceptableGrab(hit, for: w) {
                     desk.grabbed = w
                 }
             case .leftMouseDragged(let p):
+                let previous = desk.cursor
                 desk.cursor = p
                 if desk.mouseIsDown && desk.grabbed == nil,
                    let hit = desk.hitTest(p), let w = hit.window, SpaceMover.isAcceptableGrab(hit, for: w) {
                     desk.grabbed = w
                 }
+                if desk.mouseIsDown, let g = desk.grabbed, var w = desk.windowTable[g] {
+                    desk.dragEvents += 1
+                    if desk.dragEvents > w.quirks.dragLag {
+                        desk.dragEngaged = true
+                        w.frame.origin.x += p.x - previous.x
+                        w.frame.origin.y += p.y - previous.y
+                        desk.windowTable[g] = w
+                    }
+                }
             case .leftMouseUp(let p):
                 desk.cursor = p
                 desk.mouseIsDown = false
                 desk.grabbed = nil
+                desk.dragEngaged = false
             case .keyDown(let code, let flags):
                 guard desk.nativeSwitchEnabled,
                       flags.intersection(SpaceKeyFilter.relevantModifiers) == desk.nativeSwitchFlags,
@@ -133,7 +146,7 @@ public final class FakeEventPoster: EventPoster {
                     desk.droppedSwitchCount += 1
                     return
                 }
-                desk.pendingSwitch = (info.id, target.id, now + desk.switchLatency, desk.mouseIsDown ? desk.grabbed : nil)
+                desk.pendingSwitch = (info.id, target.id, now + desk.switchLatency, desk.mouseIsDown && desk.dragEngaged ? desk.grabbed : nil)
                 desk.transitionEnd = now + desk.transitionDuration
             case .keyUp:
                 break

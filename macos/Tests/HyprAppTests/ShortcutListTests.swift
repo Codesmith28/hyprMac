@@ -17,6 +17,7 @@ struct ShortcutListTests {
         #expect(rows.contains(ShortcutRow(label: "Move the focused window to Desktop N", chord: "⌥⇧1 … ⌥⇧9")))
         #expect(rows.contains(ShortcutRow(label: "Float / tile the focused window", chord: "⌥⇧F")))
         #expect(rows.contains(ShortcutRow(label: "Center the focused window", chord: "⌥⇧C")))
+        #expect(rows.contains(ShortcutRow(label: "Toggle fullscreen for the focused window", chord: "⌥⇧⌘F")))
         #expect(rows.contains(ShortcutRow(label: "Focus the window left", chord: "⌥⇧H / ⌥⇧←")))
         #expect(rows.contains(ShortcutRow(label: "Move the window right", chord: "⌥⇧⌘L / ⌥⇧⌘→")))
     }

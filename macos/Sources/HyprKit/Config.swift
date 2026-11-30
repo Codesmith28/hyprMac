@@ -80,6 +80,9 @@ public struct Config: Equatable {
         if let cwStr = k["center_window"], let cw = KeySpec(parsing: cwStr) {
             keys.centerWindow = cw
         }
+        if let tfs = k["toggle_fullscreen"], let spec = KeySpec(parsing: tfs) {
+            keys.toggleFullscreen = spec
+        }
 
         var customFocus: [(direction: Direction, spec: KeySpec)] = []
         if let fl = k["focus_left"].flatMap(KeySpec.init(parsing:)) { customFocus.append((.left, fl)) }
