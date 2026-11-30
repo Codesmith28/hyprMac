@@ -45,6 +45,23 @@ public final class SystemAXObserverRegistrar: AXObserverRegistrar, @unchecked Se
             return ref
         }
 
+        /// Focus / main-window notifications arrive on the window for most apps, on the app for some:
+        /// then the window is the app's focused / main one.
+        private func windowElement(for el: AXUIElement, notification name: String) -> AXUIElement {
+            guard name == AXNotificationName.focusedWindowChanged || name == AXNotificationName.mainWindowChanged
+            else { return el }
+            var role: CFTypeRef?
+            AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &role)
+            guard (role as? String) == (kAXApplicationRole as String) else { return el }
+            var w: CFTypeRef?
+            let attr = name == AXNotificationName.mainWindowChanged ? kAXMainWindowAttribute : kAXFocusedWindowAttribute
+            if AXUIElementCopyAttributeValue(el, attr as CFString, &w) == .success, let w,
+               CFGetTypeID(w) == AXUIElementGetTypeID() {
+                return w as! AXUIElement // type-checked above
+            }
+            return el
+        }
+
         func handle(_ el: AXUIElement, _ name: String) {
             var ref: WindowRef?
             switch name {
@@ -56,21 +73,7 @@ public final class SystemAXObserverRegistrar: AXObserverRegistrar, @unchecked Se
                  AXNotificationName.applicationActivated:
                 ref = nil
             default:
-                var target = el
-                if name == AXNotificationName.focusedWindowChanged || name == AXNotificationName.mainWindowChanged {
-                    // Delivered on the window for most apps; on the app for some.
-                    var role: CFTypeRef?
-                    AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &role)
-                    if (role as? String) == (kAXApplicationRole as String) {
-                        var w: CFTypeRef?
-                        let attr = name == AXNotificationName.mainWindowChanged ? kAXMainWindowAttribute : kAXFocusedWindowAttribute
-                        if AXUIElementCopyAttributeValue(el, attr as CFString, &w) == .success, let w,
-                           CFGetTypeID(w) == AXUIElementGetTypeID() {
-                            target = w as! AXUIElement
-                        }
-                    }
-                }
-                ref = PrivateAPI.windowID(of: target).map { WindowRef(pid: pid, windowID: $0) }
+                ref = PrivateAPI.windowID(of: windowElement(for: el, notification: name)).map { WindowRef(pid: pid, windowID: $0) }
             }
             if let e = AXNotificationName.event(for: name, pid: pid, window: ref) { sink(e) }
         }

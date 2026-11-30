@@ -63,10 +63,3 @@ public enum AXNotificationName {
         }
     }
 }
-
-/// Marker stored in `eventSourceUserData` of every event hyprMac posts, so our own listeners
-/// (drag monitor, Space-key tap) can ignore them.
-public enum SyntheticEventMarker {
-    public static let value: Int64 = 0x4859_5052 // "HYPR"
-    public static func isSynthetic(userData: Int64) -> Bool { userData == value }
-}
