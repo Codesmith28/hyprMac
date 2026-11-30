@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="128" height="128" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+  <title>hyprMac</title>
+  <rect x="4" y="4" width="92" height="92" rx="18"/>
+  <path d="M50 4V96M4 50H96"/>
+</svg>

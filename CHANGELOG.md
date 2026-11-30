@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [0.3.2] - 2026-11-30
 
 ### 🚀 Added
-- 🎨 **Logo**: a new app icon and logo, a tiling layout in a rounded square.
+- 🎨 **Logo**: a new app icon and logo, a plain 2×2 window grid.
 - 📥 **One-line install**: `curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh`.
 - ⌨️ **`hyprmac` command**: `--update`, `--uninstall`, `--reload`.
 

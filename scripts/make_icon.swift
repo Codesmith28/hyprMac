@@ -1,4 +1,4 @@
-// Draws the hyprMac app icon (same shapes as assets/logo.svg) into an .iconset folder.
+// Draws the hyprMac app icon (the glyph of assets/logo.svg on a grey squircle) into an .iconset folder.
 //
 //   swift scripts/make_icon.swift build/AppIcon.iconset
 //   iconutil -c icns build/AppIcon.iconset -o macos/Resources/AppIcon.icns
@@ -9,30 +9,24 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-func rgb(_ hex: UInt32) -> CGColor {
-    CGColor(srgbRed: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255,
-            blue: CGFloat(hex & 255) / 255, alpha: 1)
-}
-
-func fill(_ c: CGContext, _ r: CGRect, _ radius: CGFloat, top: UInt32, bottom: UInt32) {
-    c.saveGState()
-    c.addPath(CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil))
-    c.clip()
-    let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [rgb(top), rgb(bottom)] as CFArray, locations: [0, 1])!
-    c.drawLinearGradient(g, start: CGPoint(x: 0, y: r.minY), end: CGPoint(x: 0, y: r.maxY), options: [])
-    c.restoreGState()
-}
-
 func draw(pixels px: Int) -> CGImage {
     let c = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    // 1024-unit canvas, y pointing down like the SVG.
-    c.translateBy(x: 0, y: CGFloat(px))
-    c.scaleBy(x: CGFloat(px) / 1024, y: -CGFloat(px) / 1024)
-    fill(c, CGRect(x: 100, y: 100, width: 824, height: 824), 185, top: 0x2b3245, bottom: 0x171a23)
-    fill(c, CGRect(x: 250, y: 250, width: 244, height: 524), 40, top: 0x5eead4, bottom: 0x2bb5c9)
-    fill(c, CGRect(x: 530, y: 250, width: 244, height: 244), 40, top: 0x454e66, bottom: 0x454e66)
-    fill(c, CGRect(x: 530, y: 530, width: 244, height: 244), 40, top: 0x454e66, bottom: 0x454e66)
+    c.scaleBy(x: CGFloat(px) / 1024, y: CGFloat(px) / 1024)  // 1024-unit canvas
+    // Flat grey squircle on the standard 824/1024 icon grid.
+    c.setFillColor(CGColor(srgbRed: 0x8E / 255, green: 0x9A / 255, blue: 0x93 / 255, alpha: 1))
+    c.addPath(CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil))
+    c.fillPath()
+    // White 2x2 glyph, centred: outer size g, stroke 8%, corner radius 22%, as in assets/logo.svg.
+    let g: CGFloat = 460, w = g * 0.08, o = (1024 - g) / 2
+    c.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+    c.setLineWidth(w)
+    c.setLineCap(.round)
+    let r = CGRect(x: o + w / 2, y: o + w / 2, width: g - w, height: g - w)
+    c.addPath(CGPath(roundedRect: r, cornerWidth: g * 0.22 - w / 2, cornerHeight: g * 0.22 - w / 2, transform: nil))
+    c.move(to: CGPoint(x: r.midX, y: r.minY)); c.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+    c.move(to: CGPoint(x: r.minX, y: r.midY)); c.addLine(to: CGPoint(x: r.maxX, y: r.midY))
+    c.strokePath()
     return c.makeImage()!
 }
 
