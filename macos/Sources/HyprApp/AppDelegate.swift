@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     private var controller: TilingController?
     private let notifier = Notifier()
     private let osdNotifier = OSDNotifier()
+    private lazy var noticePresenter = NoticePresenter(notifier: notifier, osd: osdNotifier,
+                                                       osdEnabled: { [weak self] in self?.osdEnabled ?? false })
     private var signalSources: [DispatchSourceSignal] = []
     private var permissionTimer: Timer?
     private var pauseItem: NSMenuItem!
@@ -276,66 +278,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     }
 
     private func handle(_ notice: TilingNotice, from controller: TilingController) {
-        switch notice {
-        case let .missingSpace(n, count):
-            if osdEnabled { osdNotifier.showNotice("Desktop \(n) doesn't exist"); break }
-            notifier.post(title: "Desktop \(n) doesn't exist",
-                          body: count == 1 ? "You have 1 desktop. Add more in Mission Control."
-                                           : "You have \(count) desktops. Add more in Mission Control.",
-                          id: "missing-space")
-        case let .throwFailed(n, reason):
-            if osdEnabled {
-                log.notice("throw to Desktop \(n) failed: \(reason, privacy: .public)")
-                osdNotifier.showNotice("Couldn't move to Desktop \(n)")
-                break
-            }
-            notifier.post(title: "Couldn't move window to Desktop \(n)", body: reason, id: "throw")
-        case let .configError(msg):
-            notifier.post(title: "Configuration error — kept previous settings", body: msg, id: "config", action: .config)
-        case .configLoaded:
-            break
-        case .stageManagerEnabled:
-            notifier.post(title: "Tiling paused: Stage Manager is on",
-                          body: "Turn off Stage Manager in Control Center to resume tiling.", id: "stage-manager")
-        case let .conflictingApp(name):
-            notifier.post(title: "\(name) is running",
-                          body: "\(name) may move windows too. Quit it if windows jump around.", id: "conflict-\(name)")
-        case .separateSpacesOff:
-            notifier.post(title: "Turn on “Displays have separate Spaces”",
-                          body: "Several displays are connected but this is off, so tiling and Desktop numbers are unreliable. Turn it on in System Settings ▸ Desktop & Dock ▸ Mission Control, then log out and back in.",
-                          id: "separate-spaces")
-        case let .hotkeysUnavailable(what):
-            notifier.post(title: "Some shortcuts are unavailable",
-                          body: "\(what) — another app may be using them. Change them in init.lua (keys).",
-                          id: "hotkeys", action: .config)
-        case let .switchShortcutMismatch(configured, native):
-            let body = native.isEmpty
-                ? "No “Switch to Desktop N” shortcut is enabled in System Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ Mission Control."
-                : "keys.switch is \(configured), but macOS switches Desktops with \(native.joined(separator: " / ")). Make them match."
-            notifier.post(title: "Desktop switch shortcut mismatch", body: body, id: "switch-shortcut",
-                          action: .keyboardShortcuts)
-        case .permissionLost:
-            notifier.post(title: "Accessibility permission was removed",
-                          body: "hyprMac paused. Re-enable it in System Settings ▸ Privacy & Security ▸ Accessibility.",
-                          id: "permission", action: .accessibility)
+        noticePresenter.present(notice)
+        if case .permissionLost = notice {
             controller.stop()
             waitForPermission()
-        case let .windowStateToggled(app, state):
-            if osdEnabled {
-                osdNotifier.show(app: app, state: state)
-            }
-        case let .windowCentered(app):
-            if osdEnabled {
-                osdNotifier.showCentered(app: app)
-            }
-        case let .spaceSwitched(toSpace):
-            if osdEnabled {
-                osdNotifier.showSpaceSwitch(toSpace: toSpace)
-            }
-        case let .windowThrown(app, fromSpace, toSpace):
-            if osdEnabled {
-                osdNotifier.showSpaceThrow(app: app, fromSpace: fromSpace, toSpace: toSpace)
-            }
         }
         refreshMenu()
     }
