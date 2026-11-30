@@ -36,22 +36,35 @@
         <span>hyprMac</span>
         <span class="brand-tag">prototype</span>
       </a>
-      <nav>
-        <ul class="nav-links">
-          <li><a href="#features">features</a></li>
-          <li><a href="#comparison">comparison</a></li>
-          <li><a href="#cheatsheet">cheatsheet</a></li>
-          <li><a href="#config">config</a></li>
-          <li><a href="#architecture">architecture</a></li>
-          <li><a href="https://github.com/Codesmith28/hyprMac" target="_blank" rel="noopener">github</a></li>
-          <li>
-            <button id="theme-toggle" class="theme-toggle-btn" aria-label="Toggle light and dark theme">
-              <span class="theme-toggle-icon">☼</span>
-              <span class="theme-toggle-label">theme</span>
-            </button>
-          </li>
-        </ul>
-      </nav>
+      <div class="header-controls">
+        <nav id="primary-nav" class="site-nav" aria-label="Primary">
+          <ul class="nav-links">
+            <li><a href="#features">features</a></li>
+            <li><a href="#comparison">comparison</a></li>
+            <li><a href="#cheatsheet">cheatsheet</a></li>
+            <li><a href="#config">config</a></li>
+            <li><a href="#architecture">architecture</a></li>
+            <li><a href="https://github.com/Codesmith28/hyprMac" target="_blank" rel="noopener">github</a></li>
+          </ul>
+        </nav>
+        <div class="header-actions">
+          <button id="theme-toggle" class="theme-toggle-btn" type="button" aria-label="Toggle light and dark theme">
+            <span class="theme-toggle-icon" aria-hidden="true">
+              <svg class="theme-icon-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="8" cy="8" r="3"></circle>
+                <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41"></path>
+              </svg>
+              <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </span>
+            <span class="theme-toggle-label">light</span>
+          </button>
+          <button id="nav-toggle" class="nav-toggle-btn" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">
+            <span class="nav-toggle-icon" aria-hidden="true">≡</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -85,11 +98,11 @@
               </div>
               <div class="install-cmd-wrap">
                 <span class="prompt">$</span>
-                <code class="cmd-text" id="install-cmd"><span class="cmd-line"><span class="sh-cmd">git</span> <span class="sh-sub">clone</span> <span class="sh-arg">https://github.com/Codesmith28/hyprMac.git</span></span> <span class="cmd-line"><span class="syn-punct">&amp;&amp;</span> <span class="sh-cmd">cd</span> <span class="sh-arg">hyprMac</span> <span class="syn-punct">&amp;&amp;</span> <span class="sh-cmd">make</span> <span class="sh-sub">install</span></span></code>
+                <code class="cmd-text" id="install-cmd"><span class="cmd-line"><span class="sh-cmd">curl</span> <span class="sh-arg">-fsSL</span> <span class="sh-arg">https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh</span></span> <span class="cmd-line"><span class="syn-punct">|</span> <span class="sh-cmd">sh</span></span></code>
               </div>
             </div>
             <div class="install-note">
-              Run <code>make preflight</code> to audit system changes before installing. Fully reversible anytime with <code>make uninstall</code>.
+              Installs the latest release to <code>~/Applications</code>, starts it at login and adds a <code>hyprmac</code> command. Then turn hyprMac on in Privacy &amp; Security ▸ Accessibility. Every change is recorded and can be undone with <code>hyprmac --uninstall</code>. Preview it with <code>DRY_RUN=1</code> or <code>make preflight</code>. Building from source: <code>git clone</code> the repo, then <code>make install</code>.
             </div>
           </div>
 
@@ -631,52 +644,52 @@
             <tbody>
               <tr>
                 <td><strong>SIP Status</strong></td>
-                <td class="col-highlight"><strong>Untouched (ON)</strong><span class="matrix-sub">Safe for Apple Pay &amp; OS updates</span></td>
-                <td>Requires SIP Disabled<span class="matrix-sub">`csrutil disable` in recovery</span></td>
-                <td>Untouched (ON)<span class="matrix-sub">Standard Accessibility</span></td>
-                <td>Untouched (ON)<span class="matrix-sub">Standard Accessibility</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>Untouched (ON)</strong><span class="matrix-sub">Safe for Apple Pay &amp; OS updates</span></td>
+                <td data-tool="yabai">Requires SIP Disabled<span class="matrix-sub">`csrutil disable` in recovery</span></td>
+                <td data-tool="Amethyst">Untouched (ON)<span class="matrix-sub">Standard Accessibility</span></td>
+                <td data-tool="AeroSpace">Untouched (ON)<span class="matrix-sub">Standard Accessibility</span></td>
               </tr>
               <tr>
                 <td><strong>Tiling Engine</strong></td>
-                <td class="col-highlight"><strong>Dynamic BSP</strong><span class="matrix-sub">Splits longer side automatically</span></td>
-                <td>Dynamic BSP<span class="matrix-sub">Flexible manual/auto</span></td>
-                <td>Fixed Layouts<span class="matrix-sub">Cycles tall, wide, column</span></td>
-                <td>Tree-based<span class="matrix-sub">i3-style manual tree</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>Dynamic BSP</strong><span class="matrix-sub">Splits longer side automatically</span></td>
+                <td data-tool="yabai">Dynamic BSP<span class="matrix-sub">Flexible manual/auto</span></td>
+                <td data-tool="Amethyst">Fixed Layouts<span class="matrix-sub">Cycles tall, wide, column</span></td>
+                <td data-tool="AeroSpace">Tree-based<span class="matrix-sub">i3-style manual tree</span></td>
               </tr>
               <tr>
                 <td><strong>Native Spaces</strong></td>
-                <td class="col-highlight"><strong>Preserved (1-9)</strong><span class="matrix-sub">Native Mission Control swipes</span></td>
-                <td>Broken without SIP<span class="matrix-sub">Injects code into Dock.app</span></td>
-                <td>Preserved (1-9)<span class="matrix-sub">Works with native Spaces</span></td>
-                <td>Destroys Spaces<span class="matrix-sub">Hides windows on single desktop</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>Preserved (1-9)</strong><span class="matrix-sub">Native Mission Control swipes</span></td>
+                <td data-tool="yabai">Broken without SIP<span class="matrix-sub">Injects code into Dock.app</span></td>
+                <td data-tool="Amethyst">Preserved (1-9)<span class="matrix-sub">Works with native Spaces</span></td>
+                <td data-tool="AeroSpace">Destroys Spaces<span class="matrix-sub">Hides windows on single desktop</span></td>
               </tr>
               <tr>
                 <td><strong>Window Throwing</strong></td>
-                <td class="col-highlight"><strong>⌥⇧1–⌥⇧9</strong><span class="matrix-sub">Drag trick without private APIs</span></td>
-                <td>Fast (with SIP off)<span class="matrix-sub">Broken when SIP enabled</span></td>
-                <td>Clunky / Limited<span class="matrix-sub">Slow multi-display moves</span></td>
-                <td>Instant (Fake)<span class="matrix-sub">Window unhiding trick</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>⌥⇧1–⌥⇧9</strong><span class="matrix-sub">Drag trick without private APIs</span></td>
+                <td data-tool="yabai">Fast (with SIP off)<span class="matrix-sub">Broken when SIP enabled</span></td>
+                <td data-tool="Amethyst">Clunky / Limited<span class="matrix-sub">Slow multi-display moves</span></td>
+                <td data-tool="AeroSpace">Instant (Fake)<span class="matrix-sub">Window unhiding trick</span></td>
               </tr>
               <tr>
                 <td><strong>Core Architecture</strong></td>
-                <td class="col-highlight"><strong>C++20 + Swift</strong><span class="matrix-sub">Per-app isolated serial queues</span></td>
-                <td>C + Daemon<span class="matrix-sub">Single process queue</span></td>
-                <td>Swift UI<span class="matrix-sub">Prone to event hitching</span></td>
-                <td>Swift daemon<span class="matrix-sub">Client/server architecture</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>C++20 + Swift</strong><span class="matrix-sub">Per-app isolated serial queues</span></td>
+                <td data-tool="yabai">C + Daemon<span class="matrix-sub">Single process queue</span></td>
+                <td data-tool="Amethyst">Swift UI<span class="matrix-sub">Prone to event hitching</span></td>
+                <td data-tool="AeroSpace">Swift daemon<span class="matrix-sub">Client/server architecture</span></td>
               </tr>
               <tr>
                 <td><strong>Configuration</strong></td>
-                <td class="col-highlight"><strong>Sandboxed Lua</strong><span class="matrix-sub">`~/.config/hyprmac/init.lua`</span></td>
-                <td>Shell scripts / skhd<span class="matrix-sub">Unchecked shell commands</span></td>
-                <td>GUI Preferences<span class="matrix-sub">Non-declarative</span></td>
-                <td>TOML<span class="matrix-sub">Static file</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>Sandboxed Lua</strong><span class="matrix-sub">`~/.config/hyprmac/init.lua`</span></td>
+                <td data-tool="yabai">Shell scripts / skhd<span class="matrix-sub">Unchecked shell commands</span></td>
+                <td data-tool="Amethyst">GUI Preferences<span class="matrix-sub">Non-declarative</span></td>
+                <td data-tool="AeroSpace">TOML<span class="matrix-sub">Static file</span></td>
               </tr>
               <tr>
                 <td><strong>Install Reversibility</strong></td>
-                <td class="col-highlight"><strong>Verified Rollback</strong><span class="matrix-sub">Manifest snapshot on install</span></td>
-                <td>Leaves NVRAM/SIP dirty<span class="matrix-sub">Manual cleanup required</span></td>
-                <td>Standard App Drag<span class="matrix-sub">Orphaned preferences</span></td>
-                <td>Standard App Drag<span class="matrix-sub">Orphaned LaunchAgents</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>Verified Rollback</strong><span class="matrix-sub">Manifest snapshot on install</span></td>
+                <td data-tool="yabai">Leaves NVRAM/SIP dirty<span class="matrix-sub">Manual cleanup required</span></td>
+                <td data-tool="Amethyst">Standard App Drag<span class="matrix-sub">Orphaned preferences</span></td>
+                <td data-tool="AeroSpace">Standard App Drag<span class="matrix-sub">Orphaned LaunchAgents</span></td>
               </tr>
             </tbody>
           </table>
@@ -697,9 +710,9 @@
           <table class="cheatsheet-table">
             <thead>
               <tr>
-                <th style="width: 28%;">Shortcut</th>
-                <th style="width: 32%;">Action</th>
-                <th style="width: 40%;">Notes</th>
+                <th>Shortcut</th>
+                <th>Action</th>
+                <th>Notes</th>
               </tr>
             </thead>
             <tbody>
@@ -729,6 +742,11 @@
                 <td>Floats a tiled window or tiles a floating window.</td>
               </tr>
               <tr>
+                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">⌘</kbd><kbd class="kbd">F</kbd></td>
+                <td>Toggle Fullscreen</td>
+                <td>Toggles native macOS fullscreen. The window goes back to its tile afterwards.</td>
+              </tr>
+              <tr>
                 <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">R</kbd></td>
                 <td>Flip Split</td>
                 <td>Flips focused split orientation between horizontal &amp; vertical.</td>
@@ -753,6 +771,11 @@
                 <td>Re-split Tile</td>
                 <td>Drop window onto the side of another tile to partition it.</td>
               </tr>
+              <tr>
+                <td><kbd class="kbd">drop window</kbd></td>
+                <td>Swap Tiles</td>
+                <td>Drop a tiled window by its titlebar onto another tile to swap the two.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -765,7 +788,7 @@
         <div class="section-label">CONFIGURATION</div>
         <h2 class="section-title">~/.config/hyprmac/init.lua</h2>
         <p class="section-intro">
-          Every key is optional; with no file you get defaults. Strict schema checking rejects unknown keys. Reloads automatically on save, from the menu, or via <code>pkill -HUP -x hyprMac</code>.
+          Every key is optional; with no file you get defaults. Strict schema checking rejects unknown keys. Reloads automatically on save, from the menu, or with <code>hyprmac --reload</code> (same as <code>pkill -HUP -x hyprMac</code>). Check a file with <code>hyprMac --check-config [path]</code>.
         </p>
 
         <pre class="code-block"><code><span class="syn-key">config</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span>
@@ -780,6 +803,7 @@
     <span class="syn-prop">keys</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span>           <span class="syn-comment">-- shortcuts (defaults shown)</span>
         <span class="syn-prop">throw</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift"</span><span class="syn-punct">,</span> <span class="syn-prop">toggle_float</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+f"</span><span class="syn-punct">,</span> <span class="syn-prop">switch</span> <span class="syn-punct">=</span> <span class="syn-str">"alt"</span><span class="syn-punct">,</span>
         <span class="syn-prop">center_window</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+c"</span><span class="syn-punct">,</span>
+        <span class="syn-prop">toggle_fullscreen</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+cmd+f"</span><span class="syn-punct">,</span>
         <span class="syn-prop">focus_left</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+h"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_down</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+j"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_up</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+k"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_right</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+l"</span><span class="syn-punct">,</span>
         <span class="syn-prop">move_left</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+cmd+h"</span><span class="syn-punct">,</span> <span class="syn-prop">move_down</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+cmd+j"</span><span class="syn-punct">,</span> <span class="syn-prop">move_up</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+cmd+k"</span><span class="syn-punct">,</span> <span class="syn-prop">move_right</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+cmd+l"</span><span class="syn-punct">,</span>
         <span class="syn-prop">rotate_split</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+r"</span><span class="syn-punct">,</span>
@@ -821,25 +845,29 @@
             <h3 class="subsection-title">System Requirements</h3>
             <ul class="item-list">
               <li>macOS 14 or later. Tested on macOS 27.2, Apple Silicon.</li>
-              <li>Command Line Tools (<code>xcode-select --install</code>).</li>
+              <li>Command Line Tools (<code>xcode-select --install</code>), only to build from source.</li>
               <li>Displays have separate Spaces enabled in System Settings.</li>
-              <li>Stage Manager is off. <code>make install</code> turns it off.</li>
+              <li>Stage Manager is off. The installer turns it off, but macOS applies that only after you toggle it in Control Center or log out. While it is on, hyprMac pauses.</li>
               <li>⌥1–⌥9 bound to "Switch to Desktop N" in Mission Control.</li>
             </ul>
           </div>
 
           <div>
-            <div class="section-label">BUILD TARGETS</div>
+            <div class="section-label">COMMANDS</div>
             <h3 class="subsection-title">Terminal Commands</h3>
             <ul class="item-list">
               <li><code><span class="sh-cmd">make</span></code> — Build core engine and build/hyprMac.app</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">run</span></code> — Run the app in foreground without installing</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">test</span></code> — Non-privileged test suite</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">preflight</span></code> — Audit system mutations without changing anything</li>
+              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">dev</span></code> — Debug build, install and reload in a few seconds after a small edit</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">install</span></code> — Install to ~/Applications and start at login</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">update</span></code> — Rebuild, update ~/Applications/hyprMac.app, and reload</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">uninstall</span></code> — Cleanly undo all modifications</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">verify-rollback</span></code> — Compare system state against pre-install snapshot</li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--update</span></code> — Install the latest release</li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--uninstall</span></code> — Remove hyprMac and undo what the install changed</li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--reload</span></code> — Reload <code>~/.config/hyprmac/init.lua</code></li>
             </ul>
           </div>
         </div>
@@ -890,10 +918,10 @@
         localStorage.setItem('hyprmac-theme', theme);
       } catch (e) {}
       if (themeToggleBtn) {
-        const icon = themeToggleBtn.querySelector('.theme-toggle-icon');
         const label = themeToggleBtn.querySelector('.theme-toggle-label');
-        if (icon) icon.textContent = theme === 'light' ? '☽' : '☼';
-        if (label) label.textContent = theme === 'light' ? 'dark' : 'light';
+        const nextTheme = theme === 'light' ? 'dark' : 'light';
+        if (label) label.textContent = nextTheme;
+        themeToggleBtn.setAttribute('aria-label', 'Switch to ' + nextTheme + ' theme');
       }
     }
 
@@ -905,6 +933,40 @@
         const active = document.documentElement.getAttribute('data-theme') || 'dark';
         const next = active === 'light' ? 'dark' : 'light';
         updateThemeUI(next);
+      });
+    }
+
+    // Mobile Navigation Drawer Toggle
+    const navToggleBtn = document.getElementById('nav-toggle');
+    const primaryNav = document.getElementById('primary-nav');
+    if (navToggleBtn && primaryNav) {
+      function setNavOpen(open) {
+        primaryNav.classList.toggle('is-open', open);
+        navToggleBtn.setAttribute('aria-expanded', String(open));
+        const icon = navToggleBtn.querySelector('.nav-toggle-icon');
+        if (icon) icon.textContent = open ? '×' : '≡';
+      }
+
+      navToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setNavOpen(!primaryNav.classList.contains('is-open'));
+      });
+
+      primaryNav.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', () => setNavOpen(false));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (primaryNav.classList.contains('is-open') && !e.target.closest('.site-header')) {
+          setNavOpen(false);
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && primaryNav.classList.contains('is-open')) {
+          setNavOpen(false);
+          navToggleBtn.focus();
+        }
       });
     }
   </script>
