@@ -18,16 +18,9 @@ public struct SavedAppState: Codable, Equatable, Sendable {
     }
 }
 
-public protocol AppStateStoreProtocol: AnyObject, Sendable {
-    func savedState(for bundleID: String) -> SavedAppState?
-    func save(bundleID: String, state: SavedAppState)
-    func remove(bundleID: String)
-    var states: [String: SavedAppState] { get }
-}
-
 /// Persists application window states (floating / tiled / fullscreen, and frames) across close and reopen.
 /// File storage is at `~/.config/hyprmac/state.json`. Loads on initialization, writes changes atomically.
-public final class AppStateStore: AppStateStoreProtocol, @unchecked Sendable {
+public final class AppStateStore: @unchecked Sendable {
     public static var defaultPath: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".config/hyprmac/state.json")
@@ -48,36 +41,29 @@ public final class AppStateStore: AppStateStoreProtocol, @unchecked Sendable {
         return mapping[bundleID]
     }
 
-    public func save(bundleID: String, state: SavedAppState) {
+    /// Applies `change` under the lock, then writes the result to disk outside it.
+    private func mutate(_ change: (inout [String: SavedAppState]) -> Void) {
         lock.lock()
-        mapping[bundleID] = state
+        change(&mapping)
         let copy = mapping
         lock.unlock()
         persist(copy)
+    }
+
+    public func save(bundleID: String, state: SavedAppState) {
+        mutate { $0[bundleID] = state }
     }
 
     public func save(bundleID: String, state: SavedAppState.State, frame: CGRect? = nil) {
         save(bundleID: bundleID, state: SavedAppState(state: state, frame: frame))
     }
 
-    public func setSavedState(_ state: SavedAppState, for bundleID: String) {
-        save(bundleID: bundleID, state: state)
-    }
-
     public func remove(bundleID: String) {
-        lock.lock()
-        mapping.removeValue(forKey: bundleID)
-        let copy = mapping
-        lock.unlock()
-        persist(copy)
+        mutate { $0.removeValue(forKey: bundleID) }
     }
 
     public func clear() {
-        lock.lock()
-        mapping.removeAll()
-        let copy = mapping
-        lock.unlock()
-        persist(copy)
+        mutate { $0.removeAll() }
     }
 
     public var states: [String: SavedAppState] {
