@@ -70,8 +70,4 @@ extension Coordinator {
         }
         return nil
     }
-
-    // Test hooks
-    func testMouseMoved(_ p: CGPoint) { queue.sync { handleMouseMoved(p) } }
-    func testHoverCheck() { queue.sync { hoverCheck() } }
 }
