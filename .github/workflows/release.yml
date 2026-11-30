@@ -36,7 +36,7 @@ jobs:
       MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
       BRANCH: ${{ github.event.pull_request.head.ref }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
 
@@ -65,9 +65,11 @@ jobs:
             fi
             echo "$TAG already points at the merge commit; reusing it"
           else
+            # The tag message is the CHANGELOG section, same as the release notes.
+            { echo "hyprMac $VERSION"; echo; scripts/release/notes.sh "$VERSION" --footer /dev/null; } > tag.txt
             git -c user.name="github-actions[bot]" \
                 -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-                tag -a "$TAG" -m "hyprMac $VERSION" "$MERGE_SHA"
+                tag -a "$TAG" --cleanup=verbatim -F tag.txt "$MERGE_SHA"
             git push origin "refs/tags/$TAG"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -82,11 +84,11 @@ jobs:
     env:
       TAG: ${{ github.event_name == 'push' && github.ref_name || needs.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'push' && github.ref || format('refs/tags/{0}', needs.tag.outputs.tag) }}
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: third_party/lua-5.4.7
           key: lua-${{ hashFiles('scripts/fetch_lua.sh') }}

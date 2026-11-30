@@ -99,7 +99,7 @@ make_fake_app() { # dir version
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/scripts/lib"
     cp "$ROOT/macos/Resources/Info.plist" "$app/Contents/Info.plist"
     cp "$ROOT/config/init.lua.example" "$app/Contents/Resources/"
-    cp "$SCRIPTS"/*.sh "$app/Contents/Resources/scripts/"
+    cp "$SCRIPTS"/*.sh "$SCRIPTS/hyprmac" "$app/Contents/Resources/scripts/"
     cp "$SCRIPTS"/lib/*.sh "$app/Contents/Resources/scripts/lib/"
     printf '%s\n' "$2" >"$app/Contents/Resources/version"
     cat >"$app/Contents/MacOS/hyprMac" <<'APP'
@@ -251,9 +251,13 @@ t_clean_roundtrip() {
         "lsregister ~/Applications/hyprMac.app records=1" "$(HYPR_SANDBOX=1 "$SCRIPTS/snapshot.sh" | grep '^lsregister')"
     check "residue: ncprefs" grep -q "$BID" <<<"$(nc_ids)"
     check "app running" test -e "$FAKE_STATE/running"
+    eq "cli linked" "$HOME/Applications/hyprMac.app/Contents/Resources/scripts/hyprmac" "$(readlink "$HOME/.local/bin/hyprmac")"
+    contains "PATH hint" "$OUT" "to your PATH"
 
     : >"$FAKE_STATE/calls.log"
     uninst; expect_rc "uninstall" 0
+    check "cli link removed" test ! -e "$HOME/.local/bin/hyprmac"
+    check "~/.local removed" test ! -e "$HOME/.local"
     contains "verification ran" "$OUT" "rollback verified"
     check "SIGTERM through launchd" grep -q "^launchctl kill SIGTERM gui/501/$BID" "$FAKE_STATE/calls.log"
     check "no pkill needed" test -z "$(grep -E '^pkill -(TERM|KILL)' "$FAKE_STATE/calls.log")"
@@ -1033,6 +1037,67 @@ t_sign_identity_dry_run_and_make() {
     not_contains "make app does not sign the bundle with codesign directly" "$out" "--identifier dev.codesmith28.hyprmac build/hyprMac.app"
 }
 
+# ---------------------------------------------- curl installer and hyprmac command --
+# Zips the fake app the way release.yml does; $1 is the checksum to write ("" = the real one).
+make_zip() {
+    /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP_SRC" "$S/hyprMac-9.9.9.zip"
+    printf '%s  hyprMac-9.9.9.zip\n' "${1:-$(shasum -a 256 "$S/hyprMac-9.9.9.zip" | cut -d ' ' -f 1)}" >"$S/hyprMac-9.9.9.zip.sha256"
+}
+curl_install() { OUT="$(HYPRMAC_ZIP="$S/hyprMac-9.9.9.zip" /bin/sh "$ROOT/install.sh" 2>&1)"; RC=$?; }
+
+t_curl_installer() {
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    make_zip
+    DRY_RUN=1 curl_install; expect_rc "dry run" 0
+    contains "dry run prints actions" "$OUT" "[dry-run]"
+    contains "dry run shows the link" "$OUT" "ln -s"
+    same_fp "dry run" "$fp"
+    curl_install; expect_rc "install" 0
+    check "app installed" test -x "$HOME/Applications/hyprMac.app/Contents/MacOS/hyprMac"
+    check "manifest exists" test -f "$HOME/$STATE_DIR_REL/manifest"
+    check "cli linked" test -x "$HOME/.local/bin/hyprmac"
+    contains "PATH hint" "$OUT" "to your PATH"
+    # The CLI uninstalls through the bundle; the manifest removes the link: back to the exact start.
+    OUT="$("$HOME/.local/bin/hyprmac" --uninstall 2>&1)"; RC=$?
+    expect_rc "hyprmac --uninstall" 0
+    check "cli link removed" test ! -e "$HOME/.local/bin/hyprmac"
+    same_fp "install then hyprmac --uninstall" "$fp"
+}
+
+t_curl_installer_bad_checksum() {
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    make_zip "$(printf '0%.0s' $(seq 64))"
+    curl_install
+    eq "exit code" 1 "$RC"
+    contains "says why" "$OUT" "Checksum mismatch"
+    same_fp "bad checksum" "$fp"
+}
+
+t_hyprmac_cli() {
+    local cli="$SCRIPTS/hyprmac" out
+    out="$("$cli" 2>&1)"; RC=$?
+    expect_rc "no args" 0
+    eq "usage is 4 lines" 4 "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+    for a in -h --help; do out="$("$cli" $a 2>&1)"; RC=$?; expect_rc "$a" 0; contains "$a usage" "$out" "usage: hyprmac"; done
+    for a in --bogus "--reload now" -x; do out="$("$cli" $a 2>&1)"; RC=$?; expect_rc "$a" 2; contains "$a usage" "$out" "usage: hyprmac"; done
+    # --reload sends SIGHUP to the (fake) running app, and complains when there is none.
+    out="$(PATH="$S/bin:$PATH" "$cli" --reload 2>&1)"; RC=$?
+    expect_rc "reload without the app" 1
+    contains "reload message" "$out" "isn't running"
+    echo manual >"$FAKE_STATE/running"
+    out="$(PATH="$S/bin:$PATH" "$cli" --reload 2>&1)"; RC=$?
+    expect_rc "reload" 0
+    check "SIGHUP sent" grep -q "^pkill -HUP -x hyprMac" "$FAKE_STATE/calls.log"
+    # --update pipes the installer from GitHub into sh (curl is faked here).
+    printf '#!/bin/sh\necho "$*" >"%s/curl.args"\n' "$S" >"$S/bin/curl"
+    chmod +x "$S/bin/curl"
+    out="$(PATH="$S/bin:$PATH" "$cli" --update 2>&1)"; RC=$?
+    expect_rc "update" 0
+    contains "fetches install.sh from main" "$(cat "$S/curl.args")" "Codesmith28/hyprMac/main/install.sh"
+}
+
 # ------------------------------------------------------------------ runner --
 tap() { # name function
     case "$1" in *"$FILTER"*) ;; *) return 0 ;; esac
@@ -1098,6 +1163,9 @@ tap "37 failures with an identity present roll back and keep the identity" t_fai
 tap "38 verify ignores the signing line of older snapshots, compares it otherwise" t_verify_ignores_snapshots_from_older_versions
 tap "39 sign-identity --dry-run and the make targets" t_sign_identity_dry_run_and_make
 tap "40 launch-at-login disable is undone (launchctl enable) before the agent is removed" t_login_item_disabled
+tap "41 curl installer: local zip, DRY_RUN, CLI link, hyprmac --uninstall restores everything" t_curl_installer
+tap "42 curl installer refuses a zip whose checksum does not match" t_curl_installer_bad_checksum
+tap "43 hyprmac: usage, unknown flag exits 2, --reload sends SIGHUP, --update fetches install.sh" t_hyprmac_cli
 echo "1..$N"
 if [ "$FAILED" -gt 0 ]; then
     echo "# FAILED $FAILED of $N:$FAILED_NAMES"

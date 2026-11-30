@@ -75,9 +75,39 @@ hyprMac asks to show notifications the first time it runs. If you say no, the sa
 | **Accessibility permission was removed** | hyprMac stopped tiling. Turn it back on and tiling resumes. |
 
 ## Configuration and reloading
-The config is `~/.config/hyprmac/init.lua`. The keys and their ranges are in the [README](../README.md#configuration) and in the file's comments. `osd_popup = false` turns off the on-screen popup.
+The config is `~/.config/hyprmac/init.lua`. Every key is optional, and with no file you get the defaults. `osd_popup = false` turns off the on-screen popup.
 
-Saving the file reloads it automatically (about 0.3 s after the last write). You can also use the menu's **Reload Configuration** or `pkill -HUP -x hyprMac`. A plain `pkill -x hyprMac` quits. A file with an error keeps the previous settings and shows the usual notification.
+```lua
+config = {
+    gaps = {
+        inner = 8,   -- points between adjacent windows      (0 – 200)
+        outer = 12,  -- points between windows and the edges (0 – 200)
+    },
+    split_ratio = 0.5, -- share of a split given to the existing window (0.1 – 0.9)
+    resize_step = 5,   -- percent of a split per keyboard resize press (1 – 25)
+    float = { min_width = 400, min_height = 300 }, -- smaller windows float (0 – 2000, 0 = off)
+    osd_popup = true,  -- brief on-screen popup on window and Desktop actions
+    keys = {           -- shortcuts (defaults shown)
+        throw = "alt+shift", toggle_float = "alt+shift+f", switch = "alt",
+        center_window = "alt+shift+c",
+        toggle_fullscreen = "alt+shift+cmd+f",
+        focus_left = "alt+shift+h", focus_down = "alt+shift+j", focus_up = "alt+shift+k", focus_right = "alt+shift+l",
+        move_left = "alt+shift+cmd+h", move_down = "alt+shift+cmd+j", move_up = "alt+shift+cmd+k", move_right = "alt+shift+cmd+l",
+        rotate_split = "alt+shift+r",
+        -- unbound by default (set under keys): resize_left/down/up/right, equalize, toggle_zoom, move_display_next/prev, toggle_pause
+    },
+    rules = { ignore = {}, float = {} },           -- bundle ids: never managed / always floating
+    smart_gaps = false,           -- one tiled window on a Space: zero gaps
+    focus_follows_mouse = false,  -- hover focuses a window after ~120 ms
+    -- displays = { ["Studio Display"] = { inner = 4, outer = 8 } },   -- per-display gaps, by name
+    -- rules.float_title / rules.ignore_title = { "regex" }           -- match window titles
+    -- rules.desktop = { ["com.example.app"] = 3 }                    -- EXPERIMENTAL, see below
+}
+```
+
+The schema is strict. Unknown keys and wrong types are errors. The Lua sandbox has no `io`, `os`, `require` or `load`, and it has memory and instruction limits.
+
+Saving the file reloads it automatically (about 0.3 s after the last write). You can also use the menu's **Reload Configuration** or `hyprmac --reload` (same as `pkill -HUP -x hyprMac`). A plain `pkill -x hyprMac` quits. A file with an error keeps the previous settings and shows the usual notification.
 
 To check a file without running the app: `hyprMac --check-config [path]` prints `OK` or `file:line: message` and exits 0 or 1. Without a path it checks `--config`, then `~/.config/hyprmac/init.lua`. It never starts the app or touches your shortcuts.
 
@@ -140,6 +170,34 @@ config = {
 - **`rules.desktop`** (EXPERIMENTAL, empty by default): the first time a new window of the app shows up on another Desktop, hyprMac throws it to Desktop N (1–9) with the same drag trick as ⌥⇧N. That switches Desktops under you. Windows that were already open when hyprMac started, floating or fullscreen windows, ignored apps and windows already on Desktop N are left alone. Each window is tried once. If the throw fails (`noGrabPoint`, `timedOut`), it is logged and not retried.
 
 If the config has an error, nothing changes. hyprMac keeps the last good settings and tells you what's wrong. A missing file means the defaults.
+
+## The `hyprmac` command
+The installer links `hyprmac` into `~/.local/bin`. If that folder isn't on your `PATH`, the installer says so.
+
+| Command | What it does |
+|---|---|
+| `hyprmac --update` | Installs the latest release, same as the curl one-liner. |
+| `hyprmac --uninstall` | Removes hyprMac and undoes what the install changed, including the link. |
+| `hyprmac --reload` | Reloads `~/.config/hyprmac/init.lua` (sends `SIGHUP`). |
+
+## Install and uninstall
+`make install` (from source) and the curl installer run the same script. It saves every change, and the original value, in a manifest under `~/Library/Application Support/hyprMac/install/`. Uninstall replays that in reverse. Then it takes a fresh snapshot and compares it with the one from before install. Any difference is printed, and uninstall exits with 1.
+
+- **Shortcuts.** Adds ⌥8 and ⌥9 ("Switch to Desktop 8/9") only if they're unbound. Existing bindings are never touched.
+- **Stage Manager.** Sets `GloballyEnabled` to false, reads it back, and restores the old value on uninstall.
+- **App.** Copies `hyprMac.app` to `~/Applications/`. An existing copy is moved aside and put back on uninstall.
+- **Command.** Links `~/.local/bin/hyprmac` to the installed app. A file already there is left alone. Uninstall removes the link, and the folders install created.
+- **Config.** Creates `~/.config/hyprmac/init.lua` if that folder doesn't exist. Uninstall removes it only if install created it. Keep it with `KEEP_CONFIG=1 make uninstall`.
+- **Login item.** Writes `~/Library/LaunchAgents/dev.codesmith28.hyprmac.plist`.
+- **Accessibility.** Resets hyprMac's entry, so the new signature starts clean. Optional: `make sign-identity` makes a local signing certificate so the grant survives upgrades.
+- **App data.** Backs up existing preferences, caches and notification settings. Uninstall removes hyprMac's data and restores the backups.
+
+Notes:
+- If any install step fails, everything done so far is rolled back.
+- Installing again upgrades. It replaces the app and reloads the agent, and keeps the original values.
+- `make preflight` shows what install would change. `DRY_RUN=1` on install or uninstall prints the commands without running them (with the curl installer: `curl ... | DRY_RUN=1 sh`).
+- `make verify-rollback` compares the current state with the pre-install snapshot. Blind spots are listed in [limitations](LIMITATIONS.md#what-verify-rollback-cannot-see).
+- You can uninstall without the repo: `hyprmac --uninstall`, or `~/Applications/hyprMac.app/Contents/Resources/scripts/uninstall.sh`.
 
 ## Logs
 

@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.3.2] - 2026-12-01
+
+### 🚀 Added
+- 🎨 **Logo**: a plain 2×2 window grid. The app icon follows macOS light, dark, tinted and clear styles.
+- 📥 **One-line install**: `curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh`.
+- ⌨️ **`hyprmac` command**: `--update`, `--uninstall`, `--reload`.
+
+### 🔄 Changed
+- ⚡ **`make dev`**: a debug build that installs and reloads in a few seconds after a small edit.
+
+### 🧹 Maintenance
+- 🔧 **CI**: GitHub Actions moved to Node 24, so the deprecation warning is gone.
+- 📝 **Release automation**: a release PR's body, its tag and the GitHub release all come from CHANGELOG.md.
+
+---
+
 ## [0.3.1] - 2026-11-30
 
 ### 🚀 Added

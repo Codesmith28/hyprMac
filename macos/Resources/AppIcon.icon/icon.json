@@ -1,0 +1,21 @@
+{
+  "fill" : "automatic",
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill-specializations" : [
+            { "value" : { "solid" : "extended-gray:0.22000,1.00000" } },
+            { "appearance" : "dark", "value" : { "solid" : "extended-gray:1.00000,1.00000" } }
+          ],
+          "glass" : true,
+          "image-name" : "grid.svg",
+          "name" : "grid"
+        }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : true, "value" : 0.4 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

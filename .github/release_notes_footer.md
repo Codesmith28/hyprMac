@@ -1,7 +1,12 @@
 ---
 
 ### Install
-Download `hyprMac-{{VERSION}}.zip`, unzip it and move `hyprMac.app` to `~/Applications`. Or use Homebrew (see `packaging/homebrew/`).
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh
+```
+
+Or download `hyprMac-{{VERSION}}.zip`, unzip it and move `hyprMac.app` to `~/Applications`. Homebrew: see `packaging/homebrew/`.
 
 `sha256: {{SHA256}}`
 
