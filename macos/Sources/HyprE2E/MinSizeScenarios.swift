@@ -1,7 +1,35 @@
 import AppKit
 
-/// Min-size accommodation: siblings shrink so a window that refuses its tile gets its minimum.
+/// Min-size scenarios: siblings shrink so a window that refuses its tile gets its minimum, or the layout converges when it cannot.
 extension Catalog {
+    static let minSize = Scenario(name: "min-size",
+                                  summary: "a min-width-900 window in a 2-tile split stays sane") { ctx in
+        let minW = 900.0
+        try ctx.startHypr()
+        let log = try ctx.log
+        let c = log.cursor
+        let f = try ctx.launchFixture(2, ["--min-size", "\(Int(minW))x100@1"])
+        let root = ctx.screen.visible.insetBy(dx: ctx.gaps.outer, dy: ctx.gaps.outer)
+        if root.width < minW + ctx.gaps.inner + 100 {
+            throw SkipScenario(reason: "usable width \(fmt(root.width)) pt is too small for a \(fmt(minW)) pt minimum plus a tile")
+        }
+        let r = try (0..<2).map(f.ref)
+        try ctx.firstPlanApplied(after: c)
+        let screen = ctx.screen.frame.insetBy(dx: -1, dy: -1)
+        let usable = root.insetBy(dx: -1, dy: -1)
+        try ctx.expectFrames(r, "min-size layout", timeout: 6) { m in
+            guard let a = m[0].best, let b = m[1].best else { return ["a window was not measurable"] }
+            var p: [String] = []
+            if b.width < minW - 1 { p.append("window 1 is \(fmt(b.width)) pt wide, below its \(fmt(minW)) pt minimum") }
+            for (i, x) in [a, b].enumerated() where !screen.contains(x) {
+                p.append("window \(i) \(fmtRect(x)) extends beyond the screen \(fmtRect(ctx.screen.frame))")
+            }
+            if !usable.contains(a) { p.append("window 0 \(fmtRect(a)) is outside the usable area \(fmtRect(root))") }
+            if let ix = a.overlap(with: b) { p.append("the two windows overlap by \(fmtRect(ix))") }
+            return p
+        }
+    }
+
     static let minSizeAccommodate = Scenario(
         name: "min-size-accommodate",
         summary: "3 windows, window 2 has min 900x500: it gets it, tiles don't overlap, all inside usable") { ctx in

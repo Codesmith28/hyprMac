@@ -15,7 +15,7 @@ enum Catalog {
 
     static func named(_ name: String) -> Scenario? { all.first { $0.name == name } }
 
-    // MARK: 1. exact layouts
+    // MARK: exact layouts
 
     static let tiles: [Scenario] = [1, 2, 3, 5, 8].map { n in
         Scenario(name: "tile-\(n)", summary: "\(n) window(s) match the oracle's dwindle layout") { ctx in
@@ -30,7 +30,7 @@ enum Catalog {
         }
     }
 
-    // MARK: 2–3. close / reopen
+    // MARK: close / reopen
 
     static let closeReflow = Scenario(name: "close-reflow",
                                       summary: "closing the middle of 3 reflows to the 2-window layout") { ctx in
@@ -52,47 +52,7 @@ enum Catalog {
         try ctx.expectOracle([r[0], try f.ref(try f.open())], "2 windows after reopen")
     }
 
-    // MARK: 4–5. size constraints
-
-    static let minSize = Scenario(name: "min-size",
-                                  summary: "a min-width-900 window in a 2-tile split stays sane") { ctx in
-        let minW = 900.0
-        try ctx.startHypr()
-        let log = try ctx.log
-        let c = log.cursor
-        let f = try ctx.launchFixture(2, ["--min-size", "\(Int(minW))x100@1"])
-        let root = ctx.screen.visible.insetBy(dx: ctx.gaps.outer, dy: ctx.gaps.outer)
-        if root.width < minW + ctx.gaps.inner + 100 {
-            throw SkipScenario(reason: "usable width \(fmt(root.width)) pt is too small for a \(fmt(minW)) pt minimum plus a tile")
-        }
-        let r = try (0..<2).map(f.ref)
-        try ctx.firstPlanApplied(after: c)
-        let screen = ctx.screen.frame.insetBy(dx: -1, dy: -1)
-        let usable = root.insetBy(dx: -1, dy: -1)
-        try ctx.expectFrames(r, "min-size layout", timeout: 6) { m in
-            guard let a = m[0].best, let b = m[1].best else { return ["a window was not measurable"] }
-            var p: [String] = []
-            if b.width < minW - 1 { p.append("window 1 is \(fmt(b.width)) pt wide, below its \(fmt(minW)) pt minimum") }
-            for (i, x) in [a, b].enumerated() where !screen.contains(x) {
-                p.append("window \(i) \(fmtRect(x)) extends beyond the screen \(fmtRect(ctx.screen.frame))")
-            }
-            if !usable.contains(a) { p.append("window 0 \(fmtRect(a)) is outside the usable area \(fmtRect(root))") }
-            if let ix = a.overlap(with: b) { p.append("the two windows overlap by \(fmtRect(ix))") }
-            return p
-        }
-    }
-
-    static let nonResizableFloats = Scenario(name: "non-resizable-floats",
-                                             summary: "a non-resizable window keeps its frame; the others tile as 2") { ctx in
-        try ctx.startHypr()
-        let f = try ctx.launchFixture(3, ["--non-resizable-at", "1"])
-        let r = try (0..<3).map(f.ref)
-        let orig = try f.requireOriginalFrame(1)
-        let variants = ctx.oracle(2).map { [$0[0], orig, $0[1]] }
-        try ctx.expect(r, variants: variants, "windows 0 and 2 tiled as 2, window 1 untouched")
-    }
-
-    // MARK: 6. sheets, panels, dialogs
+    // MARK: sheets, panels, dialogs
 
     static func auxIgnored(_ kind: String) -> Scenario {
         Scenario(name: "\(kind)-ignored", summary: "a \(kind) is not tiled; the 2 windows tile as 2") { ctx in
@@ -116,7 +76,7 @@ enum Catalog {
         }
     }
 
-    // MARK: 7. tabs
+    // MARK: tabs
 
     static let tabsDedupe = Scenario(name: "tabs-dedupe",
                                      summary: "a window with 3 native tabs counts as one tile") { ctx in
@@ -127,7 +87,7 @@ enum Catalog {
         try ctx.expectOracle(try (0..<2).map(f.ref), "tab group + 1 window = 2 tiles")
     }
 
-    // MARK: 8–10. ghost slots
+    // MARK: ghost slots
 
     static let minimizeRestore = Scenario(name: "minimize-restore",
                                           summary: "minimize retiles as 2; unminimize returns to the same slot") { ctx in
@@ -191,7 +151,7 @@ enum Catalog {
         try ctx.expectOracle(r, "3 windows after leaving fullscreen")
     }
 
-    // MARK: 11–13. misbehaving apps
+    // MARK: misbehaving apps
 
     static let hungAppIsolation = Scenario(name: "hung-app-isolation",
                                            summary: "a hung app delays neither another app's tiling (1 s) nor hyprMac (SIGHUP → config_loaded in 500 ms)") { ctx in
@@ -265,7 +225,7 @@ enum Catalog {
         try ctx.expectOracle([try f.ref(0)], "late window")
     }
 
-    // MARK: 16–17. config
+    // MARK: config
 
     static let configReload = Scenario(name: "config-reload",
                                        summary: "SIGHUP reloads gaps (inner 20, outer 0)") { ctx in
