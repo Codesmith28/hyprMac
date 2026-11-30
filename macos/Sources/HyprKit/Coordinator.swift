@@ -76,7 +76,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     /// into the coordinator (`isPaused` does `queue.sync`) without re-entering `queue`.
     private let deliveryQueue = DispatchQueue(label: "dev.codesmith28.hyprmac.delivery")
     let deps: Dependencies
-    private let tuning: Tuning
+    let tuning: Tuning
     let logger = Logger(subsystem: "dev.codesmith28.hyprmac", category: "coordinator")
 
     let engine: Engine
@@ -526,160 +526,6 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         }
     }
 
-    // MARK: spaces & hotkeys
-
-    /// ⌥N observed (the native shortcut performs the switch). Warn when Desktop N doesn't exist.
-    func spaceKeyPressed(_ n: Int) {
-        queue.async { [self] in
-            guard let display = currentDisplay(), let count = deps.spaces.spaceCount(display: display) else { return }
-            if n > count {
-                EventLog.shared.emit("missing_space", ["n": n, "count": count])
-                notify(.missingSpace(requested: n, count: count))
-            } else if let target = deps.spaces.userSpace(index: n, display: display),
-                      target.id != deps.spaces.activeSpace(display: display) {
-                // macOS is about to animate; a throw posted during the animation would be dropped.
-                transitions.noteTransition(at: deps.clock.now())
-                notify(.spaceSwitched(toSpace: n))
-            }
-        }
-    }
-
-    /// Resolves the focused window to move, falling back from AX focused application to
-    /// frontmost application and the coordinator's tracked focus ref.
-    func resolveFocusedWindow() -> (pid: pid_t, window: WindowRef)? {
-        // 1. Standard AX focused application + window
-        if let pid = try? deps.ax.focusedApplication() {
-            if let w = try? deps.ax.focusedWindow(pid: pid) {
-                trackedFocusedRef = w
-                return (pid, w)
-            }
-            // Fallback: the app's first on-screen window
-            if let w = (try? deps.ax.windows(pid: pid))?.first(where: { (try? deps.ax.bool(.minimized, of: $0)) != true }) {
-                trackedFocusedRef = w
-                return (pid, w)
-            }
-        }
-        // 2. Fallback to NSWorkspace frontmostApplication
-        if let frontmost = NSWorkspace.shared.frontmostApplication {
-            let pid = frontmost.processIdentifier
-            if let w = try? deps.ax.focusedWindow(pid: pid) {
-                trackedFocusedRef = w
-                return (pid, w)
-            }
-            if let w = (try? deps.ax.windows(pid: pid))?.first(where: { (try? deps.ax.bool(.minimized, of: $0)) != true }) {
-                trackedFocusedRef = w
-                return (pid, w)
-            }
-        }
-        // 3. Fallback to Coordinator's tracked focused window ref in the active Space
-        if let tracked = trackedFocusedRef,
-           let id = idByRef[tracked],
-           let space = engine.space(of: id),
-           activeSpaces.contains(space) {
-            return (tracked.pid, tracked)
-        }
-        return nil
-    }
-
-    /// ⌥⇧N: throw the focused window to Desktop N with the drag trick (focus follows).
-    func throwFocusedWindow(toSpace n: Int, attempt: Int = 0) {
-        queue.async { [self] in
-            // A press while another throw runs is queued (last one wins), never lost: real E2E
-            // (throw-rapid) showed a second ⌥⇧N 200 ms after the first vanished without any event.
-            guard !throwInFlight else { pendingThrow = n; return }
-            guard let (pid, window) = resolveFocusedWindow() else {
-                EventLog.shared.emit("throw", ["n": n, "result": "noFocusedWindow"])
-                return
-            }
-            guard !isIgnored(pid: pid), !isIgnoredByTitle(window) else { // rules.ignore / ignore_title: never moved
-                EventLog.shared.emit("throw", ["n": n, "result": "ignoredApp"])
-                return
-            }
-            activity += 1
-            throwInFlight = true
-            let sourceSpace = idByRef[window].flatMap { engine.space(of: $0) }
-            let fromSpace: Int? = {
-                let displays = deps.displays.displays()
-                if let src = sourceSpace,
-                   let d = displays.first(where: { deps.spaces.activeSpace(display: $0.id) == src }),
-                   let s = deps.spaces.spaces(display: d.id).first(where: { $0.id == src && $0.kind == .user }) {
-                    return s.index
-                }
-                let mainDisplay = displays.first(where: { $0.isMain }) ?? displays.first
-                if let d = mainDisplay {
-                    let active = deps.spaces.activeSpace(display: d.id)
-                    if let s = deps.spaces.spaces(display: d.id).first(where: { $0.id == active && $0.kind == .user }) {
-                        return s.index
-                    }
-                }
-                return nil
-            }()
-            moverQueue.async { [self] in
-                let result = mover.move(window, toSpace: n)
-                queue.async { [self] in
-                    activity += 1
-                    throwInFlight = false
-                    hoverGate.noteWarp(now: deps.clock.now()) // the mover restored the cursor
-                    EventLog.shared.emit("throw", ["n": n, "result": Self.name(result)])
-                    switch result {
-                    case .moved:
-                        // Tile the window into the target Space now, then close the hole it left
-                        // in the source Space (no longer visible, so no reconcile would reach it).
-                        reconcileNow()
-                        if let src = sourceSpace, let id = idByRef[window], engine.space(of: id) != src,
-                           let plan = try? engine.relayout(space: src) {
-                            apply(plan)
-                        }
-                        let app = appDisplayName(for: window)
-                        notify(.windowThrown(app: app, fromSpace: fromSpace, toSpace: n))
-                    case .alreadyThere:
-                        break
-                    case .transitionInFlight:
-                        // A ⌥N now would be silently dropped: retry once the animation settled.
-                        if attempt < tuning.throwRetries {
-                            let wait = max(0.05, transitions.remaining(now: deps.clock.now()))
-                            schedule(after: wait) { [weak self] in self?.throwFocusedWindow(toSpace: n, attempt: attempt + 1) }
-                        }
-                    case let .noSuchSpace(_, available):
-                        if let available {
-                            EventLog.shared.emit("missing_space", ["n": n, "count": available])
-                            notify(.missingSpace(requested: n, count: available))
-                        }
-                    case .refusedFullscreen:
-                        notify(.throwFailed(requested: n, reason: "Fullscreen windows can't be moved."))
-                    case .noGrabPoint:
-                        notify(.throwFailed(requested: n, reason: "This window has no titlebar area to grab."))
-                    case .timedOut:
-                        notify(.throwFailed(requested: n, reason: "macOS didn't switch Desktops in time. Is \(currentConfig.keys.switchModifiers.symbols)\(n) bound to “Switch to Desktop \(n)”?"))
-                    case .leftBehind:
-                        notify(.throwFailed(requested: n, reason: "The Desktop switched, but the window stayed behind."))
-                    case let .failed(e):
-                        notify(.throwFailed(requested: n, reason: "Accessibility error: \(e)"))
-                    }
-                    scheduleReconcile(after: tuning.debounce)
-                    if let next = pendingThrow { // the press that arrived mid-throw
-                        pendingThrow = nil
-                        let wait = max(0.05, transitions.remaining(now: deps.clock.now()))
-                        schedule(after: wait) { [weak self] in self?.throwFocusedWindow(toSpace: next) }
-                    }
-                }
-            }
-        }
-    }
-
-    private func currentDisplay() -> DisplayID? {
-        if let pid = try? deps.ax.focusedApplication(), let w = try? deps.ax.focusedWindow(pid: pid),
-           let frame = try? deps.ax.frame(of: w), let d = deps.displays.display(for: frame) {
-            return d.id
-        }
-        if let tracked = trackedFocusedRef,
-           let frame = try? deps.ax.frame(of: tracked),
-           let d = deps.displays.display(for: frame) {
-            return d.id
-        }
-        return deps.displays.displays().first(where: { $0.isMain })?.id ?? deps.displays.displays().first?.id
-    }
-
     // MARK: config & system state
 
     private func applyConfig(reload: Bool) {
@@ -779,20 +625,6 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     static func sanitized(_ r: CGRect) -> CGRect {
         let vals = [r.origin.x, r.origin.y, r.width, r.height]
         return vals.allSatisfy({ $0.isFinite }) ? r : .zero
-    }
-
-    static func name(_ r: SpaceMoveResult) -> String {
-        switch r {
-        case .moved: return "moved"
-        case .alreadyThere: return "alreadyThere"
-        case .noSuchSpace: return "noSuchSpace"
-        case .refusedFullscreen: return "refusedFullscreen"
-        case .noGrabPoint: return "noGrabPoint"
-        case .timedOut: return "timedOut"
-        case .leftBehind: return "leftBehind"
-        case .transitionInFlight: return "transitionInFlight"
-        case .failed: return "failed"
-        }
     }
 
     // Test hooks

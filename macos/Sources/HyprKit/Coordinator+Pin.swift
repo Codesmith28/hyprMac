@@ -69,11 +69,7 @@ extension Coordinator {
                 hoverGate.noteWarp(now: deps.clock.now()) // the mover restores the cursor
                 logPin(ref, n, Self.name(result))
                 if case .moved = result {
-                    reconcileNow()
-                    if let src = sourceSpace, let id = idByRef[ref], engine.space(of: id) != src,
-                       let plan = try? engine.relayout(space: src) {
-                        apply(plan)
-                    }
+                    settleAfterMove(ref, from: sourceSpace)
                     notify(.windowThrown(app: appDisplayName(for: ref), fromSpace: nil, toSpace: n))
                 }
                 scheduleReconcile(after: 0.03)
