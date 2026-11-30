@@ -11,7 +11,8 @@ public protocol NativeSwitchShortcuts: AnyObject {
 }
 
 public extension NativeSwitchShortcuts {
-    func enabledChords() -> [SystemChord] { [] }
+    /// True when some enabled native "Switch to Desktop N" shortcut uses exactly `configured`.
+    func matches(_ configured: KeyModifiers) -> Bool { enabledModifiers().values.contains(configured.cgFlags) }
 }
 
 /// One enabled entry of `com.apple.symbolichotkeys` as a chord.
@@ -22,11 +23,6 @@ public struct SystemChord: Equatable, Hashable, Sendable {
     public init(modifiers: KeyModifiers, keyCode: UInt32, name: String) {
         self.modifiers = modifiers; self.keyCode = keyCode; self.name = name
     }
-}
-
-public extension NativeSwitchShortcuts {
-    /// True when some enabled native "Switch to Desktop N" shortcut uses exactly `configured`.
-    func matches(_ configured: KeyModifiers) -> Bool { enabledModifiers().values.contains(configured.cgFlags) }
 }
 
 public enum SymbolicHotkeys {
@@ -41,12 +37,7 @@ public enum SymbolicHotkeys {
     public static func parse(_ all: [String: Any]) -> [Int: CGEventFlags] {
         var out: [Int: CGEventFlags] = [:]
         for n in 1...9 {
-            guard let entry = all[String(firstDesktopID + n - 1)] as? [String: Any],
-                  (entry["enabled"] as? NSNumber)?.boolValue == true,
-                  let value = entry["value"] as? [String: Any],
-                  let params = value["parameters"] as? [Any], params.count >= 3,
-                  let key = (params[1] as? NSNumber)?.intValue,
-                  let mask = (params[2] as? NSNumber)?.uint64Value,
+            guard let (key, mask) = enabledEntry(all[String(firstDesktopID + n - 1)]),
                   key == DigitKeys.keyCode(forDigit: n).map({ Int($0) }) else { continue }
             let flags = CGEventFlags(rawValue: mask).intersection(SpaceKeyFilter.relevantModifiers)
                 .subtracting(.maskSecondaryFn)
@@ -54,6 +45,16 @@ public enum SymbolicHotkeys {
             out[n] = flags
         }
         return out
+    }
+
+    /// (key code, modifier mask) of an ENABLED entry; nil for disabled or malformed ones.
+    private static func enabledEntry(_ raw: Any?) -> (key: Int, mask: UInt64)? {
+        guard let entry = raw as? [String: Any], (entry["enabled"] as? NSNumber)?.boolValue == true,
+              let value = entry["value"] as? [String: Any],
+              let params = value["parameters"] as? [Any], params.count >= 3,
+              let key = (params[1] as? NSNumber)?.intValue,
+              let mask = (params[2] as? NSNumber)?.uint64Value else { return nil }
+        return (key, mask)
     }
 
     /// Short names of well-known entries, for the conflict message.
@@ -76,12 +77,8 @@ public enum SymbolicHotkeys {
     public static func chords(_ all: [String: Any]) -> [SystemChord] {
         var out: [SystemChord] = []
         for (idText, raw) in all.sorted(by: { (Int($0.key) ?? 0) < (Int($1.key) ?? 0) }) {
-            guard let id = Int(idText), let entry = raw as? [String: Any],
-                  (entry["enabled"] as? NSNumber)?.boolValue == true,
-                  let value = entry["value"] as? [String: Any],
-                  let params = value["parameters"] as? [Any], params.count >= 3,
-                  let key = (params[1] as? NSNumber)?.intValue, key >= 0, key < 0xFFFF,
-                  let mask = (params[2] as? NSNumber)?.uint64Value else { continue }
+            guard let id = Int(idText), let (key, mask) = enabledEntry(raw),
+                  key >= 0, key < 0xFFFF else { continue }
             let mods = KeyModifiers(cgFlags: CGEventFlags(rawValue: mask))
             guard !mods.isEmpty else { continue }
             let name: String
@@ -120,13 +117,11 @@ public enum ShortcutConflicts {
 public final class SystemNativeSwitchShortcuts: NativeSwitchShortcuts {
     public init() {}
 
-    public func enabledModifiers() -> [Int: CGEventFlags] {
-        let value = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, SymbolicHotkeys.domain as CFString)
-        return SymbolicHotkeys.parse(value as? [String: Any] ?? [:])
+    private func symbolicHotkeys() -> [String: Any] {
+        CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, SymbolicHotkeys.domain as CFString) as? [String: Any] ?? [:]
     }
 
-    public func enabledChords() -> [SystemChord] {
-        let value = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, SymbolicHotkeys.domain as CFString)
-        return SymbolicHotkeys.chords(value as? [String: Any] ?? [:])
-    }
+    public func enabledModifiers() -> [Int: CGEventFlags] { SymbolicHotkeys.parse(symbolicHotkeys()) }
+
+    public func enabledChords() -> [SystemChord] { SymbolicHotkeys.chords(symbolicHotkeys()) }
 }
