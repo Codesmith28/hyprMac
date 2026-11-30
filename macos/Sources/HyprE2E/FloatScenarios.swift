@@ -10,7 +10,7 @@ extension Catalog {
         let c = log.cursor
         let f = try ctx.launchFixture(3, ["--size", "300x200@1"])
         let r = try (0..<3).map(f.ref)
-        guard let orig = f.originalFrame(1) else { throw HarnessError("fixture did not report window 1's frame") }
+        let orig = try f.requireOriginalFrame(1)
         guard log.waitFor("floated", after: c, timeout: 6, where: { $0.string("reason") == "small" }) != nil else {
             throw HarnessError("hyprMac never logged a `floated` event for the small window", details: log.tail())
         }

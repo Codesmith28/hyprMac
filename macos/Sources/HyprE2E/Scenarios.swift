@@ -49,9 +49,7 @@ enum Catalog {
         try ctx.expectOracle(r, "2 windows")
         try f.command("close 1")
         try ctx.expectOracle([r[0]], "1 window after close")
-        let ack = try f.command("open")
-        guard let idx = (ack["index"] as? NSNumber)?.intValue else { throw HarnessError("open ack has no index") }
-        try ctx.expectOracle([r[0], try f.ref(idx)], "2 windows after reopen")
+        try ctx.expectOracle([r[0], try f.ref(try f.open())], "2 windows after reopen")
     }
 
     // MARK: 4–5. size constraints
@@ -90,7 +88,7 @@ enum Catalog {
         try ctx.startHypr()
         let f = try ctx.launchFixture(3, ["--non-resizable-at", "1"])
         let r = try (0..<3).map(f.ref)
-        guard let orig = f.originalFrame(1) else { throw HarnessError("fixture did not report window 1's frame") }
+        let orig = try f.requireOriginalFrame(1)
         let variants = ctx.oracle(2).map { [$0[0], orig, $0[1]] }
         try ctx.expect(r, variants: variants, "windows 0 and 2 tiled as 2, window 1 untouched")
     }
@@ -138,7 +136,7 @@ enum Catalog {
         let f = try ctx.launchFixture(3)
         let r = try (0..<3).map(f.ref)
         let before = try ctx.expectOracle(r, "3 windows")
-        var c = f.cursor
+        let c = f.cursor
         try f.command("minimize 1")
         guard let m = f.waitFor(after: c, timeout: 5, {
             ["minimized", "minimize_failed"].contains($0["event"] as? String) && ($0["index"] as? Int) == 1 }) else {
@@ -149,10 +147,8 @@ enum Catalog {
                                + (Session.stageManagerEnabled ? " (Stage Manager is on)" : ""))
         }
         try ctx.expectOracle([r[0], r[2]], "2 windows while window 1 is minimized")
-        c = f.cursor
-        try f.command("unminimize 1")
-        guard f.waitFor("unminimized", after: c, timeout: 5, where: { ($0["index"] as? Int) == 1 }) != nil else {
-            throw HarnessError("window 1 did not unminimize")
+        try f.command("unminimize 1", thenWaitFor: "unminimized", orFail: "window 1 did not unminimize") {
+            ($0["index"] as? Int) == 1
         }
         try ctx.expect([r[1]], variants: [[before.expected[1]]], "window 1 back at its original rectangle")
         try ctx.expectOracle(r, "3 windows after unminimize")
@@ -165,13 +161,9 @@ enum Catalog {
         let b = try ctx.launchFixture(1, label: "B")
         let r = [try a.ref(0), try a.ref(1), try b.ref(0)]
         let before = try ctx.expectOracle(r, "A0, A1, B0")
-        var c = b.cursor
-        try b.command("hide")
-        guard b.waitFor("hidden", after: c, timeout: 5) != nil else { throw HarnessError("fixture B did not hide") }
+        try b.command("hide", thenWaitFor: "hidden", orFail: "fixture B did not hide")
         try ctx.expectOracle([r[0], r[1]], "A's 2 windows while B is hidden")
-        c = b.cursor
-        try b.command("unhide")
-        guard b.waitFor("unhidden", after: c, timeout: 5) != nil else { throw HarnessError("fixture B did not unhide") }
+        try b.command("unhide", thenWaitFor: "unhidden", orFail: "fixture B did not unhide")
         try ctx.expect([r[2]], variants: [[before.expected[2]]], "B0 back at its original rectangle")
         try ctx.expectOracle(r, "3 windows after unhide")
     }
@@ -185,20 +177,14 @@ enum Catalog {
         let spaceHome = ctx.spaceHome()
         defer { spaceHome.restore() }
         let home = spaceHome.space
-        var c = f.cursor
-        try f.command("fullscreen 1")
-        guard f.waitFor("fullscreen", after: c, timeout: 10, where: {
-            ($0["index"] as? Int) == 1 && $0["state"] as? String == "entered" }) != nil else {
-            throw HarnessError("window 1 did not enter fullscreen")
+        try f.command("fullscreen 1", thenWaitFor: "fullscreen", timeout: 10, orFail: "window 1 did not enter fullscreen") {
+            ($0["index"] as? Int) == 1 && $0["state"] as? String == "entered"
         }
         Spaces.waitSettled()
         if let home, Spaces.activeSpace() == home { ctx.note("note: fullscreen did not switch Space") }
         try ctx.expectOracle([r[0], r[2]], "windows 0 and 2 on the original Space while 1 is fullscreen")
-        c = f.cursor
-        try f.command("fullscreen 1")
-        guard f.waitFor("fullscreen", after: c, timeout: 10, where: {
-            ($0["index"] as? Int) == 1 && $0["state"] as? String == "exited" }) != nil else {
-            throw HarnessError("window 1 did not exit fullscreen")
+        try f.command("fullscreen 1", thenWaitFor: "fullscreen", timeout: 10, orFail: "window 1 did not exit fullscreen") {
+            ($0["index"] as? Int) == 1 && $0["state"] as? String == "exited"
         }
         if let home, !Spaces.waitActive(home, timeout: 5) {
             throw HarnessError("did not return to the original Space after leaving fullscreen")
@@ -238,7 +224,7 @@ enum Catalog {
         let c = h.log.cursor
         let sent = Date()
         try h.reload()
-        let reply = h.log.waitFor(after: c, timeout: 3) { ["config_loaded", "config_error"].contains($0.name) }
+        let reply = h.log.waitForConfigResult(after: c, timeout: 3)
         let ms = reply.map { $0.at.timeIntervalSince(sent) * 1000 }
         if let end = a.events.last(where: { $0.json["event"] as? String == "hang_end" })?.at, end < sent {
             ctx.note("note: A had already recovered when SIGHUP was sent; responsiveness check is weaker")
@@ -292,7 +278,7 @@ enum Catalog {
         try h.writeConfig(HyprApp.config(wide))
         let c = h.log.cursor
         try h.reload()
-        guard let ev = h.log.waitFor(after: c, timeout: 3, { ["config_loaded", "config_error"].contains($0.name) }) else {
+        guard let ev = h.log.waitForConfigResult(after: c, timeout: 3) else {
             throw HarnessError("no config_loaded after SIGHUP (is SIGHUP handled?)", details: h.log.tail())
         }
         guard ev.name == "config_loaded", ev.double("inner") == 20, ev.double("outer") == 0 else {
@@ -311,7 +297,7 @@ enum Catalog {
         try h.writeConfig("config = { gaps = { inner = 20, outer = \n")
         let c = h.log.cursor
         try h.reload()
-        guard let ev = h.log.waitFor(after: c, timeout: 3, { ["config_loaded", "config_error"].contains($0.name) }) else {
+        guard let ev = h.log.waitForConfigResult(after: c, timeout: 3) else {
             throw HarnessError("no config_error after SIGHUP with a broken config", details: h.log.tail())
         }
         guard ev.name == "config_error" else { throw HarnessError("broken config was accepted: \(ev.raw)") }
@@ -319,8 +305,6 @@ enum Catalog {
         pump(1)
         guard h.isRunning else { throw HarnessError("hyprMac exited after the bad config", details: h.outputTail()) }
         // A new window forces a relayout, which must still use inner 8 / outer 12.
-        let ack = try f.command("open")
-        guard let idx = (ack["index"] as? NSNumber)?.intValue else { throw HarnessError("open ack has no index") }
-        try ctx.expectOracle(r + [try f.ref(idx)], "3 windows, still default gaps")
+        try ctx.expectOracle(r + [try f.ref(try f.open())], "3 windows, still default gaps")
     }
 }

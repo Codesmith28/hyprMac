@@ -86,8 +86,7 @@ enum FixtureSelfTest {
         check((frames?["frames"] as? [String: Any])?.count == 2, "frames → 2 open windows")
 
         f.send("quit")
-        let deadline = Date() + 3
-        while f.process.isRunning && Date() < deadline { pump(0.05) }
+        waitForExit(f.process, timeout: 3)
         check(!f.process.isRunning, "quit → process exits within 3 s")
         let left = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? [])
             .filter { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == f.pid }
@@ -102,8 +101,7 @@ enum FixtureSelfTest {
         if let h = try? Fixture(executable: fixture, args: ["--windows", "1"], label: "F", stderrTo: nil) {
             _ = try? h.waitReady(timeout: 10)
             h.closeStdin()
-            let dl = Date() + 3
-            while h.process.isRunning && Date() < dl { pump(0.05) }
+            waitForExit(h.process, timeout: 3)
             check(!h.process.isRunning, "fixture exits on stdin EOF alone")
             h.quit()
         }

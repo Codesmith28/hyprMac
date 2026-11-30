@@ -14,7 +14,7 @@ extension Catalog {
         let log = try ctx.log
         let f = try ctx.launchFixture(3, ["--size", "640x420"])
         let r = try (0..<3).map(f.ref)
-        guard let orig = f.originalFrame(1) else { throw HarnessError("fixture did not report window 1's frame") }
+        let orig = try f.requireOriginalFrame(1)
         try ctx.expectOracle(r, "3 windows tiled before the toggle")
 
         func toggle(_ expect: String) throws {

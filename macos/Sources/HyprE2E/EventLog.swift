@@ -71,6 +71,11 @@ final class EventLog {
         waitFor(after: cursor, timeout: timeout) { $0.name == name && predicate($0) }
     }
 
+    /// The next `config_loaded` / `config_error` after `cursor`, i.e. the result of a reload.
+    func waitForConfigResult(after cursor: Int, timeout: Double) -> Event? {
+        waitFor(after: cursor, timeout: timeout) { ["config_loaded", "config_error"].contains($0.name) }
+    }
+
     /// Last few raw lines, for failure messages.
     func tail(_ n: Int = 8) -> [String] {
         poll()

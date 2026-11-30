@@ -15,12 +15,17 @@ enum Children {
     }
 }
 
-/// Stop a process: optional polite step, SIGTERM, then SIGKILL.
+/// Pump the run loop until `p` exits or `timeout` seconds pass.
+func waitForExit(_ p: Process, timeout: Double) {
+    let deadline = Date() + timeout
+    while p.isRunning && Date() < deadline { pump(0.05) }
+}
+
+/// Stop a process: SIGTERM, then SIGKILL after `grace` seconds.
 func stopProcess(_ p: Process, grace: Double = 3) {
     guard p.isRunning else { Children.remove(p); return }
     p.terminate()
-    let deadline = Date() + grace
-    while p.isRunning && Date() < deadline { pump(0.05) }
+    waitForExit(p, timeout: grace)
     if p.isRunning { kill(p.processIdentifier, SIGKILL); pump(0.1) }
     Children.remove(p)
 }
@@ -50,7 +55,6 @@ final class Fixture {
     private let lock = NSLock()
     private var buffer = Data()
     private var _events: [(at: Date, json: [String: Any])] = []
-    private(set) var readyInfo: [String: Any]?
 
     var pid: pid_t { process.processIdentifier }
 
@@ -115,20 +119,26 @@ final class Fixture {
             throw HarnessError("fixture \(label) did not report ready within \(fmt(timeout)) s"
                                + (process.isRunning ? "" : " (exited with \(process.terminationStatus))"))
         }
-        readyInfo = r
         return r
+    }
+
+    private func windowEvent(_ i: Int) -> [String: Any]? {
+        events.last { $0.json["event"] as? String == "window" && ($0.json["index"] as? NSNumber)?.intValue == i }?.json
     }
 
     /// Window number of the window with command index `i`.
     func windowNumber(_ i: Int) -> CGWindowID? {
-        events.last { $0.json["event"] as? String == "window" && ($0.json["index"] as? NSNumber)?.intValue == i }
-            .flatMap { ($0.json["windowNumber"] as? NSNumber)?.uint32Value }
+        (windowEvent(i)?["windowNumber"] as? NSNumber)?.uint32Value
     }
 
     /// Frame (top-left points) the fixture created window `i` with.
     func originalFrame(_ i: Int) -> CGRect? {
-        events.last { $0.json["event"] as? String == "window" && ($0.json["index"] as? NSNumber)?.intValue == i }
-            .flatMap { rectFromArray($0.json["frame"]) }
+        rectFromArray(windowEvent(i)?["frame"])
+    }
+
+    func requireOriginalFrame(_ i: Int) throws -> CGRect {
+        guard let frame = originalFrame(i) else { throw HarnessError("fixture did not report window \(i)'s frame") }
+        return frame
     }
 
     func auxFrame(kind: String) -> (CGWindowID, CGRect)? {
@@ -162,6 +172,21 @@ final class Fixture {
         return ack
     }
 
+    /// Send `line`, then wait for `event` (accepted by `pred`); `failure` is the error when it never comes.
+    func command(_ line: String, thenWaitFor event: String, timeout: Double = 5, orFail failure: String,
+                 where pred: ([String: Any]) -> Bool = { _ in true }) throws {
+        let c = cursor
+        try command(line)
+        guard waitFor(event, after: c, timeout: timeout, where: pred) != nil else { throw HarnessError(failure) }
+    }
+
+    /// Open another window; returns its command index.
+    func open() throws -> Int {
+        let ack = try command("open")
+        guard let idx = (ack["index"] as? NSNumber)?.intValue else { throw HarnessError("open ack has no index") }
+        return idx
+    }
+
     func closeStdin() { try? stdinPipe.fileHandleForWriting.close() }
 
     /// Quit politely (command, then stdin EOF), escalate if needed.
@@ -169,8 +194,7 @@ final class Fixture {
         if process.isRunning {
             send("quit")
             try? stdinPipe.fileHandleForWriting.close()
-            let deadline = Date() + 3
-            while process.isRunning && Date() < deadline { pump(0.05) }
+            waitForExit(process, timeout: 3)
         }
         stdoutPipe.fileHandleForReading.readabilityHandler = nil
         stopProcess(process, grace: 1)
