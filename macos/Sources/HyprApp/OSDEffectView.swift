@@ -13,7 +13,7 @@ final class OSDEffectView: NSVisualEffectView {
     var cornerRadius: CGFloat = 0 {
         didSet {
             guard cornerRadius != oldValue else { return }
-            maskImage = OSDNotifier.makeCapsuleMaskImage(cornerRadius: cornerRadius)
+            maskImage = Self.makeCapsuleMaskImage(cornerRadius: cornerRadius)
             updateBorderPath()
         }
     }
@@ -55,6 +55,23 @@ final class OSDEffectView: NSVisualEffectView {
         let rect = bounds.insetBy(dx: inset, dy: inset)
         let radius = max(0, min(cornerRadius - inset, min(rect.width, rect.height) / 2))
         return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+
+    /// Generates a 9-slice resizable rounded rectangle mask image matching the corner radius.
+    /// Setting this on `NSVisualEffectView.maskImage` ensures WindowServer compositor clips
+    /// the blur material cleanly without rectangular bleed at the rounded corners.
+    static func makeCapsuleMaskImage(cornerRadius: CGFloat) -> NSImage {
+        let edge = cornerRadius * 2.0
+        let size = NSSize(width: edge, height: edge)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let path = NSBezierPath(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius)
+            NSColor.black.setFill()
+            path.fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: cornerRadius, left: cornerRadius, bottom: cornerRadius, right: cornerRadius)
+        image.resizingMode = .stretch
+        return image
     }
 
     /// Rebuilds the border path for the current size and radius.

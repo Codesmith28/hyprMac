@@ -50,7 +50,7 @@ struct OSDBorderTests {
         view.layoutSubtreeIfNeeded()
 
         let mask = render(size: size, scale: scale) { _ in
-            OSDNotifier.makeCapsuleMaskImage(cornerRadius: radius)
+            OSDEffectView.makeCapsuleMaskImage(cornerRadius: radius)
                 .draw(in: NSRect(origin: .zero, size: size))
         }
         view.borderLayer.strokeColor = NSColor.black.cgColor // visible alpha regardless of appearance
