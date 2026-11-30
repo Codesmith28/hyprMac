@@ -203,7 +203,7 @@ TEST_CASE("cross-field validation: the new actions") {
 TEST_CASE("extras: every new action is accepted, canonical and unbound by default (except rotate_split = alt+shift+r)") {
     auto e = extras("config = { keys = { toggle_float = 'ctrl+alt+t' } }\n");
     REQUIRE(e.status == HM_OK);
-    for (const hypr::ActionKey &a : hypr::kActionKeys) {
+    for (const hypr::KeyBinding &a : hypr::kActionKeys) {
         if (std::string(a.name) == "rotate_split") continue;
         CHECK_FALSE(has(e.json, std::string("\"") + a.name + "\""));
     }
@@ -235,7 +235,7 @@ TEST_CASE("extras: toggle_fullscreen is accepted, canonical, absent by default a
 }
 
 TEST_CASE("extras: the new actions validate like the existing ones") {
-    for (const hypr::ActionKey &a : hypr::kActionKeys) {
+    for (const hypr::KeyBinding &a : hypr::kActionKeys) {
         CAPTURE(a.name);
         const std::string k = a.name;
         auto e = extras("config = { keys = { " + k + " = 'alt+shift' } }\n");

@@ -26,6 +26,9 @@ struct Chord {
 // (at least one). Returns "" on success, else a message without any "keys.<name>:" prefix.
 std::string parse_chord(std::string_view text, bool key_required, Chord &out);
 
+// ASCII lower-casing, shared by the chord grammar and the config schema's "did you mean" hints.
+std::string lower_ascii(std::string_view s);
+
 // Canonical text: modifiers in the order ctrl, alt, shift, cmd, then the key.
 std::string format_chord(const Chord &c);
 
@@ -61,12 +64,25 @@ struct Keys {
     Chord toggle_pause{0, ""};
 };
 
-// The opt-in actions, by their `keys.<name>` (unbound by default, except rotate_split).
-struct ActionKey {
+// A `keys.<name>` entry and the Keys member it fills. Modifier-only bindings (throw, switch, prefix)
+// take no key; every other binding needs exactly one.
+struct KeyBinding {
     const char *name;
     Chord Keys::*chord;
+    bool modifiers_only = false;
 };
-inline constexpr ActionKey kActionKeys[] = {
+// Shortcut bindings, in the order the loader parses and extras_to_json writes them.
+inline constexpr KeyBinding kBindingKeys[] = {
+    {"throw", &Keys::throw_to, true},      {"toggle_float", &Keys::toggle_float},
+    {"switch", &Keys::switch_to, true},    {"prefix", &Keys::prefix, true},
+    {"center_window", &Keys::center_window}, {"toggle_fullscreen", &Keys::toggle_fullscreen},
+    {"focus_left", &Keys::focus_left},     {"focus_down", &Keys::focus_down},
+    {"focus_up", &Keys::focus_up},         {"focus_right", &Keys::focus_right},
+    {"move_left", &Keys::move_left},       {"move_down", &Keys::move_down},
+    {"move_up", &Keys::move_up},           {"move_right", &Keys::move_right},
+};
+// The opt-in actions (unbound by default, except rotate_split).
+inline constexpr KeyBinding kActionKeys[] = {
     {"resize_left", &Keys::resize_left},   {"resize_down", &Keys::resize_down},
     {"resize_up", &Keys::resize_up},       {"resize_right", &Keys::resize_right},
     {"equalize", &Keys::equalize},         {"rotate_split", &Keys::rotate_split},

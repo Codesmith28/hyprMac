@@ -7,12 +7,6 @@
 namespace hypr {
 namespace {
 
-std::string lower_ascii(std::string_view s) {
-    std::string out(s);
-    for (char &c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return out;
-}
-
 unsigned modifier_bit(const std::string &t, bool allow_single_letter = false) {
     if (t == "alt" || t == "opt" || t == "option" || t == "meta") return kModAlt;
     if (t == "shift") return kModShift;
@@ -63,6 +57,12 @@ void json_list(std::string &out, const std::vector<std::string> &v) {
 }
 
 }  // namespace
+
+std::string lower_ascii(std::string_view s) {
+    std::string out(s);
+    for (char &c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
 
 bool is_key_name(std::string_view name) {
     if (name.size() == 1) return std::isalnum(static_cast<unsigned char>(name[0])) && !std::isupper(static_cast<unsigned char>(name[0]));
@@ -141,7 +141,7 @@ std::string validate_keys(const Keys &k) {
         return "keys.toggle_float: conflicts with the throw shortcut for Desktop " + k.toggle_float.key;
 
     // The unbound-by-default actions must not shadow ⌥⇧1-9 / ⌥1-9 (Desktop throw and switch).
-    for (const ActionKey &a : kActionKeys) {
+    for (const KeyBinding &a : kActionKeys) {
         const Chord &c = k.*(a.chord);
         if (c.key.empty()) continue;
         const bool digit = c.key.size() == 1 && c.key[0] >= '1' && c.key[0] <= '9';
@@ -185,7 +185,7 @@ std::string validate_keys(const Keys &k) {
             }
         }
     }
-    for (const ActionKey &a : kActionKeys)
+    for (const KeyBinding &a : kActionKeys)
         if (!(k.*(a.chord)).key.empty()) all.push_back({std::string("keys.") + a.name, k.*(a.chord), true});
     for (size_t j = 0; j < all.size(); ++j) {
         if (!all[j].is_new) continue;
@@ -199,64 +199,18 @@ std::string validate_keys(const Keys &k) {
 }
 
 std::string extras_to_json(const Extras &e) {
-    std::string out = "{\"keys\":{\"throw\":";
-    json_string(out, format_chord(e.keys.throw_to));
-    out += ",\"toggle_float\":";
-    json_string(out, format_chord(e.keys.toggle_float));
-    out += ",\"switch\":";
-    json_string(out, format_chord(e.keys.switch_to));
-    if (e.keys.prefix.mods != 0) {
-        out += ",\"prefix\":";
-        json_string(out, format_chord(e.keys.prefix));
-    }
-    if (!e.keys.center_window.key.empty()) {
-        out += ",\"center_window\":";
-        json_string(out, format_chord(e.keys.center_window));
-    }
-    if (!e.keys.toggle_fullscreen.key.empty()) {
-        out += ",\"toggle_fullscreen\":";
-        json_string(out, format_chord(e.keys.toggle_fullscreen));
-    }
-    if (!e.keys.focus_left.key.empty()) {
-        out += ",\"focus_left\":";
-        json_string(out, format_chord(e.keys.focus_left));
-    }
-    if (!e.keys.focus_down.key.empty()) {
-        out += ",\"focus_down\":";
-        json_string(out, format_chord(e.keys.focus_down));
-    }
-    if (!e.keys.focus_up.key.empty()) {
-        out += ",\"focus_up\":";
-        json_string(out, format_chord(e.keys.focus_up));
-    }
-    if (!e.keys.focus_right.key.empty()) {
-        out += ",\"focus_right\":";
-        json_string(out, format_chord(e.keys.focus_right));
-    }
-    if (!e.keys.move_left.key.empty()) {
-        out += ",\"move_left\":";
-        json_string(out, format_chord(e.keys.move_left));
-    }
-    if (!e.keys.move_down.key.empty()) {
-        out += ",\"move_down\":";
-        json_string(out, format_chord(e.keys.move_down));
-    }
-    if (!e.keys.move_up.key.empty()) {
-        out += ",\"move_up\":";
-        json_string(out, format_chord(e.keys.move_up));
-    }
-    if (!e.keys.move_right.key.empty()) {
-        out += ",\"move_right\":";
-        json_string(out, format_chord(e.keys.move_right));
-    }
-    for (const ActionKey &a : kActionKeys) {
-        const Chord &c = e.keys.*(a.chord);
-        if (c.key.empty()) continue;
-        out += ",\"";
-        out += a.name;
+    std::string out = "{\"keys\":{";
+    auto add_binding = [&](const KeyBinding &b) {
+        const Chord &c = e.keys.*(b.chord);
+        if (b.modifiers_only ? c.mods == 0 : c.key.empty()) return;
+        if (out.back() != '{') out += ',';
+        out += '"';
+        out += b.name;
         out += "\":";
         json_string(out, format_chord(c));
-    }
+    };
+    for (const KeyBinding &b : kBindingKeys) add_binding(b);
+    for (const KeyBinding &a : kActionKeys) add_binding(a);
     out += "},\"rules\":{\"ignore\":";
     json_list(out, e.rules.ignore);
     out += ",\"float\":";

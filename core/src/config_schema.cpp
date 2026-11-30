@@ -1,19 +1,26 @@
 #include "config_schema.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdint>
 
 namespace hypr::lua {
 
-Field num_field(std::string_view n, double *t) { return {n, Field::Number, t, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}; }
-Field opt_num_field(std::string_view n, double *t, bool *seen) { return {n, Field::Number, t, {}, nullptr, nullptr, nullptr, nullptr, nullptr, seen}; }
-Field table_field(std::string_view n, std::vector<Field> c) { return {n, Field::Table, nullptr, std::move(c), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}; }
-Field str_field(std::string_view n, std::optional<std::string> *t) { return {n, Field::String, nullptr, {}, t, nullptr, nullptr, nullptr, nullptr, nullptr}; }
-Field list_field(std::string_view n, std::vector<std::string> *t) { return {n, Field::StringList, nullptr, {}, nullptr, t, nullptr, nullptr, nullptr, nullptr}; }
-Field bool_field(std::string_view n, bool *t) { return {n, Field::Boolean, nullptr, {}, nullptr, nullptr, t, nullptr, nullptr, nullptr}; }
-Field desktop_field(std::string_view n, std::vector<std::pair<std::string, int>> *t) { return {n, Field::DesktopMap, nullptr, {}, nullptr, nullptr, nullptr, t, nullptr, nullptr}; }
-Field displays_field(std::string_view n, std::vector<hypr::DisplayGaps> *t) { return {n, Field::DisplayMap, nullptr, {}, nullptr, nullptr, nullptr, nullptr, t, nullptr}; }
+Field num_field(std::string_view n, double *t) { return {.name = n, .kind = Field::Number, .target = t}; }
+Field opt_num_field(std::string_view n, double *t, bool *seen) {
+    return {.name = n, .kind = Field::Number, .target = t, .seen = seen};
+}
+Field table_field(std::string_view n, std::vector<Field> children) {
+    return {.name = n, .kind = Field::Table, .children = std::move(children)};
+}
+Field str_field(std::string_view n, std::optional<std::string> *t) { return {.name = n, .kind = Field::String, .str = t}; }
+Field list_field(std::string_view n, std::vector<std::string> *t) { return {.name = n, .kind = Field::StringList, .list = t}; }
+Field bool_field(std::string_view n, bool *t) { return {.name = n, .kind = Field::Boolean, .boolean = t}; }
+Field desktop_field(std::string_view n, std::vector<std::pair<std::string, int>> *t) {
+    return {.name = n, .kind = Field::DesktopMap, .desktop = t};
+}
+Field displays_field(std::string_view n, std::vector<hypr::DisplayGaps> *t) {
+    return {.name = n, .kind = Field::DisplayMap, .displays = t};
+}
 
 namespace {
 
@@ -31,18 +38,13 @@ size_t edit_distance(std::string_view a, std::string_view b) {
     return prev[b.size()];
 }
 
-std::string lower(std::string_view s) {
-    std::string out(s);
-    for (char &c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return out;
-}
-
+// Closest known key for a "did you mean" hint, or "".
 std::string suggest(std::string_view key, const std::vector<std::string_view> &known) {
-    std::string lk = lower(key);
+    std::string lk = lower_ascii(key);
     std::string best;
     size_t best_d = SIZE_MAX;
     for (auto k : known) {
-        std::string lkn = lower(k);
+        std::string lkn = lower_ascii(k);
         size_t d = edit_distance(lk, lkn);
         bool close = d <= 2 && d < lk.size();
         bool contains = lk.size() >= 3 && (lkn.find(lk) != std::string::npos || lk.find(lkn) != std::string::npos);
@@ -69,28 +71,41 @@ std::string describe_key(lua_State *L, int idx) {
         return std::string("of type ") + luaL_typename(L, idx);
     }
 }
-// rules.desktop: { ["bundle.id"] = N }. The map is at the top of the stack. Raw API only.
-std::string read_desktop_map(lua_State *L, const std::string &path, std::vector<std::pair<std::string, int>> *out) {
+
+// Calls `visit` for every entry of the table at the top of the stack, with the key at -2 and the value
+// at -1, until it returns a non-empty error. The walk always runs to the end so lua_next is never abandoned.
+template <class Visit> std::string for_each_entry(lua_State *L, Visit visit) {
     const int t = lua_gettop(L);
-    std::vector<std::pair<std::string, double>> items;
     std::string error;
     lua_pushnil(L);
     while (lua_next(L, t) != 0) {
-        if (error.empty()) {
-            if (lua_type(L, -2) != LUA_TSTRING) {
-                error = path + " must map bundle ids to Desktop numbers (found key " + describe_key(L, -2) + ")";
-            } else if (items.size() >= hypr::kMaxRuleEntries) {
-                error = path + " has too many entries (max " + std::to_string(hypr::kMaxRuleEntries) + ")";
-            } else if (lua_type(L, -1) != LUA_TNUMBER) {
-                error = path + "[" + describe_key(L, -2) + "] must be a number, got " + luaL_typename(L, -1);
-            } else {
-                size_t len = 0;
-                const char *k = lua_tolstring(L, -2, &len);
-                items.emplace_back(std::string(k, len), static_cast<double>(lua_tonumber(L, -1)));
-            }
-        }
+        if (error.empty()) error = visit();
         lua_pop(L, 1);
     }
+    return error;
+}
+
+// Runs `read` when the value at the top of the stack is a table, else reports the type mismatch.
+template <class Read> std::string with_table(lua_State *L, const std::string &path, Read read) {
+    if (lua_type(L, -1) == LUA_TTABLE) return read();
+    return path + " must be a table, got " + luaL_typename(L, -1);
+}
+
+// rules.desktop: { ["bundle.id"] = N }. The map is at the top of the stack. Raw API only.
+std::string read_desktop_map(lua_State *L, const std::string &path, std::vector<std::pair<std::string, int>> *out) {
+    std::vector<std::pair<std::string, double>> items;
+    std::string error = for_each_entry(L, [&]() -> std::string {
+        if (lua_type(L, -2) != LUA_TSTRING)
+            return path + " must map bundle ids to Desktop numbers (found key " + describe_key(L, -2) + ")";
+        if (items.size() >= hypr::kMaxRuleEntries)
+            return path + " has too many entries (max " + std::to_string(hypr::kMaxRuleEntries) + ")";
+        if (lua_type(L, -1) != LUA_TNUMBER)
+            return path + "[" + describe_key(L, -2) + "] must be a number, got " + luaL_typename(L, -1);
+        size_t len = 0;
+        const char *k = lua_tolstring(L, -2, &len);
+        items.emplace_back(std::string(k, len), static_cast<double>(lua_tonumber(L, -1)));
+        return "";
+    });
     if (!error.empty()) return error;
     std::sort(items.begin(), items.end());
     out->clear();
@@ -101,49 +116,43 @@ std::string read_desktop_map(lua_State *L, const std::string &path, std::vector<
     return "";
 }
 
+// One `{ inner = N, outer = N }` entry of config.displays; the table is at the top of the stack.
+std::string read_display_gaps(lua_State *L, const std::string &where, hypr::DisplayGaps &d) {
+    double inner = 0, outer = 0;
+    bool has_inner = false, has_outer = false;
+    std::string error = check_table(L, where, {opt_num_field("inner", &inner, &has_inner),
+                                               opt_num_field("outer", &outer, &has_outer)});
+    if (error.empty() && has_inner) {
+        error = hypr::validate_display_gap("inner", inner);
+        if (!error.empty()) error = where + "." + error;
+        d.inner = inner;
+    }
+    if (error.empty() && has_outer) {
+        error = hypr::validate_display_gap("outer", outer);
+        if (!error.empty()) error = where + "." + error;
+        d.outer = outer;
+    }
+    return error;
+}
+
 // config.displays: { ["Display Name"] = { inner = 4, outer = 8 } }. The map is at the top of the stack.
 std::string read_display_map(lua_State *L, const std::string &path, std::vector<hypr::DisplayGaps> *out) {
-    const int t = lua_gettop(L);
     std::vector<hypr::DisplayGaps> items;
-    std::string error;
-    lua_pushnil(L);
-    while (lua_next(L, t) != 0) {
-        if (error.empty()) {
-            if (lua_type(L, -2) != LUA_TSTRING) {
-                error = path + " must map display names to gap tables (found key " + describe_key(L, -2) + ")";
-            } else if (items.size() >= hypr::kMaxDisplayEntries) {
-                error = path + " has too many entries (max " + std::to_string(hypr::kMaxDisplayEntries) + ")";
-            } else {
-                size_t len = 0;
-                const char *k = lua_tolstring(L, -2, &len);
-                hypr::DisplayGaps d;
-                d.name.assign(k, len);
-                const std::string where = path + "[" + describe_key(L, -2) + "]";
-                if (std::string e = hypr::validate_display_name(d.name); !e.empty()) {
-                    error = path + ": " + e;
-                } else if (lua_type(L, -1) != LUA_TTABLE) {
-                    error = where + " must be a table, got " + luaL_typename(L, -1);
-                } else {
-                    double inner = 0, outer = 0;
-                    bool has_inner = false, has_outer = false;
-                    error = check_table(L, where, {opt_num_field("inner", &inner, &has_inner),
-                                                   opt_num_field("outer", &outer, &has_outer)});
-                    if (error.empty() && has_inner) {
-                        error = hypr::validate_display_gap("inner", inner);
-                        if (!error.empty()) error = where + "." + error;
-                        d.inner = inner;
-                    }
-                    if (error.empty() && has_outer) {
-                        error = hypr::validate_display_gap("outer", outer);
-                        if (!error.empty()) error = where + "." + error;
-                        d.outer = outer;
-                    }
-                    if (error.empty()) items.push_back(std::move(d));
-                }
-            }
-        }
-        lua_pop(L, 1);
-    }
+    std::string error = for_each_entry(L, [&]() -> std::string {
+        if (lua_type(L, -2) != LUA_TSTRING)
+            return path + " must map display names to gap tables (found key " + describe_key(L, -2) + ")";
+        if (items.size() >= hypr::kMaxDisplayEntries)
+            return path + " has too many entries (max " + std::to_string(hypr::kMaxDisplayEntries) + ")";
+        size_t len = 0;
+        const char *k = lua_tolstring(L, -2, &len);
+        hypr::DisplayGaps d;
+        d.name.assign(k, len);
+        if (std::string e = hypr::validate_display_name(d.name); !e.empty()) return path + ": " + e;
+        const std::string where = path + "[" + describe_key(L, -2) + "]";
+        std::string e = with_table(L, where, [&] { return read_display_gaps(L, where, d); });
+        if (e.empty()) items.push_back(std::move(d));
+        return e;
+    });
     if (!error.empty()) return error;
     std::sort(items.begin(), items.end(), [](const hypr::DisplayGaps &a, const hypr::DisplayGaps &b) { return a.name < b.name; });
     *out = std::move(items);
@@ -153,31 +162,21 @@ std::string read_display_map(lua_State *L, const std::string &path, std::vector<
 // Reads the list at the top of the stack into `out`: a Lua sequence of non-empty strings,
 // at most hypr::kMaxRuleEntries. Raw, non-allocating API only. Returns an error or "".
 std::string read_string_list(lua_State *L, const std::string &path, std::vector<std::string> *out) {
-    const int t = lua_gettop(L);
     std::vector<std::pair<lua_Integer, std::string>> items;
-    std::string error;
-    lua_pushnil(L);
-    while (lua_next(L, t) != 0) {
-        if (error.empty()) {
-            if (!lua_isinteger(L, -2) || lua_tointeger(L, -2) < 1) {
-                error = path + " must be a list of strings (found key " + describe_key(L, -2) + ")";
-            } else if (items.size() >= hypr::kMaxRuleEntries) {
-                error = path + " has too many entries (max " + std::to_string(hypr::kMaxRuleEntries) + ")";
-            } else {
-                lua_Integer idx = lua_tointeger(L, -2);
-                std::string elem = path + "[" + std::to_string(idx) + "]";
-                if (lua_type(L, -1) != LUA_TSTRING) {
-                    error = elem + " must be a string, got " + luaL_typename(L, -1);
-                } else {
-                    size_t len = 0;
-                    const char *v = lua_tolstring(L, -1, &len);
-                    if (len == 0) error = elem + " must not be empty";
-                    else items.emplace_back(idx, std::string(v, len));
-                }
-            }
-        }
-        lua_pop(L, 1);
-    }
+    std::string error = for_each_entry(L, [&]() -> std::string {
+        if (!lua_isinteger(L, -2) || lua_tointeger(L, -2) < 1)
+            return path + " must be a list of strings (found key " + describe_key(L, -2) + ")";
+        if (items.size() >= hypr::kMaxRuleEntries)
+            return path + " has too many entries (max " + std::to_string(hypr::kMaxRuleEntries) + ")";
+        lua_Integer idx = lua_tointeger(L, -2);
+        std::string elem = path + "[" + std::to_string(idx) + "]";
+        if (lua_type(L, -1) != LUA_TSTRING) return elem + " must be a string, got " + luaL_typename(L, -1);
+        size_t len = 0;
+        const char *v = lua_tolstring(L, -1, &len);
+        if (len == 0) return elem + " must not be empty";
+        items.emplace_back(idx, std::string(v, len));
+        return "";
+    });
     if (!error.empty()) return error;
     std::sort(items.begin(), items.end());
     for (size_t i = 0; i < items.size(); ++i)
@@ -186,19 +185,48 @@ std::string read_string_list(lua_State *L, const std::string &path, std::vector<
     for (auto &it : items) out->push_back(std::move(it.second));
     return "";
 }
+
+// Stores the value at the top of the stack into the field's target. Returns a type error or "".
+std::string read_field(lua_State *L, const Field &f, const std::string &path) {
+    switch (f.kind) {
+    case Field::Number:
+        if (lua_type(L, -1) != LUA_TNUMBER) return path + " must be a number, got " + luaL_typename(L, -1);
+        *f.target = static_cast<double>(lua_tonumber(L, -1));
+        if (f.seen != nullptr) *f.seen = true;
+        return "";
+    case Field::String: {
+        if (lua_type(L, -1) != LUA_TSTRING) return path + " must be a string, got " + luaL_typename(L, -1);
+        size_t len = 0;
+        const char *v = lua_tolstring(L, -1, &len);
+        *f.str = std::string(v, len);
+        return "";
+    }
+    case Field::StringList:
+        if (lua_type(L, -1) != LUA_TTABLE) return path + " must be a list of strings, got " + luaL_typename(L, -1);
+        return read_string_list(L, path, f.list);
+    case Field::DesktopMap:
+        return with_table(L, path, [&] { return read_desktop_map(L, path, f.desktop); });
+    case Field::DisplayMap:
+        return with_table(L, path, [&] { return read_display_map(L, path, f.displays); });
+    case Field::Boolean:
+        if (lua_type(L, -1) != LUA_TBOOLEAN) return path + " must be a boolean, got " + luaL_typename(L, -1);
+        if (f.boolean != nullptr) *f.boolean = (lua_toboolean(L, -1) != 0);
+        return "";
+    case Field::Table:
+        return with_table(L, path, [&] { return check_table(L, path, f.children); });
+    }
+    return "";
+}
+
 }  // namespace
 
-// Walks the table at the top of the stack. Only raw, non-allocating API calls
-// are used, so no Lua code runs and nothing can raise.
 std::string check_table(lua_State *L, const std::string &where, const std::vector<Field> &fields) {
     std::vector<std::string_view> known;
     for (const auto &f : fields) known.push_back(f.name);
 
     std::vector<std::string> unknown;  // sorted later for deterministic reports
     std::string type_error;
-    const int t = lua_gettop(L);
-    lua_pushnil(L);
-    while (lua_next(L, t) != 0) {
+    for_each_entry(L, [&]() -> std::string {
         const Field *match = nullptr;
         if (lua_type(L, -2) == LUA_TSTRING) {
             size_t len = 0;
@@ -207,53 +235,12 @@ std::string check_table(lua_State *L, const std::string &where, const std::vecto
             for (const auto &f : fields)
                 if (f.name == key) match = &f;
         }
-        if (match == nullptr) {
+        if (match == nullptr)
             unknown.push_back(describe_key(L, -2));
-        } else if (type_error.empty()) {
-            std::string path = where + "." + std::string(match->name);
-            if (match->kind == Field::Number) {
-                if (lua_type(L, -1) == LUA_TNUMBER) {
-                    *match->target = static_cast<double>(lua_tonumber(L, -1));
-                    if (match->seen != nullptr) *match->seen = true;
-                } else
-                    type_error = path + " must be a number, got " + luaL_typename(L, -1);
-            } else if (match->kind == Field::String) {
-                if (lua_type(L, -1) == LUA_TSTRING) {
-                    size_t len = 0;
-                    const char *v = lua_tolstring(L, -1, &len);
-                    *match->str = std::string(v, len);
-                } else {
-                    type_error = path + " must be a string, got " + luaL_typename(L, -1);
-                }
-            } else if (match->kind == Field::StringList) {
-                if (lua_type(L, -1) == LUA_TTABLE)
-                    type_error = read_string_list(L, path, match->list);
-                else
-                    type_error = path + " must be a list of strings, got " + luaL_typename(L, -1);
-            } else if (match->kind == Field::DesktopMap) {
-                if (lua_type(L, -1) == LUA_TTABLE)
-                    type_error = read_desktop_map(L, path, match->desktop);
-                else
-                    type_error = path + " must be a table, got " + luaL_typename(L, -1);
-            } else if (match->kind == Field::DisplayMap) {
-                if (lua_type(L, -1) == LUA_TTABLE)
-                    type_error = read_display_map(L, path, match->displays);
-                else
-                    type_error = path + " must be a table, got " + luaL_typename(L, -1);
-            } else if (match->kind == Field::Boolean) {
-                if (lua_type(L, -1) == LUA_TBOOLEAN) {
-                    if (match->boolean != nullptr) *match->boolean = (lua_toboolean(L, -1) != 0);
-                } else {
-                    type_error = path + " must be a boolean, got " + luaL_typename(L, -1);
-                }
-            } else if (lua_type(L, -1) == LUA_TTABLE) {
-                type_error = check_table(L, path, match->children);
-            } else {
-                type_error = path + " must be a table, got " + luaL_typename(L, -1);
-            }
-        }
-        lua_pop(L, 1);
-    }
+        else if (type_error.empty())
+            type_error = read_field(L, *match, where + "." + std::string(match->name));
+        return "";
+    });
     if (!unknown.empty()) {
         std::sort(unknown.begin(), unknown.end());
         const std::string &key = unknown.front();

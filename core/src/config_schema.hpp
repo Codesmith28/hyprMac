@@ -12,22 +12,23 @@
 
 namespace hypr::lua {
 
+// One allowed key of a table. `kind` says which typed target receives the value.
 struct Field {
     std::string_view name;
     enum Kind { Number, Table, String, StringList, Boolean, DesktopMap, DisplayMap } kind;
-    double *target;                          // Number
-    std::vector<Field> children;             // Table
-    std::optional<std::string> *str;         // String
-    std::vector<std::string> *list;          // StringList
-    bool *boolean;                           // Boolean
-    std::vector<std::pair<std::string, int>> *desktop;  // DesktopMap
-    std::vector<hypr::DisplayGaps> *displays;           // DisplayMap
-    bool *seen;                              // Number: set when the key is present (optional)
+    double *target = nullptr;                                  // Number
+    bool *seen = nullptr;                                      // Number: set when the key is present (optional)
+    std::vector<Field> children = {};                          // Table
+    std::optional<std::string> *str = nullptr;                 // String
+    std::vector<std::string> *list = nullptr;                  // StringList
+    bool *boolean = nullptr;                                   // Boolean
+    std::vector<std::pair<std::string, int>> *desktop = nullptr;  // DesktopMap
+    std::vector<hypr::DisplayGaps> *displays = nullptr;        // DisplayMap
 };
 
 Field num_field(std::string_view n, double *t);
 Field opt_num_field(std::string_view n, double *t, bool *seen);
-Field table_field(std::string_view n, std::vector<Field> c);
+Field table_field(std::string_view n, std::vector<Field> children);
 Field str_field(std::string_view n, std::optional<std::string> *t);
 Field list_field(std::string_view n, std::vector<std::string> *t);
 Field bool_field(std::string_view n, bool *t);
