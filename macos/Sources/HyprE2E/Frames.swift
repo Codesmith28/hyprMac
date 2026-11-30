@@ -18,6 +18,14 @@ struct Measurement: Equatable {
     var source: String { ax != nil ? "ax" : (cg != nil ? "cg" : "—") }
 }
 
+extension CGRect {
+    /// The shared area when it is more than 1 pt in both directions (touching edges don't count).
+    func overlap(with other: CGRect) -> CGRect? {
+        let ix = intersection(other)
+        return !ix.isNull && ix.width > 1 && ix.height > 1 ? ix : nil
+    }
+}
+
 enum Frames {
     static var axTrusted: Bool { AXIsProcessTrusted() }
 
@@ -64,6 +72,12 @@ enum Frames {
             if let cg = cgWindow(ref.id) { m.cg = cg.bounds; m.onScreen = cg.onScreen }
             return m
         }
+    }
+
+    /// Every window CGWindowList lists for `pids`, on screen or not.
+    static func listedWindows(pids: Set<pid_t>) -> [[String: Any]] {
+        (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? [])
+            .filter { pids.contains(($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? -1) }
     }
 
     static func isIgnored(pid: pid_t, bundleIDs: Set<String>) -> Bool {
@@ -126,27 +140,32 @@ enum Layout {
         }
     }
 
-    /// Poll until the frames match one of `variants` and have been unchanged
-    /// for `stable` seconds, or `timeout` passes.
-    static func wait(_ refs: [WindowRef], variants: [[CGRect]], timeout: Double = 5,
-                     stable: Double = 0.3) -> LayoutResult {
+    /// Poll until `accept` holds for the measurements and they have been unchanged for `stable` seconds,
+    /// or `timeout` passes. Returns whether that happened and the last measurements.
+    static func pollStable(_ refs: [WindowRef], timeout: Double, stable: Double = 0.3,
+                           accept: ([Measurement]) -> Bool) -> (ok: Bool, last: [Measurement]) {
         let deadline = Date() + timeout
         var last: [Measurement] = []
         var since = Date()
         while true {
             let now = Frames.measure(refs)
             if now != last { last = now; since = Date() }
-            let hit = variants.firstIndex { matches(now, $0) }
-            if let hit, Date().timeIntervalSince(since) >= stable {
-                return LayoutResult(ok: true, refs: refs, actual: now, expected: variants[hit], crossCheck: [])
-            }
-            if Date() >= deadline {
-                let closest = variants.min { score(now, $0) < score(now, $1) } ?? []
-                return LayoutResult(ok: false, refs: refs, actual: now, expected: closest,
-                                    crossCheck: crossCheck(refs, now))
-            }
+            if accept(now) && Date().timeIntervalSince(since) >= stable { return (true, now) }
+            if Date() >= deadline { return (false, now) }
             pump(0.05)
         }
+    }
+
+    /// Poll until the frames match one of `variants` and have been unchanged
+    /// for `stable` seconds, or `timeout` passes.
+    static func wait(_ refs: [WindowRef], variants: [[CGRect]], timeout: Double = 5,
+                     stable: Double = 0.3) -> LayoutResult {
+        let (ok, now) = pollStable(refs, timeout: timeout, stable: stable) { m in variants.contains { matches(m, $0) } }
+        if ok, let hit = variants.first(where: { matches(now, $0) }) {
+            return LayoutResult(ok: true, refs: refs, actual: now, expected: hit, crossCheck: [])
+        }
+        let closest = variants.min { score(now, $0) < score(now, $1) } ?? []
+        return LayoutResult(ok: false, refs: refs, actual: now, expected: closest, crossCheck: crossCheck(refs, now))
     }
 
     /// Wait until frames stop changing (no expectation).

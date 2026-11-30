@@ -32,8 +32,7 @@ extension Catalog {
             }
             for i in 0..<3 {
                 for j in (i + 1)..<3 {
-                    let ix = frames[i].intersection(frames[j])
-                    if !ix.isNull && ix.width > 1 && ix.height > 1 {
+                    if let ix = frames[i].overlap(with: frames[j]) {
                         p.append("windows \(i) and \(j) overlap by \(fmtRect(ix))")
                     }
                 }

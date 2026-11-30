@@ -77,8 +77,7 @@ enum Catalog {
                 p.append("window \(i) \(fmtRect(x)) extends beyond the screen \(fmtRect(ctx.screen.frame))")
             }
             if !usable.contains(a) { p.append("window 0 \(fmtRect(a)) is outside the usable area \(fmtRect(root))") }
-            let ix = a.intersection(b)
-            if !ix.isNull && ix.width > 1 && ix.height > 1 { p.append("the two windows overlap by \(fmtRect(ix))") }
+            if let ix = a.overlap(with: b) { p.append("the two windows overlap by \(fmtRect(ix))") }
             return p
         }
     }

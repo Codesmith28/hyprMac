@@ -116,21 +116,12 @@ final class Context {
     @discardableResult
     func expectFrames(_ refs: [WindowRef], _ what: String, timeout: Double = 5,
                       check: ([Measurement]) -> [String]) throws -> [Measurement] {
-        let deadline = Date() + remaining(timeout)
-        var last: [Measurement] = []
-        var since = Date()
-        while true {
-            let now = Frames.measure(refs)
-            if now != last { last = now; since = Date() }
-            let problems = check(now)
-            if problems.isEmpty && Date().timeIntervalSince(since) >= 0.3 { return now }
-            if Date() >= deadline {
-                var details = [what] + problems
-                for (ref, m) in zip(refs, now) { details.append("\(ref.label) #\(ref.id): \(fmtRect(m.best)) [\(m.source)]") }
-                throw HarnessError("\(what): \(problems.first ?? "frames never settled")", details: details)
-            }
-            pump(0.05)
-        }
+        let (ok, now) = Layout.pollStable(refs, timeout: remaining(timeout)) { check($0).isEmpty }
+        if ok { return now }
+        let problems = check(now)
+        var details = [what] + problems
+        for (ref, m) in zip(refs, now) { details.append("\(ref.label) #\(ref.id): \(fmtRect(m.best)) [\(m.source)]") }
+        throw HarnessError("\(what): \(problems.first ?? "frames never settled")", details: details)
     }
 
     func note(_ s: String) { notes.append(s) }
@@ -146,8 +137,7 @@ final class Context {
         for f in fixtures { f.quit() }
         hypr?.stop()
         // Nothing of ours may be left on screen.
-        let leftovers = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? [])
-            .filter { pids.contains(($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? -1) }
+        let leftovers = Frames.listedWindows(pids: pids)
         if !leftovers.isEmpty { note("warning: \(leftovers.count) fixture window(s) still listed after quit") }
         if let orig = session.originalSpace, let idx = session.originalSpaceIndex,
            Spaces.activeSpace() != orig {

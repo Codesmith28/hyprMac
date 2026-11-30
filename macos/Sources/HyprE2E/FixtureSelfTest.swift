@@ -88,8 +88,7 @@ enum FixtureSelfTest {
         f.send("quit")
         waitForExit(f.process, timeout: 3)
         check(!f.process.isRunning, "quit → process exits within 3 s")
-        let left = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? [])
-            .filter { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == f.pid }
+        let left = Frames.listedWindows(pids: [f.pid])
         check(left.isEmpty, "no fixture windows remain", ["\(left.count) window(s) still listed"])
 
         // stdin EOF must also quit it.
