@@ -12,61 +12,6 @@ typealias WindowRef = HyprPlatform.WindowRef
 /// the drag-trick mover runs on its own queue because it blocks for up to ~1.5 s.
 public final class Coordinator: TilingController, GeometryExecutorDelegate {
 
-    /// Everything the coordinator touches on the system, so tests can pass fakes.
-    public struct Dependencies {
-        public var ax: AXBackend
-        public var windowServer: WindowServerQuery
-        public var spaces: SpaceProvider
-        public var displays: DisplayProvider
-        public var apps: AppProvider
-        public var systemState: SystemStateQuery
-        public var poster: EventPoster
-        public var hotkeys: ThrowHotkeys
-        public var spaceKeys: SpaceKeyObserving
-        /// Reads the native "Switch to Desktop N" shortcuts; nil = assume `keys.switch`.
-        public var nativeShortcuts: NativeSwitchShortcuts?
-        /// Cursor-position source for `focus_follows_mouse`; nil = feature unavailable.
-        public var mouseMonitor: MouseMoveMonitoring?
-        public var clock: TimeSource
-        /// Builds the platform event source; nil means "no live events" (tests drive `handle`).
-        public var makeEvents: ((DispatchQueue, @escaping (PlatformEvent) -> Void) -> PlatformEvents)?
-        /// Runs `block` on the main thread (tests run inline). Production must always hop
-        /// asynchronously: delegate callbacks are delivered through it and may call back into
-        /// the coordinator (e.g. read `isPaused`).
-        public var onMain: (@escaping () -> Void) -> Void
-
-        public init(ax: AXBackend, windowServer: WindowServerQuery, spaces: SpaceProvider,
-                    displays: DisplayProvider, apps: AppProvider, systemState: SystemStateQuery,
-                    poster: EventPoster, hotkeys: ThrowHotkeys, spaceKeys: SpaceKeyObserving,
-                    nativeShortcuts: NativeSwitchShortcuts? = nil, mouseMonitor: MouseMoveMonitoring? = nil,
-                    clock: TimeSource,
-                    makeEvents: ((DispatchQueue, @escaping (PlatformEvent) -> Void) -> PlatformEvents)?,
-                    onMain: @escaping (@escaping () -> Void) -> Void) {
-            self.ax = ax; self.windowServer = windowServer; self.spaces = spaces
-            self.displays = displays; self.apps = apps; self.systemState = systemState
-            self.poster = poster; self.hotkeys = hotkeys; self.spaceKeys = spaceKeys
-            self.nativeShortcuts = nativeShortcuts; self.mouseMonitor = mouseMonitor
-            self.clock = clock; self.makeEvents = makeEvents; self.onMain = onMain
-        }
-    }
-
-    public struct Tuning {
-        /// Coalescing window for bursts of events.
-        public var debounce: TimeInterval = 0.03
-        /// Delay after the user releases the mouse before snapping windows back.
-        public var dragSettle: TimeInterval = 0.12
-        /// A window that resizes itself away from its tile this many times within
-        /// `fightWindow` seconds is treated as floating (prevents feedback loops).
-        public var fightLimit = 3
-        public var fightWindow: TimeInterval = 10
-        /// Moved/resized notifications arriving this long after a drag ended (AX lags behind
-        /// the mouse) are the user's drag, not the app fighting its tile.
-        public var dragGrace: TimeInterval = 0.5
-        /// How often a throw that hit a still-animating Space transition is retried.
-        public var throwRetries = 3
-        public init() {}
-    }
-
     // MARK: state (queue-confined)
 
     public weak var delegate: TilingControllerDelegate?
@@ -169,21 +114,6 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         executor.delegate = self
     }
 
-    /// Production wiring.
-    public static func live(configPath: URL, statePath: URL = AppStateStore.defaultPath,
-                            appStateStore: AppStateStore? = nil) -> Coordinator {
-        let deps = Dependencies(
-            ax: SystemAXBackend(), windowServer: SystemWindowServerQuery(),
-            spaces: SkyLightSpaceProvider(), displays: SystemDisplayProvider(), apps: SystemAppProvider(),
-            systemState: SystemStateReader(), poster: SystemEventPoster(), hotkeys: HotkeyCenter(),
-            spaceKeys: SpaceKeyObserver(), nativeShortcuts: SystemNativeSwitchShortcuts(),
-            mouseMonitor: SystemMouseMoveMonitor(),
-            clock: SystemTimeSource(),
-            makeEvents: { queue, handler in PlatformEvents(queue: queue, handler: handler) },
-            onMain: { block in DispatchQueue.main.async(execute: block) })
-        return Coordinator(deps: deps, configStore: ConfigStore(path: configPath), appStateStore: appStateStore ?? AppStateStore(path: statePath))
-    }
-
     // MARK: TilingController
 
     public func start() {
@@ -259,30 +189,12 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             case .destroyed:
                 if let window {
                     if trackedFocusedRef == window { trackedFocusedRef = nil }
-                    purge(window)
-                } // C7: a closed minimized/hidden window leaves no ghost
+                    purge(window) // C7: a closed minimized/hidden window leaves no ghost
+                }
                 scheduleReconcile(after: tuning.debounce)
             case .moved, .resized:
                 guard let window else { return }
-                if dragging { dragTouched.insert(window); return } // the user is moving it; settle on mouse-up
-                if let frame = try? deps.ax.frame(of: window),
-                   executor.echo.isEcho(window, observedFrame: frame, now: deps.clock.now()) {
-                    return // our own write
-                }
-                if let id = idByRef[window], lastStates[id] == .floating || floatOverride[id] == true {
-                    if let frame = try? deps.ax.frame(of: window), frame.width > 0, frame.height > 0 {
-                        firstSeenFrame[id] = frame
-                        saveAppState(for: window, .floating, frame: frame)
-                    }
-                    return
-                }
-                if let end = lastDragEnd, deps.clock.now() - end <= tuning.dragGrace {
-                    // Late notification from the user's drag: adopt a resize, else snap back; no fight.
-                    adoptUserResizes([window])
-                } else {
-                    noteFight(window)
-                }
-                scheduleReconcile(after: tuning.debounce)
+                noteWindowGeometryChanged(window)
             default:
                 scheduleReconcile(after: tuning.debounce)
             }
@@ -314,6 +226,29 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         case .appHidden, .appShown, .appActivated, .observerRegistrationFailed:
             scheduleReconcile(after: tuning.debounce)
         }
+    }
+
+    /// A window moved or resized without us having just written it (on `queue`).
+    private func noteWindowGeometryChanged(_ window: HyprPlatform.WindowRef) {
+        if dragging { dragTouched.insert(window); return } // the user is moving it; settle on mouse-up
+        if let frame = try? deps.ax.frame(of: window),
+           executor.echo.isEcho(window, observedFrame: frame, now: deps.clock.now()) {
+            return // our own write
+        }
+        if let id = idByRef[window], lastStates[id] == .floating || floatOverride[id] == true {
+            if let frame = try? deps.ax.frame(of: window), frame.width > 0, frame.height > 0 {
+                firstSeenFrame[id] = frame
+                saveAppState(for: window, .floating, frame: frame)
+            }
+            return
+        }
+        if let end = lastDragEnd, deps.clock.now() - end <= tuning.dragGrace {
+            // Late notification from the user's drag: adopt a resize, else snap back; no fight.
+            adoptUserResizes([window])
+        } else {
+            noteFight(window)
+        }
+        scheduleReconcile(after: tuning.debounce)
     }
 
     /// Drops every trace of a window that is known to be destroyed (C4, C7).
