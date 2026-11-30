@@ -122,6 +122,7 @@ preflight_installed() {
             config_dir_created) pf "" "~/.config/hyprmac: created by install → removed (unless KEEP_CONFIG=1)" ;;
             residue_preexisting) pf "" "$(tilde "$rest"): pre-existing → restored from backup" ;;
             signing_identity_created) pf "" "\"$SIGN_IDENTITY_NAME\": created while installed → removed on uninstall" ;;
+            cli_linked) pf "" "$(tilde "$CLI_LINK"): linked by install → removed on uninstall" ;;
         esac
     done
 }
@@ -195,6 +196,12 @@ do_preflight() {
         pf "$(tilde "$CONFIG_DIR")" "exists → left untouched (also on uninstall)"
     else
         pf "$(tilde "$CONFIG_DIR")" "absent → would be created with init.lua (removed on uninstall unless KEEP_CONFIG=1)"
+    fi
+
+    if [ -e "$CLI_LINK" ] || [ -L "$CLI_LINK" ]; then
+        pf "$(tilde "$CLI_LINK")" "exists → left untouched"
+    else
+        pf "$(tilde "$CLI_LINK")" "absent → would link the hyprmac command (removed on uninstall)"
     fi
 
     if [ -e "$ACTIVATE_SETTINGS" ]; then
@@ -354,6 +361,34 @@ find_config_example() {
     return 1
 }
 
+# Link ~/.local/bin/hyprmac to the installed bundle's copy; uninstall removes it again.
+# An existing file or link that isn't ours is left alone.
+link_cli() {
+    step cli "linking $(tilde "$CLI_LINK")"
+    if [ -L "$CLI_LINK" ] && [ "$(/usr/bin/readlink "$CLI_LINK")" = "$CLI_TARGET" ]; then
+        info "$(tilde "$CLI_LINK") is already linked"
+        manifest_has "cli_linked" || record "cli_linked"
+    elif [ -e "$CLI_LINK" ] || [ -L "$CLI_LINK" ]; then
+        warn "$(tilde "$CLI_LINK") already exists; leaving it alone"
+        return 0
+    else
+        mkdir_recorded "$LOCAL_BIN"
+        record "cli_linked"
+        run ln -s "$CLI_TARGET" "$CLI_LINK"
+    fi
+    case ":$PATH:" in
+        *":$LOCAL_BIN:"*) ;;
+        *) INSTALL_NOTES+=("Add $(tilde "$LOCAL_BIN") to your PATH to use the hyprmac command.") ;;
+    esac
+}
+
+print_notes() {
+    local n
+    for n in ${INSTALL_NOTES[@]+"${INSTALL_NOTES[@]}"}; do
+        printf '%snote:%s %s\n' "$C_YELLOW" "$C_RESET" "$n"
+    done
+}
+
 # ------------------------------------------------------------------ upgrade --
 do_upgrade() {
     MODE="upgrade"
@@ -389,6 +424,7 @@ do_upgrade() {
         step upgrade_agent "reloading the LaunchAgent"
         run "$LAUNCHCTL" bootstrap "gui/$UID_VAL" "$AGENT_PLIST"
     fi
+    link_cli
     if [ "$keep_tcc" = 0 ]; then run "$OPEN" "$ACCESSIBILITY_URL" || warn "could not open System Settings"; fi
     if is_dry; then
         info "dry run: nothing was changed"
@@ -397,6 +433,7 @@ do_upgrade() {
     else
         ok "hyprMac upgraded — re-enable hyprMac under Accessibility (remove any old hyprMac entry first)"
     fi
+    print_notes
 }
 
 # ------------------------------------------------------------- fresh install --
@@ -481,6 +518,8 @@ EOF
     step lsregister "registering with LaunchServices"
     record "lsregister"
     run "$LSREGISTER" -f "$APP_DEST"
+
+    link_cli
 
     step hotkeys "adding ⌥8/⌥9 \"Switch to Desktop\" shortcuts (if unbound)"
     # Single-key merges with `defaults write -dict-add`: no export/import
@@ -608,10 +647,7 @@ EOF
         ok "hyprMac installed. Enable it under Accessibility, then use ⌥1–9 / ⌥⇧1–9."
         info "undo everything with 'make uninstall' (record: $(tilde "$MANIFEST"))"
     fi
-    local n
-    for n in ${INSTALL_NOTES[@]+"${INSTALL_NOTES[@]}"}; do
-        printf '%snote:%s %s\n' "$C_YELLOW" "$C_RESET" "$n"
-    done
+    print_notes
 }
 
 if [ -f "$VERIFY_FAILED" ]; then

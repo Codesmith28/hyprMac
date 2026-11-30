@@ -67,6 +67,11 @@ AGENT_PLIST="$AGENT_DIR/$BUNDLE_ID.plist"
 AGENT_TARGET="gui/$UID_VAL/$BUNDLE_ID"
 CONFIG_PARENT="$HOME/.config"
 CONFIG_DIR="$CONFIG_PARENT/hyprmac"
+# The `hyprmac` command: a symlink into the installed bundle.
+LOCAL_DIR="$HOME/.local"
+LOCAL_BIN="$LOCAL_DIR/bin"
+CLI_LINK="$LOCAL_BIN/hyprmac"
+CLI_TARGET="$APP_DEST/Contents/Resources/scripts/hyprmac"
 # Opt-in local code-signing identity. Only this keychain is ever read or written.
 SIGN_IDENTITY_NAME="hyprMac Local Signing"
 # Organizational unit written into the certificate: proves `make sign-identity` made it.
@@ -96,6 +101,8 @@ dir_for_key() {
         applications) printf '%s' "$HOME/Applications" ;;
         launchagents) printf '%s' "$AGENT_DIR" ;;
         dotconfig) printf '%s' "$CONFIG_PARENT" ;;
+        dotlocal) printf '%s' "$LOCAL_DIR" ;;
+        localbin) printf '%s' "$LOCAL_BIN" ;;
         *) return 1 ;;
     esac
 }
@@ -106,6 +113,8 @@ key_for_dir() {
         "$HOME/Applications") printf applications ;;
         "$AGENT_DIR") printf launchagents ;;
         "$CONFIG_PARENT") printf dotconfig ;;
+        "$LOCAL_DIR") printf dotlocal ;;
+        "$LOCAL_BIN") printf localbin ;;
         *) return 1 ;;
     esac
 }
@@ -688,9 +697,11 @@ _snapshot_lines() {
     fp_path "$AGENT_PLIST" content || return 1
     # Directories install may create, and runtime residue: existence + type.
     for p in "$HOME/Library" "$HOME/Library/Preferences" "$APPSUPPORT_DIR" "$HOME/Applications" \
-             "$AGENT_DIR" "$SUPPORT_DIR" "$STATE_DIR" "$CONFIG_PARENT" "$CONFIG_DIR"; do
+             "$AGENT_DIR" "$SUPPORT_DIR" "$STATE_DIR" "$CONFIG_PARENT" "$CONFIG_DIR" \
+             "$LOCAL_DIR" "$LOCAL_BIN"; do
         fp_path "$p" type || return 1
     done
+    fp_path "$CLI_LINK" content || return 1
     while IFS= read -r p; do fp_path "$p" type || return 1; done <<EOF
 $(residue_fixed)
 EOF
@@ -706,7 +717,7 @@ EOF
         [ "$any" = 1 ] || printf 'path %s none\n' "$(residue_glob_label "$g")"
     done
     # Collateral damage: structural listings of the places we write to.
-    for p in "$HOME" "$HOME/Library" "$HOME/Library/Preferences" "$AGENT_DIR" "$HOME/Applications" "$CONFIG_PARENT"; do
+    for p in "$HOME" "$HOME/Library" "$HOME/Library/Preferences" "$AGENT_DIR" "$HOME/Applications" "$CONFIG_PARENT" "$LOCAL_BIN"; do
         fp_listing "$p" || return 1
     done
 }
@@ -1017,7 +1028,7 @@ _valid_entry() {
             [ $# = 2 ] && dir_for_key "$2" >/dev/null ;;
         app_installed | lsregister | hotkeys_dict_created | hotkeys_domain_absent | wm_domain_absent | \
         agent_plist_created | launchagent_preloaded | launchagent_loaded | tcc_reset | prefs_backup | \
-        ncprefs_preexisting | signing_identity_created | install_complete)
+        ncprefs_preexisting | signing_identity_created | cli_linked | install_complete)
             [ $# = 1 ] ;;
         backup)
             a1="${2:-}"
@@ -1211,6 +1222,13 @@ undo_dir_created() { # key (support/state are finalised separately)
     run rmdir "$p" || return 1
 }
 
+# Remove the hyprmac link, but only if it still points into our bundle.
+undo_cli_linked() {
+    if [ -L "$CLI_LINK" ] && [ "$(/usr/bin/readlink "$CLI_LINK")" = "$CLI_TARGET" ]; then
+        run rm -f "$CLI_LINK" || return 1
+    fi
+}
+
 # Restore a backup made by install. Name and destination are fixed (or an
 # allowlisted residue path, validated when the manifest was loaded).
 undo_backup() { # name [residue path]
@@ -1317,6 +1335,7 @@ undo_entry() {
     case "$1" in
         install_complete | config_dir_preexisting | residue_preexisting) return 0 ;;
         dir_created) undo_dir_created "$2" ;;
+        cli_linked) undo_cli_linked ;;
         app_installed) if [ -e "$APP_DEST" ] || [ -L "$APP_DEST" ]; then run rm -rf "$APP_DEST" || return 1; fi ;;
         agent_plist_created) if [ -e "$AGENT_PLIST" ] || [ -L "$AGENT_PLIST" ]; then run rm -f "$AGENT_PLIST" || return 1; fi ;;
         backup) undo_backup "$2" "${line#backup "$2" }" ;;

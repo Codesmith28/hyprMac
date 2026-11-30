@@ -251,9 +251,13 @@ t_clean_roundtrip() {
         "lsregister ~/Applications/hyprMac.app records=1" "$(HYPR_SANDBOX=1 "$SCRIPTS/snapshot.sh" | grep '^lsregister')"
     check "residue: ncprefs" grep -q "$BID" <<<"$(nc_ids)"
     check "app running" test -e "$FAKE_STATE/running"
+    eq "cli linked" "$HOME/Applications/hyprMac.app/Contents/Resources/scripts/hyprmac" "$(readlink "$HOME/.local/bin/hyprmac")"
+    contains "PATH hint" "$OUT" "to your PATH"
 
     : >"$FAKE_STATE/calls.log"
     uninst; expect_rc "uninstall" 0
+    check "cli link removed" test ! -e "$HOME/.local/bin/hyprmac"
+    check "~/.local removed" test ! -e "$HOME/.local"
     contains "verification ran" "$OUT" "rollback verified"
     check "SIGTERM through launchd" grep -q "^launchctl kill SIGTERM gui/501/$BID" "$FAKE_STATE/calls.log"
     check "no pkill needed" test -z "$(grep -E '^pkill -(TERM|KILL)' "$FAKE_STATE/calls.log")"
@@ -1047,18 +1051,17 @@ t_curl_installer() {
     make_zip
     DRY_RUN=1 curl_install; expect_rc "dry run" 0
     contains "dry run prints actions" "$OUT" "[dry-run]"
-    contains "dry run shows the link" "$OUT" "ln -sf"
+    contains "dry run shows the link" "$OUT" "ln -s"
     same_fp "dry run" "$fp"
     curl_install; expect_rc "install" 0
     check "app installed" test -x "$HOME/Applications/hyprMac.app/Contents/MacOS/hyprMac"
     check "manifest exists" test -f "$HOME/$STATE_DIR_REL/manifest"
     check "cli linked" test -x "$HOME/.local/bin/hyprmac"
     contains "PATH hint" "$OUT" "to your PATH"
-    # The CLI uninstalls through the bundle and removes its own link: back to the exact start.
+    # The CLI uninstalls through the bundle; the manifest removes the link: back to the exact start.
     OUT="$("$HOME/.local/bin/hyprmac" --uninstall 2>&1)"; RC=$?
     expect_rc "hyprmac --uninstall" 0
     check "cli link removed" test ! -e "$HOME/.local/bin/hyprmac"
-    rmdir "$HOME/.local/bin" "$HOME/.local"
     same_fp "install then hyprmac --uninstall" "$fp"
 }
 

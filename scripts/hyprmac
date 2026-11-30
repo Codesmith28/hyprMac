@@ -1,5 +1,5 @@
 #!/bin/sh
-# hyprmac: update, uninstall or reload hyprMac. install.sh links it into ~/.local/bin.
+# hyprmac: update, uninstall or reload hyprMac. The installer links it into ~/.local/bin.
 set -eu
 
 usage() {
@@ -21,7 +21,6 @@ case "${1:-} $#" in
         ;;
     "--uninstall 1")
         "$dir/uninstall.sh"
-        [ "${DRY_RUN:-0}" = 1 ] || rm -f "$HOME/.local/bin/hyprmac"
         ;;
     "--reload 1")
         pkill -HUP -x hyprMac || { echo "hyprMac isn't running." >&2; exit 1; }

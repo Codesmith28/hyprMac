@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh
 #
 # Downloads hyprMac-<version>.zip, checks its sha256, then runs the installer from inside the
-# app, the same one `make install` uses. Options go on `sh`, after the pipe:
+# app, the same one `make install` uses (it also links the `hyprmac` command into ~/.local/bin). Options go on `sh`, after the pipe:
 #   DRY_RUN=1             print what would change
 #   HYPRMAC_ZIP=file.zip  use a local zip (and file.zip.sha256, if there is one) instead of downloading
 set -eu
@@ -42,16 +42,3 @@ xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
 if [ "$dry" = 1 ]; then flag=--dry-run; else flag=; fi
 # shellcheck disable=SC2086
 APP_SRC=$app "$app/Contents/Resources/scripts/install.sh" $flag
-
-bin=$HOME/.local/bin
-cli=$HOME/Applications/hyprMac.app/Contents/Resources/scripts/hyprmac
-if [ "$dry" = 1 ]; then
-    echo "+ ln -sf $cli $bin/hyprmac"
-    exit 0
-fi
-mkdir -p "$bin"
-ln -sf "$cli" "$bin/hyprmac"
-case ":$PATH:" in
-    *":$bin:"*) ;;
-    *) echo "Add $bin to your PATH to use the hyprmac command." ;;
-esac
