@@ -38,7 +38,7 @@ public final class HotkeyCenter: ThrowHotkeys {
 
     private var refs: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
-    fileprivate var onThrow: ((Int) -> Void)?
+    private var onThrow: ((Int) -> Void)?
     public var onToggleFloat: (() -> Void)?
     public var onCenterWindow: (() -> Void)?
     public var onToggleFullscreen: (() -> Void)?
@@ -65,9 +65,6 @@ public final class HotkeyCenter: ThrowHotkeys {
     public static func hotkeyID(for action: KeyAction) -> UInt32 {
         actionBaseID + UInt32(KeyAction.allCases.firstIndex(of: action) ?? 0)
     }
-
-    /// `kVK_ANSI_F`.
-    public static let toggleFloatKeyCode = UInt32(kVK_ANSI_F)
 
     /// Every configurable chord (the throw digits excluded), labeled by its `keys.<name>`.
     /// Pure data, so tests and the macOS-shortcut conflict check can use it.
@@ -123,28 +120,7 @@ public final class HotkeyCenter: ThrowHotkeys {
             let st = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                                        nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
             guard st == noErr, id.signature == HotkeyCenter.signature else { return OSStatus(eventNotHandledErr) }
-            let center = Unmanaged<HotkeyCenter>.fromOpaque(refcon).takeUnretainedValue()
-            if id.id == HotkeyCenter.toggleFloatID {
-                center.onToggleFloat?()
-            } else if id.id == HotkeyCenter.centerWindowID {
-                center.onCenterWindow?()
-            } else if id.id == HotkeyCenter.toggleFullscreenID {
-                center.onToggleFullscreen?()
-            } else if id.id >= HotkeyCenter.focusBaseID && id.id < HotkeyCenter.focusBaseID + UInt32(center.currentBindings?.focusKeys.count ?? 0) {
-                let idx = Int(id.id - HotkeyCenter.focusBaseID)
-                if let direction = center.currentBindings?.focusKeys[idx].direction {
-                    center.onFocusDirection?(direction)
-                }
-            } else if id.id >= HotkeyCenter.moveBaseID && id.id < HotkeyCenter.moveBaseID + UInt32(center.currentBindings?.moveKeys.count ?? 0) {
-                let idx = Int(id.id - HotkeyCenter.moveBaseID)
-                if let direction = center.currentBindings?.moveKeys[idx].direction {
-                    center.onMoveDirection?(direction)
-                }
-            } else if id.id >= HotkeyCenter.actionBaseID && id.id < HotkeyCenter.actionBaseID + UInt32(KeyAction.allCases.count) {
-                center.onAction?(KeyAction.allCases[Int(id.id - HotkeyCenter.actionBaseID)])
-            } else {
-                center.onThrow?(Int(id.id))
-            }
+            Unmanaged<HotkeyCenter>.fromOpaque(refcon).takeUnretainedValue().dispatch(id: id.id)
             return noErr
         }, 1, &spec, me, &handler)
 
@@ -160,6 +136,28 @@ public final class HotkeyCenter: ThrowHotkeys {
         if !failed.isEmpty { Log.input.error("hotkeys \(bindings.throwModifiers.symbols)\(failed) failed to register") }
         if toggleFloatFailed { Log.input.error("hotkey \(bindings.toggleFloat.display) failed to register") }
         return failed
+    }
+
+    /// Routes a pressed hotkey id to its callback; digits 1-9 are the throw.
+    private func dispatch(id: UInt32) {
+        func index(of base: UInt32, count: Int) -> Int? {
+            id >= base && id < base + UInt32(count) ? Int(id - base) : nil
+        }
+        if id == Self.toggleFloatID {
+            onToggleFloat?()
+        } else if id == Self.centerWindowID {
+            onCenterWindow?()
+        } else if id == Self.toggleFullscreenID {
+            onToggleFullscreen?()
+        } else if let i = index(of: Self.focusBaseID, count: currentBindings?.focusKeys.count ?? 0) {
+            if let direction = currentBindings?.focusKeys[i].direction { onFocusDirection?(direction) }
+        } else if let i = index(of: Self.moveBaseID, count: currentBindings?.moveKeys.count ?? 0) {
+            if let direction = currentBindings?.moveKeys[i].direction { onMoveDirection?(direction) }
+        } else if let i = index(of: Self.actionBaseID, count: KeyAction.allCases.count) {
+            onAction?(KeyAction.allCases[i])
+        } else {
+            onThrow?(Int(id))
+        }
     }
 
     public func stop() {
