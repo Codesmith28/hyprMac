@@ -84,23 +84,17 @@ public struct Config: Equatable {
             keys.toggleFullscreen = spec
         }
 
-        var customFocus: [(direction: Direction, spec: KeySpec)] = []
-        if let fl = k["focus_left"].flatMap(KeySpec.init(parsing:)) { customFocus.append((.left, fl)) }
-        if let fd = k["focus_down"].flatMap(KeySpec.init(parsing:)) { customFocus.append((.down, fd)) }
-        if let fu = k["focus_up"].flatMap(KeySpec.init(parsing:)) { customFocus.append((.up, fu)) }
-        if let fr = k["focus_right"].flatMap(KeySpec.init(parsing:)) { customFocus.append((.right, fr)) }
-        if !customFocus.isEmpty {
-            keys.focusKeys = withArrows(customFocus)
+        /// `<prefix>_left/down/up/right` keys the user set, in that order.
+        func custom(_ prefix: String) -> [(direction: Direction, spec: KeySpec)] {
+            let directions: [(String, Direction)] = [("left", .left), ("down", .down), ("up", .up), ("right", .right)]
+            return directions.compactMap { name, direction in
+                k["\(prefix)_\(name)"].flatMap(KeySpec.init(parsing:)).map { (direction, $0) }
+            }
         }
-
-        var customMove: [(direction: Direction, spec: KeySpec)] = []
-        if let ml = k["move_left"].flatMap(KeySpec.init(parsing:)) { customMove.append((.left, ml)) }
-        if let md = k["move_down"].flatMap(KeySpec.init(parsing:)) { customMove.append((.down, md)) }
-        if let mu = k["move_up"].flatMap(KeySpec.init(parsing:)) { customMove.append((.up, mu)) }
-        if let mr = k["move_right"].flatMap(KeySpec.init(parsing:)) { customMove.append((.right, mr)) }
-        if !customMove.isEmpty {
-            keys.moveKeys = withArrows(customMove)
-        }
+        let customFocus = custom("focus")
+        if !customFocus.isEmpty { keys.focusKeys = withArrows(customFocus) }
+        let customMove = custom("move")
+        if !customMove.isEmpty { keys.moveKeys = withArrows(customMove) }
 
         for action in KeyAction.allCases {
             if let text = k[action.rawValue], let spec = KeySpec(parsing: text) { keys.actionKeys[action] = spec }
