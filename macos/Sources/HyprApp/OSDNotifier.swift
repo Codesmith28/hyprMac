@@ -13,156 +13,58 @@ public final class OSDNotifier {
 
     public init() {}
 
-    /// Shows the OSD notification for the given application and window state.
+    /// "Ghostty: Floated" / "Floated": the app name is optional, blank counts as absent.
+    private static func title(app: String?, _ text: String, separator: String = ": ") -> String {
+        guard let app = app?.trimmingCharacters(in: .whitespacesAndNewlines), !app.isEmpty else { return text }
+        return "\(app)\(separator)\(text)"
+    }
+
+    /// Everything that touches AppKit runs on the main thread.
+    private func onMain(_ work: @escaping (OSDNotifier) -> Void) {
+        if Thread.isMainThread { work(self) } else { DispatchQueue.main.async { [self] in work(self) } }
+    }
+
     public func show(app: String?, state: WindowToggleState) {
-        if !Thread.isMainThread {
-            DispatchQueue.main.async { [weak self] in
-                self?.show(app: app, state: state)
-            }
-            return
-        }
-
-        let title = Self.formatTitle(app: app, state: state)
-        let icon = Self.icon(for: state)
-        display(title: title, icon: icon)
+        onMain { $0.display(title: Self.title(app: app, state == .floating ? "Floated" : "Tiled"),
+                            icon: Self.icon(for: state)) }
     }
 
-    /// Shows the OSD notification when a window is centered on the display.
     public func showCentered(app: String?) {
-        if !Thread.isMainThread {
-            DispatchQueue.main.async { [weak self] in
-                self?.showCentered(app: app)
-            }
-            return
-        }
-
-        let title: String
-        if let app = app?.trimmingCharacters(in: .whitespacesAndNewlines), !app.isEmpty {
-            title = "\(app): Centered"
-        } else {
-            title = "Centered"
-        }
-        let icon = Self.centeredIcon()
-        display(title: title, icon: icon)
+        onMain { $0.display(title: Self.title(app: app, "Centered"), icon: Self.symbol("viewfinder", "scope", "target")) }
     }
 
-    /// Shows the OSD notification when switching to Desktop N immediately and synchronously.
     public func showSpaceSwitch(toSpace: Int) {
-        if !Thread.isMainThread {
-            DispatchQueue.main.async { [weak self] in
-                self?.showSpaceSwitch(toSpace: toSpace)
-            }
-            return
-        }
-
-        let title = "Desktop \(toSpace)"
-        let icon = Self.spaceIcon()
-        display(title: title, icon: icon)
+        onMain { $0.display(title: "Desktop \(toSpace)", icon: Self.symbol("rectangle.stack", "macwindow")) }
     }
 
-    /// Shows the OSD notification when throwing a window to Desktop N.
+    /// The arrow points left only when both desktops are known and the window moves down in number.
     public func showSpaceThrow(app: String?, fromSpace: Int? = nil, toSpace: Int) {
-        if !Thread.isMainThread {
-            DispatchQueue.main.async { [weak self] in
-                self?.showSpaceThrow(app: app, fromSpace: fromSpace, toSpace: toSpace)
-            }
-            return
+        onMain { osd in
+            let isLeft = fromSpace.map { toSpace < $0 } ?? false
+            let icon = isLeft ? Self.symbol("arrow.left.to.line", "arrow.backward.square")
+                              : Self.symbol("arrow.right.to.line", "arrow.forward.square")
+            osd.display(title: Self.title(app: app, "Desktop \(toSpace)", separator: " ➔ "), icon: icon)
         }
-
-        let title: String
-        if let app = app?.trimmingCharacters(in: .whitespacesAndNewlines), !app.isEmpty {
-            title = "\(app) ➔ Desktop \(toSpace)"
-        } else {
-            title = "Desktop \(toSpace)"
-        }
-        let icon = Self.throwIcon(fromSpace: fromSpace, toSpace: toSpace)
-        display(title: title, icon: icon)
     }
 
-    /// Shows a short plain message (a lightweight notice that would otherwise be a notification).
+    /// A short plain message: a lightweight notice that would otherwise be a notification.
     public func showNotice(_ text: String, symbol: String = "exclamationmark.triangle") {
-        if !Thread.isMainThread {
-            DispatchQueue.main.async { [weak self] in self?.showNotice(text, symbol: symbol) }
-            return
-        }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
-        display(title: text, icon: image)
+        onMain { $0.display(title: text, icon: Self.symbol(symbol)) }
     }
 
-    /// Returns the icon for switching spaces.
-    public static func spaceIcon() -> NSImage? {
-        let symbolName = "rectangle.stack"
-        let fallbackName = "macwindow"
-        let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
-            ?? NSImage(systemSymbolName: fallbackName, accessibilityDescription: nil)
-        if #available(macOS 12.0, *), let image {
-            let config = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
-            return image.withSymbolConfiguration(config)
-        }
-        return image
+    private static func icon(for state: WindowToggleState) -> NSImage? {
+        state == .floating ? symbol("macwindow.on.rectangle", "square.on.square")
+                           : symbol("rectangle.split.2x1", "square.grid.2x2")
     }
 
-    /// Returns the icon for throwing a window to a space.
-    /// Direction is based on `fromSpace` vs `toSpace`:
-    /// If `toSpace < fromSpace`, left arrow ("arrow.left.to.line");
-    /// otherwise right arrow ("arrow.right.to.line").
-    public static func throwIcon(fromSpace: Int? = nil, toSpace: Int? = nil) -> NSImage? {
-        let isLeft: Bool
-        if let fromSpace, let toSpace {
-            isLeft = toSpace < fromSpace
-        } else {
-            isLeft = false
+    /// The first SF Symbol that exists on this macOS, in the HUD's icon weight.
+    private static func symbol(_ names: String...) -> NSImage? {
+        for name in names {
+            if let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) {
+                return image.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
+            }
         }
-        let symbolName = isLeft ? "arrow.left.to.line" : "arrow.right.to.line"
-        let fallbackName = isLeft ? "arrow.backward.square" : "arrow.forward.square"
-        let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
-            ?? NSImage(systemSymbolName: fallbackName, accessibilityDescription: nil)
-        if #available(macOS 12.0, *), let image {
-            let config = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
-            return image.withSymbolConfiguration(config)
-        }
-        return image
-    }
-
-    public static func throwIcon() -> NSImage? {
-        throwIcon(fromSpace: nil, toSpace: nil)
-    }
-
-    /// Formats the notification text: e.g. "Ghostty: Floated" or "Floated" / "Tiled".
-    public static func formatTitle(app: String?, state: WindowToggleState) -> String {
-        let stateText = state == .floating ? "Floated" : "Tiled"
-        guard let app = app?.trimmingCharacters(in: .whitespacesAndNewlines), !app.isEmpty else {
-            return stateText
-        }
-        return "\(app): \(stateText)"
-    }
-
-    /// Returns the SF Symbol icon for the given window state.
-    public static func icon(for state: WindowToggleState) -> NSImage? {
-        let symbolName = state == .floating ? "macwindow.on.rectangle" : "rectangle.split.2x1"
-        let fallbackName = state == .floating ? "square.on.square" : "square.grid.2x2"
-        let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
-            ?? NSImage(systemSymbolName: fallbackName, accessibilityDescription: nil)
-        if #available(macOS 12.0, *), let image {
-            let config = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
-            return image.withSymbolConfiguration(config)
-        }
-        return image
-    }
-
-    /// Returns the SF Symbol icon for centering a window.
-    public static func centeredIcon() -> NSImage? {
-        let symbolName = "viewfinder"
-        let fallbackName = "scope"
-        let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
-            ?? NSImage(systemSymbolName: fallbackName, accessibilityDescription: nil)
-            ?? NSImage(systemSymbolName: "target", accessibilityDescription: nil)
-        if #available(macOS 12.0, *), let image {
-            let config = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
-            return image.withSymbolConfiguration(config)
-        }
-        return image
+        return nil
     }
 
     /// Generates a 9-slice resizable rounded rectangle mask image matching the corner radius.
