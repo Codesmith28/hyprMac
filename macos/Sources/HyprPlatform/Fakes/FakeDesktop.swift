@@ -1,77 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// A titlebar area of a fake window that hit-tests as `role`: `from`/`to` are fractions of the
-/// width, `top`/`bottom` points below the window's top edge (the titlebar is 28 pt).
-/// `resolvesWindow: false` models an element whose owning window AX can't resolve.
-public struct FakeTitlebarRegion: Equatable, Sendable {
-    public var from: CGFloat
-    public var to: CGFloat
-    public var top: CGFloat
-    public var bottom: CGFloat
-    public var role: String
-    public var resolvesWindow: Bool
-    public init(from: CGFloat, to: CGFloat, top: CGFloat = 0, bottom: CGFloat = 28, role: String,
-                resolvesWindow: Bool = true) {
-        self.from = from
-        self.to = to
-        self.top = top
-        self.bottom = bottom
-        self.role = role
-        self.resolvesWindow = resolvesWindow
-    }
-}
-
-/// Per-window quirk injection.
-public struct FakeWindowQuirks: Equatable, Sendable {
-    /// Setting a smaller size clamps to this.
-    public var minSize: CGSize?
-    /// Report `minSize` through `facts` (most apps don't).
-    public var exposesMinSize = false
-    /// Moves/resizes are clamped to the display's visible frame (needs size→position→size).
-    public var clampToDisplay = false
-    /// The first K AX calls on this window fail with `cannotComplete`.
-    public var notReadyCalls = 0
-    /// The window closes on the first write (`invalidUIElement`).
-    public var closesOnWrite = false
-    /// The app reverts to its previous size right after a resize.
-    public var snapsBack = false
-    /// Drag events after a titlebar mouse-down that move nothing. 0: the window server drags the
-    /// window from the first event (AppKit). Herdr-like apps start the window drag late, and
-    /// the motion already queued by then is lost.
-    public var dragLag = 0
-    /// Titlebar hit-test regions (e.g. a tab `AXRadioButton`); elsewhere the titlebar is the window.
-    public var titlebarRegions: [FakeTitlebarRegion] = []
-    /// Real macOS: a minimized standard window reports subrole "AXDialog" (observed on macOS 26/27).
-    public var minimizedReportsDialog = true
-    public init() {}
-}
-
-/// Every AX call the fake backend received, in order.
-public enum FakeAXCall: Equatable, Sendable {
-    case setMessagingTimeout(pid_t, Float)
-    case windows(pid_t)
-    case facts(WindowRef)
-    case frame(WindowRef)
-    case setPosition(WindowRef, CGPoint)
-    case setSize(WindowRef, CGSize)
-    case bool(AXBoolAttribute, WindowRef)
-    case setBool(AXBoolAttribute, Bool, WindowRef)
-    case raise(WindowRef)
-    case enhancedUI(pid_t)
-    case setEnhancedUI(pid_t, Bool)
-    case focusedApplication
-    case focusedWindow(pid_t)
-    case elementAt(CGPoint)
-
-    public var isWrite: Bool {
-        switch self {
-        case .setPosition, .setSize, .setBool, .setEnhancedUI, .raise: return true
-        default: return false
-        }
-    }
-}
-
 /// An in-memory macOS desktop: displays, Spaces, apps and windows, with injectable quirks.
 ///
 /// The facades (`ax`, `windowServer`, `spaces`, `displays`, `apps`, `poster`) implement the
@@ -495,22 +424,24 @@ public final class FakeDesktop: @unchecked Sendable {
         if let r = p.carry { windowTable[r]?.space = p.target }
         emit(.activeSpaceChanged)
     }
-}
 
-extension FakeAXCall {
-    var target: WindowRef? {
-        switch self {
-        case .facts(let r), .frame(let r), .setPosition(let r, _), .setSize(let r, _), .bool(_, let r), .setBool(_, _, let r), .raise(let r):
-            return r
-        default: return nil
+    /// Default AX hit-test model: the frontmost on-screen window under the point. Its top 28 pt are the
+    /// titlebar: `titlebarRegions` hit as their role, elsewhere the window itself. Below is content.
+    func hitTest(_ point: CGPoint) -> AXHit? {
+        guard let ref = zOrder.first(where: { r in
+            guard let w = windowTable[r] else { return false }
+            return onscreen(w) && w.frame.contains(point)
+        }), let w = windowTable[ref] else { return nil }
+        if point.y - w.frame.minY < 28 {
+            let f = (point.x - w.frame.minX) / max(w.frame.width, 1)
+            let dy = point.y - w.frame.minY
+            if let region = w.quirks.titlebarRegions.first(where: {
+                f >= $0.from && f < $0.to && dy >= $0.top && dy < $0.bottom
+            }) {
+                return AXHit(role: region.role, pid: ref.pid, window: region.resolvesWindow ? ref : nil)
+            }
+            return AXHit(role: "AXWindow", subrole: w.subrole, pid: ref.pid, window: ref, isWindowItself: true)
         }
-    }
-
-    var pid: pid_t? {
-        switch self {
-        case .setMessagingTimeout(let p, _), .windows(let p), .enhancedUI(let p), .setEnhancedUI(let p, _), .focusedWindow(let p):
-            return p
-        default: return target?.pid
-        }
+        return AXHit(role: "AXScrollArea", pid: ref.pid, window: ref)
     }
 }

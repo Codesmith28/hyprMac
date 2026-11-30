@@ -204,32 +204,10 @@ public final class FakeAXBackend: AXBackend, @unchecked Sendable {
         }
     }
 
-    /// Default model: the frontmost on-screen window under the point. Its top 28 pt are the
-    /// titlebar: `titlebarRegions` hit as their role, elsewhere the window itself. Below is
-    /// content (`AXScrollArea`).
+    /// `hitTestOverride` first, then the desk's default model (`FakeDesktop.hitTest`).
     public func element(at point: CGPoint) throws -> AXHit? {
         desk.locked { desk.callLog.append(.elementAt(point)) }
         if let o = hitTestOverride, let hit = o(point) { return hit }
         return desk.locked { desk.hitTest(point) }
-    }
-}
-
-extension FakeDesktop {
-    func hitTest(_ point: CGPoint) -> AXHit? {
-        guard let ref = zOrder.first(where: { r in
-            guard let w = windowTable[r] else { return false }
-            return onscreen(w) && w.frame.contains(point)
-        }), let w = windowTable[ref] else { return nil }
-        if point.y - w.frame.minY < 28 {
-            let f = (point.x - w.frame.minX) / max(w.frame.width, 1)
-            let dy = point.y - w.frame.minY
-            if let region = w.quirks.titlebarRegions.first(where: {
-                f >= $0.from && f < $0.to && dy >= $0.top && dy < $0.bottom
-            }) {
-                return AXHit(role: region.role, pid: ref.pid, window: region.resolvesWindow ? ref : nil)
-            }
-            return AXHit(role: "AXWindow", subrole: w.subrole, pid: ref.pid, window: ref, isWindowItself: true)
-        }
-        return AXHit(role: "AXScrollArea", pid: ref.pid, window: ref)
     }
 }
