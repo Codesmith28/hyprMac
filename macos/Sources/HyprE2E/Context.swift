@@ -38,11 +38,31 @@ final class Context {
         return h
     }
 
-    var log: EventLog {
+    var hyprApp: HyprApp {
         get throws {
             guard let h = hypr else { throw HarnessError("internal: hyprMac not started") }
-            return h.log
+            return h
         }
+    }
+
+    var log: EventLog { get throws { try hyprApp.log } }
+
+    /// The first `plan_applied` after `cursor`: hyprMac reacted to the fixture's windows.
+    @discardableResult
+    func firstPlanApplied(after cursor: Int) throws -> EventLog.Event {
+        let log = try self.log
+        guard let first = log.waitFor("plan_applied", after: cursor, timeout: 5) else {
+            throw HarnessError("hyprMac never logged plan_applied for the fixture", details: log.tail())
+        }
+        return first
+    }
+
+    /// The `plan_applied` events in the 3 s after the first one following `cursor`, and when that window ends.
+    func planBurst(after cursor: Int) throws -> (plans: [EventLog.Event], windowEnd: Date) {
+        let log = try self.log
+        let windowEnd = try firstPlanApplied(after: cursor).at + 3
+        while Date() < windowEnd { pump(0.05); log.poll() }
+        return (log.since(cursor).filter { $0.name == "plan_applied" && $0.at <= windowEnd }, windowEnd)
     }
 
     /// Launch a fixture with N windows opened one at a time, wait for ready.

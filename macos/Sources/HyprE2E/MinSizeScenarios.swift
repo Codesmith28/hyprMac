@@ -15,9 +15,7 @@ extension Catalog {
             throw SkipScenario(reason: "usable area \(fmtRect(root)) is too small for a \(fmt(minW))x\(fmt(minH)) minimum plus siblings")
         }
         let r = try (0..<3).map(f.ref)
-        guard log.waitFor("plan_applied", after: c, timeout: 5) != nil else {
-            throw HarnessError("hyprMac never logged plan_applied for the fixture", details: log.tail())
-        }
+        try ctx.firstPlanApplied(after: c)
         let usable = root.insetBy(dx: -1, dy: -1)
         try ctx.expectFrames(r, "min-size-accommodate layout", timeout: 8) { m in
             var frames: [CGRect] = []
@@ -51,12 +49,7 @@ extension Catalog {
         let log = try ctx.log
         let c = log.cursor
         _ = try ctx.launchFixture(2, ["--min-size", "900x100"])
-        guard let first = log.waitFor("plan_applied", after: c, timeout: 5) else {
-            throw HarnessError("hyprMac never logged plan_applied for the fixture", details: log.tail())
-        }
-        let windowEnd = first.at + 3
-        while Date() < windowEnd { pump(0.05); log.poll() }
-        let plans = log.since(c).filter { $0.name == "plan_applied" && $0.at <= windowEnd }
+        let (plans, windowEnd) = try ctx.planBurst(after: c)
         // Real macOS: each min-size discovery (and the relayout it triggers) is a plan, so a handful is
         // normal (run 1: 6). What must hold is convergence: a bounded burst, then silence.
         if plans.count > 6 {

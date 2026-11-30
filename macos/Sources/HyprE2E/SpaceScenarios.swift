@@ -259,10 +259,3 @@ extension Context {
         return ev
     }
 }
-
-extension Optional {
-    func unwrap(_ what: String) throws -> Wrapped {
-        guard let v = self else { throw HarnessError("internal: \(what) missing") }
-        return v
-    }
-}

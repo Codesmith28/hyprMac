@@ -68,9 +68,7 @@ enum Catalog {
             throw SkipScenario(reason: "usable width \(fmt(root.width)) pt is too small for a \(fmt(minW)) pt minimum plus a tile")
         }
         let r = try (0..<2).map(f.ref)
-        guard log.waitFor("plan_applied", after: c, timeout: 5) != nil else {
-            throw HarnessError("hyprMac never logged plan_applied for the fixture", details: log.tail())
-        }
+        try ctx.firstPlanApplied(after: c)
         let screen = ctx.screen.frame.insetBy(dx: -1, dy: -1)
         let usable = root.insetBy(dx: -1, dy: -1)
         try ctx.expectFrames(r, "min-size layout", timeout: 6) { m in
@@ -236,7 +234,7 @@ enum Catalog {
 
         // hyprMac itself must stay responsive (its menu bar and signal handling run through the
         // same coordinator): a SIGHUP must come back as config_loaded within 500 ms while A hangs.
-        let h = try ctx.hypr.unwrap("hyprMac")
+        let h = try ctx.hyprApp
         let c = h.log.cursor
         let sent = Date()
         try h.reload()
@@ -264,12 +262,7 @@ enum Catalog {
         let log = try ctx.log
         let c = log.cursor
         _ = try ctx.launchFixture(2, ["--snap-back"])
-        guard let first = log.waitFor("plan_applied", after: c, timeout: 5) else {
-            throw HarnessError("hyprMac never logged plan_applied for the fixture", details: log.tail())
-        }
-        let windowEnd = first.at + 3
-        while Date() < windowEnd { pump(0.05); log.poll() }
-        let plans = log.since(c).filter { $0.name == "plan_applied" && $0.at <= windowEnd }
+        let (plans, windowEnd) = try ctx.planBurst(after: c)
         if plans.count > 5 {
             throw HarnessError("\(plans.count) plan_applied events within 3 s (limit 5): feedback loop",
                                details: plans.map(\.raw))
