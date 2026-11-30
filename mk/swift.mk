@@ -17,7 +17,7 @@ ifneq (,$(findstring CommandLineTools,$(DEV_DIR)))
                          -Xswiftc -F -Xswiftc $(TESTING_FW) -Xlinker -rpath -Xlinker $(TESTING_FW)
 endif
 
-.PHONY: swift-build swift-test app run test-e2e
+.PHONY: swift-build swift-test app run test-e2e icon
 ifneq ($(strip $(MODE)),release)
 $(BUILD)/release/libhyprcore.a: FORCE
 	$(MAKE) MODE=release core
@@ -43,6 +43,10 @@ app: swift-build                               ## assemble + sign build/hyprMac.
 	cp scripts/lib/*.sh $(APP_BUNDLE)/Contents/Resources/scripts/lib/ 2>/dev/null || true; \
 	scripts/sign_identity.sh sign $(APP_BUNDLE); \
 	echo "built $(APP_BUNDLE)"
+
+icon:                                          ## redraw macos/Resources/AppIcon.icns from scripts/make_icon.swift
+	swift scripts/make_icon.swift $(BUILD)/AppIcon.iconset
+	iconutil -c icns $(BUILD)/AppIcon.iconset -o macos/Resources/AppIcon.icns
 
 run: app                                       ## run the app from build/ (foreground, logs to terminal)
 	$(APP_BUNDLE)/Contents/MacOS/hyprMac

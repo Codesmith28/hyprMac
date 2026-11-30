@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" width="128" alt="hyprMac logo"></p>
+
 # hyprMac (Prototype)
 
 Hyprland-style tiling for macOS that keeps your native Spaces.
