@@ -45,12 +45,12 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
     public func windows(pid: pid_t) throws -> [WindowRef] {
         let app = AXUIElementCreateApplication(pid)
         var list: [AXUIElement] = (try copy(app, kAXWindowsAttribute) as? [AnyObject] ?? [])
-            .compactMap { Self.element($0 as CFTypeRef) }
+            .compactMap { Self.axElement($0 as CFTypeRef) }
         if list.isEmpty {
-            if let focused = (try? copy(app, kAXFocusedWindowAttribute)).flatMap(Self.element) {
+            if let focused = (try? copy(app, kAXFocusedWindowAttribute)).flatMap(Self.axElement) {
                 list.append(focused)
             }
-            if let main = (try? copy(app, kAXMainWindowAttribute)).flatMap(Self.element),
+            if let main = (try? copy(app, kAXMainWindowAttribute)).flatMap(Self.axElement),
                !list.contains(where: { CFEqual($0, main) }) {
                 list.append(main)
             }
@@ -70,8 +70,8 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
         return refs
     }
 
-    /// Resolves (and caches) the element for a ref. Exposed for the observer hub.
-    public func element(for window: WindowRef) throws -> AXUIElement {
+    /// Resolves (and caches) the element for a ref.
+    private func element(for window: WindowRef) throws -> AXUIElement {
         lock.lock()
         if let el = cache[window] { lock.unlock(); return el }
         lock.unlock()
@@ -108,13 +108,8 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
     }
 
     public func frame(of window: WindowRef) throws -> CGRect {
-        let el = try element(for: window)
-        var origin = CGPoint.zero, size = CGSize.zero
-        guard let p = try copy(el, kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID(),
-              AXValueGetValue(p as! AXValue, .cgPoint, &origin),
-              let s = try copy(el, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID(),
-              AXValueGetValue(s as! AXValue, .cgSize, &size) else { throw AXBackendError.noValue }
-        return CGRect(origin: origin, size: size)
+        guard let rect = try rect(of: try element(for: window)) else { throw AXBackendError.noValue }
+        return rect
     }
 
     public func setPosition(_ origin: CGPoint, of window: WindowRef) throws {
@@ -156,14 +151,7 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
         guard let el = try? element(for: window) else { return (nil, nil, nil) }
         func frameOf(_ attr: String) -> CGRect? {
             guard let val = try? copy(el, attr), CFGetTypeID(val) == AXUIElementGetTypeID() else { return nil }
-            let btn = val as! AXUIElement
-            var pos = CGPoint.zero
-            var size = CGSize.zero
-            guard let p = try? copy(btn, kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID(),
-                  AXValueGetValue(p as! AXValue, .cgPoint, &pos),
-                  let s = try? copy(btn, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID(),
-                  AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
-            return CGRect(origin: pos, size: size)
+            return (try? rect(of: val as! AXUIElement)) ?? nil // type-checked above
         }
         let close = frameOf(kAXCloseButtonAttribute)
         let min = frameOf("AXMinimizeButton")
@@ -181,8 +169,8 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
 
     public func focusedWindow(pid: pid_t) throws -> WindowRef? {
         let app = AXUIElementCreateApplication(pid)
-        let el = (try? copy(app, kAXFocusedWindowAttribute)).flatMap(Self.element)
-            ?? (try? copy(app, kAXMainWindowAttribute)).flatMap(Self.element)
+        let el = (try? copy(app, kAXFocusedWindowAttribute)).flatMap(Self.axElement)
+            ?? (try? copy(app, kAXMainWindowAttribute)).flatMap(Self.axElement)
         guard let el, let wid = PrivateAPI.windowID(of: el) else { return nil }
         let ref = WindowRef(pid: pid, windowID: wid)
         lock.lock(); cache[ref] = el; lock.unlock()
@@ -198,16 +186,15 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
         let err = AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &hit)
         if err == .noValue { return nil }
         guard err == .success, let el = hit else { throw AXBackendError(err) }
-        var pid: pid_t = 0
-        AXUIElementGetPid(el, &pid)
+        let pid = pid(of: el)
         let role = (try? copy(el, kAXRoleAttribute)).flatMap { AXDecoding.string($0) } ?? "AXUnknown"
         let subrole = (try? copy(el, kAXSubroleAttribute)).flatMap { AXDecoding.string($0) }
         let resolved = AXDecoding.resolveWindow(
             el,
             maxDepth: 25,
             role: { [self] e in (try? copy(e, kAXRoleAttribute)).flatMap { AXDecoding.string($0) } },
-            windowAttribute: { [self] e in Self.element((try? copy(e, kAXWindowAttribute)) ?? nil) },
-            parent: { [self] e in Self.element((try? copy(e, kAXParentAttribute)) ?? nil) },
+            windowAttribute: { [self] e in Self.axElement((try? copy(e, kAXWindowAttribute)) ?? nil) },
+            parent: { [self] e in Self.axElement((try? copy(e, kAXParentAttribute)) ?? nil) },
             windowID: { PrivateAPI.windowID(of: $0) })
         return AXHit(role: role, subrole: subrole, pid: pid,
                      window: resolved.map { WindowRef(pid: pid, windowID: $0.id) },
@@ -216,9 +203,16 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
 
     // MARK: - primitives
 
-    private static func element(_ v: CFTypeRef?) -> AXUIElement? {
+    private static func axElement(_ v: CFTypeRef?) -> AXUIElement? {
         guard let v, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
         return (v as! AXUIElement) // type-checked above
+    }
+
+    /// Position and size of `el`, nil when the element has no usable ones.
+    private func rect(of el: AXUIElement) throws -> CGRect? {
+        guard let origin = AXDecoding.point(try copy(el, kAXPositionAttribute)),
+              let size = AXDecoding.size(try copy(el, kAXSizeAttribute)) else { return nil }
+        return CGRect(origin: origin, size: size)
     }
 
     private func mapped(_ err: AXError, _ pid: pid_t) -> AXBackendError {
