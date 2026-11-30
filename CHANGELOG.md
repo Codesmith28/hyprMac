@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - ⌨️ **`hyprmac` command**: `--update`, `--uninstall`, `--reload`.
 
 ### 🔄 Changed
-- ⚡ **`make dev`**: a debug build that installs and reloads in a few seconds after a small edit. `make app` now builds only the app.
+- ⚡ **`make dev`**: a debug build that installs and reloads in a few seconds after a small edit.
 
 ---
 
