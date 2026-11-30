@@ -17,6 +17,8 @@ struct CheatsheetCatalogTests {
         #expect(entry(.switchDesktop)?.keys == [["⌥", "1–9"]])
         #expect(entry(.throwWindow)?.keys == [["⌥", "⇧", "1–9"]])
         #expect(entry(.toggleFloat)?.keys == [["⌥", "⇧", "F"]])
+        #expect(entry(.fullscreen)?.keys == [["⌥", "⇧", "⌘", "F"]])
+        #expect(entry(.fullscreen)?.title == "Fullscreen")
         #expect(entry(.center)?.keys == [["⌥", "⇧", "C"]])
         #expect(entry(.focus)?.keys == [["⌥", "⇧", "H/J/K/L"], ["⌥", "⇧", "←/↓/↑/→"]])
         #expect(entry(.swap)?.keys == [["⌥", "⇧", "⌘", "H/J/K/L"], ["⌥", "⇧", "⌘", "←/↓/↑/→"]])

@@ -10,6 +10,7 @@ hyprMac lives in the menu bar (the 2×2 grid icon). It has no Dock icon. After `
 | ⌥⇧1 … ⌥⇧9 | Move the focused window to Desktop N. You follow it, and it keeps focus. |
 | ⌥⇧F | Float or tile the focused window. Floating restores the size hyprMac first saw, centred. The choice sticks until you toggle again or close the window. Fullscreen windows are ignored. |
 | ⌥⇧C | Center the focused window. If tiled, floats and centers it at its original size. |
+| ⌥⇧⌘F | Toggle native macOS fullscreen for the focused window. Leaving fullscreen returns a tiled window to its tile. |
 | ⌥⇧H / J / K / L or ⌥⇧← / ↓ / ↑ / → | Move focus in the BSP tree (left, down, up, right). |
 | ⌥⇧⌘H / J / K / L or ⌥⇧⌘← / ↓ / ↑ / → | Move/swap the focused window in the BSP tree (left, down, up, right). Focus follows the moved window. |
 | ⌥⇧R | Flip the focused tile's split between side by side and stacked (`rotate_split`, also in the menu). Rebind it under `keys`; it can't be turned off. |
@@ -90,6 +91,7 @@ config = {
         toggle_float = "alt+shift+f",     -- modifiers + one key: float / tile the focused window
         switch       = "alt",             -- modifiers hyprMac watches for with 1–9 (see below)
         center_window = "alt+shift+c",    -- center the focused window
+        toggle_fullscreen = "alt+shift+cmd+f", -- toggle native macOS fullscreen
         focus_left  = "alt+shift+h",      -- focus_left / _down / _up / _right: move focus
         focus_down  = "alt+shift+j",
         focus_up    = "alt+shift+k",
@@ -107,7 +109,7 @@ config = {
 ```
 
 - **Names** are joined with `+` and are not case-sensitive. Modifiers: `alt` (`opt`, `option`), `shift`, `ctrl` (`control`), `cmd` (`command`). Keys: `a`–`z`, `0`–`9`, `f1`–`f12`, `space`, `tab`, `return`, `escape`, `grave`, `minus`, `equal`, `comma`, `period`, `slash`.
-- `throw` and `switch` are modifiers only. `toggle_float`, `center_window`, `focus_*` and `move_*` need at least one modifier and exactly one key. Setting any `focus_*` (or `move_*`) key replaces that group's default letter keys. The arrow key for that direction stays bound, with the same modifiers. `throw` must differ from `switch`, and `toggle_float` can't be a throw shortcut like `alt+shift+3`.
+- `throw` and `switch` are modifiers only. `toggle_float`, `center_window`, `toggle_fullscreen`, `focus_*` and `move_*` need at least one modifier and exactly one key. Setting any `focus_*` (or `move_*`) key replaces that group's default letter keys. The arrow key for that direction stays bound, with the same modifiers. `throw` must differ from `switch`, and `toggle_float` can't be a throw shortcut like `alt+shift+3`.
 - **`switch` doesn't switch Desktops.** macOS does that, with the shortcuts under Mission Control. `switch` only tells hyprMac which keys to watch for the missing-Desktop notice. A throw reads the modifiers from macOS's own shortcut (`com.apple.symbolichotkeys`, read only) and uses `switch` only if that can't be read.
 - **More actions** (`resize_left`, `resize_down`, `resize_up`, `resize_right`, `equalize`, `rotate_split`, `toggle_zoom`, `move_display_next`, `move_display_prev`, `toggle_pause`) take modifiers plus one key like `toggle_float`, and can't reuse another configured or default shortcut or a Desktop digit chord.
 - **macOS conflicts.** On every load, each shortcut except the throw prefix is compared with the enabled shortcuts in System Settings. A match isn't registered, and a notice says which (for example `⌥⇧F conflicts with a macOS shortcut (Spotlight)`). Nothing in System Settings is changed.

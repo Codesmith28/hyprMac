@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### 🚀 Added
+- ⛶ **Toggle Fullscreen**: `⌥⇧⌘F` toggles native macOS fullscreen for the focused window; a tiled window returns to its tile when it leaves fullscreen. Rebind it with `keys.toggle_fullscreen`.
+
+---
+
 ## [0.3.0] - 2026-11-13
 
 ### 🚀 Added

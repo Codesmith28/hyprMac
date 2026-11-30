@@ -74,8 +74,8 @@ import Testing
 @Suite struct HotkeyTableTests {
     @Test func registrationTableHasDigitsAndToggleFloatAndNavigation() {
         let table = HotkeyCenter.registrationTable
-        #expect(table.count == 28)
-        #expect(Set(table.map(\.id)).count == 28)           // unique hotkey ids
+        #expect(table.count == 29)
+        #expect(Set(table.map(\.id)).count == 29)           // unique hotkey ids
         for n in 1...9 {
             #expect(table[n - 1].id == UInt32(n))
             #expect(table[n - 1].keyCode == UInt32(DigitKeys.keyCode(forDigit: n)!))
@@ -84,22 +84,26 @@ import Testing
         #expect(table[9].keyCode == 3)                       // kVK_ANSI_F
         #expect(table[10].id == HotkeyCenter.centerWindowID)
         #expect(table[10].keyCode == 8)                      // kVK_ANSI_C
+        #expect(table[11].id == HotkeyCenter.toggleFullscreenID)
+        #expect(table[11].keyCode == 3)                      // kVK_ANSI_F (with ⌥⇧⌘)
         #expect(HotkeyCenter.modifiers == UInt32(optionKey | shiftKey))
     }
 
     @Test func fakeRoutesToggleFloatSeparately() {
-        var thrown: [Int] = [], toggles = 0, centers = 0, focused: [Direction] = [], moved: [Direction] = []
+        var thrown: [Int] = [], toggles = 0, centers = 0, fullscreens = 0, focused: [Direction] = [], moved: [Direction] = []
         let hot = FakeThrowHotkeys()
         hot.onToggleFloat = { toggles += 1 }
         hot.onCenterWindow = { centers += 1 }
+        hot.onToggleFullscreen = { fullscreens += 1 }
         hot.onFocusDirection = { focused.append($0) }
         hot.onMoveDirection = { moved.append($0) }
         hot.start { thrown.append($0) }
         hot.pressToggleFloat(); hot.press(2)
         hot.pressCenterWindow()
+        hot.pressToggleFullscreen()
         hot.pressFocus(.left)
         hot.pressMove(.right)
-        #expect(toggles == 1 && thrown == [2] && centers == 1 && focused == [.left] && moved == [.right])
+        #expect(toggles == 1 && thrown == [2] && centers == 1 && fullscreens == 1 && focused == [.left] && moved == [.right])
     }
 }
 

@@ -59,7 +59,7 @@ const char *kDefaultJson =
     R"({"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","rotate_split":"alt+shift+r"},"rules":{"ignore":[],"float":[]},"osd_popup":true})";
 
 const char *kShippedExampleJson =
-    R"({"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","center_window":"alt+shift+c","focus_left":"alt+shift+h","focus_down":"alt+shift+j","focus_up":"alt+shift+k","focus_right":"alt+shift+l","move_left":"alt+shift+cmd+h","move_down":"alt+shift+cmd+j","move_up":"alt+shift+cmd+k","move_right":"alt+shift+cmd+l","rotate_split":"alt+shift+r"},"rules":{"ignore":["com.docker.docker","com.mongodb.compass"],"float":["com.apple.systempreferences","com.apple.calculator"]},"osd_popup":true})";
+    R"({"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","center_window":"alt+shift+c","toggle_fullscreen":"alt+shift+cmd+f","focus_left":"alt+shift+h","focus_down":"alt+shift+j","focus_up":"alt+shift+k","focus_right":"alt+shift+l","move_left":"alt+shift+cmd+h","move_down":"alt+shift+cmd+j","move_up":"alt+shift+cmd+k","move_right":"alt+shift+cmd+l","rotate_split":"alt+shift+r"},"rules":{"ignore":["com.docker.docker","com.mongodb.compass"],"float":["com.apple.systempreferences","com.apple.calculator"]},"osd_popup":true})";
 
 std::string parse_err(const char *text, bool key) {
     hypr::Chord c;
@@ -184,6 +184,13 @@ TEST_CASE("cross-field validation: the new actions") {
     k.center_window = {kModAlt | kModShift, "x"};
     CHECK(validate_keys(k).empty());
     k = Keys{};
+    k.equalize = {kModAlt | kModShift | kModCmd, "f"};  // default toggle_fullscreen
+    CHECK(has(validate_keys(k), "already used by the default toggle_fullscreen shortcut"));
+    k.toggle_fullscreen = {kModAlt | kModShift | kModCmd, "g"};
+    CHECK(validate_keys(k).empty());
+    k = Keys{};
+    CHECK(validate_keys(k).empty());  // the defaults don't collide
+    k = Keys{};
     k.resize_left = {kModAlt | kModShift, "u"};
     k.resize_right = {kModAlt | kModShift, "u"};
     CHECK(validate_keys(k) == "keys.resize_right: 'alt+shift+u' is already used by keys.resize_left");
@@ -214,6 +221,17 @@ TEST_CASE("extras: every new action is accepted, canonical and unbound by defaul
     CHECK(has(e.json, R"("resize_left":"alt+shift+y","resize_down":"alt+shift+u","resize_up":"alt+shift+i","resize_right":"alt+shift+o",)"
                       R"("equalize":"alt+shift+e","rotate_split":"alt+shift+r","toggle_zoom":"alt+shift+z",)"
                       R"("move_display_next":"alt+shift+period","move_display_prev":"alt+shift+comma","toggle_pause":"alt+shift+p")"));
+}
+
+TEST_CASE("extras: toggle_fullscreen is accepted, canonical, absent by default and needs a key") {
+    auto e = extras("config = { keys = { toggle_fullscreen = 'Alt+Shift+Command+G' } }\n");
+    REQUIRE(e.status == HM_OK);
+    CHECK(has(e.json, R"("toggle_fullscreen":"alt+shift+cmd+g")"));
+    e = extras("config = { keys = { toggle_fullscreen = 'alt+shift' } }\n");
+    CHECK(e.status == HM_ERR_CONFIG);
+    CHECK(has(e.err, "<path>: keys.toggle_fullscreen: needs exactly one key"));
+    e = extras("config = { keys = { toggle_fullscreen = 'alt+shift+h' } }\n");  // not a conflict: ⌥⇧H is focus_left
+    CHECK(e.status == HM_OK);
 }
 
 TEST_CASE("extras: the new actions validate like the existing ones") {

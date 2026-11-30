@@ -4,7 +4,7 @@ import HyprPlatform
 struct CheatsheetEntry: Equatable, Identifiable {
     /// Which animation illustrates the shortcut.
     enum Illustration: String, CaseIterable {
-        case switchDesktop, throwWindow, focus, swap, reSplit, toggleFloat, center, help
+        case switchDesktop, throwWindow, focus, swap, reSplit, toggleFloat, fullscreen, center, help
     }
 
     var id: Illustration { illustration }
@@ -58,6 +58,8 @@ enum CheatsheetCatalog {
                           keys: [["⇧", "Drop"]]))
         list.append(.init(illustration: .toggleFloat, title: "Float / tile",
                           detail: "Pop the window out of the layout, or back in", keys: [caps(keys.toggleFloat)]))
+        list.append(.init(illustration: .fullscreen, title: "Fullscreen",
+                          detail: "Toggle macOS fullscreen for the window", keys: [caps(keys.toggleFullscreen)]))
         list.append(.init(illustration: .center, title: "Center window",
                           detail: "Float the window in the middle of the screen", keys: [caps(keys.centerWindow)]))
         list.append(.init(illustration: .help, title: "This cheatsheet",

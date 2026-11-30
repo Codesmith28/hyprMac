@@ -39,6 +39,7 @@ struct Keys {
     Chord switch_to{kModAlt, ""};
     Chord prefix{0, ""};
     Chord center_window{0, ""};
+    Chord toggle_fullscreen{0, ""};  // empty = default (prefix + cmd + f, i.e. alt+shift+cmd+f)
     Chord focus_left{0, ""};
     Chord focus_down{0, ""};
     Chord focus_up{0, ""};

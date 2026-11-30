@@ -44,6 +44,7 @@ private enum Art {
         case .swap: swap(&gc, p)
         case .reSplit: reSplit(&gc, p)
         case .toggleFloat: toggleFloat(&gc, p)
+        case .fullscreen: fullscreen(&gc, p)
         case .center: center(&gc, p)
         case .help: help(&gc, p)
         }
@@ -191,6 +192,17 @@ private enum Art {
         shadow.opacity = 0.35 * t
         shadow.fill(round(r.offsetBy(dx: 0, dy: 3).insetBy(dx: 1, dy: 0), 4), with: .color(.black))
         hot(&gc, r)
+    }
+
+    /// A tile grows to fill the screen frame and shrinks back.
+    static func fullscreen(_ gc: inout GraphicsContext, _ p: Double) {
+        screenFrame(&gc)
+        let t = seg(p, 0.15, 0.42) - seg(p, 0.62, 0.89)
+        let rest = CGRect(x: 14, y: 10, width: 29, height: 36)
+        let full = screen.insetBy(dx: 1.5, dy: 1.5)
+        tile(&gc, CGRect(x: 47, y: 10, width: 27, height: 36), fill: ink.opacity(0.10 * (1 - t)),
+             stroke: ink.opacity(0.22 * (1 - t)))
+        hot(&gc, lerp(rest, full, t))
     }
 
     /// A small window glides from a corner to the middle; crosshair confirms.
