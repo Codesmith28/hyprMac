@@ -51,12 +51,35 @@ hm_status export_plan(const hypr::Plan &plan, hm_plan *out) {
     return HM_OK;
 }
 
+// Out-of-range values (a C caller can pass anything) are rejected rather than cast.
+bool to_direction(const hm_direction &dir, hypr::Direction &out) { // by reference: copying a bad value is UB
+    std::underlying_type_t<hm_direction> raw;
+    static_assert(sizeof raw == sizeof dir);
+    std::memcpy(&raw, &dir, sizeof raw);
+    switch (raw) {
+    case HM_DIR_LEFT: out = hypr::Direction::Left; return true;
+    case HM_DIR_DOWN: out = hypr::Direction::Down; return true;
+    case HM_DIR_UP: out = hypr::Direction::Up; return true;
+    case HM_DIR_RIGHT: out = hypr::Direction::Right; return true;
+    default: return false;
+    }
+}
+
 template <class F> hm_status guarded(F &&f) {
     try {
         return f();
     } catch (...) {
         return HM_ERR_INTERNAL;
     }
+}
+
+// Runs `fn(plan)` (an Engine call that fills a Plan) and exports the result into `out`.
+template <class F> hm_status plan_call(hm_plan *out, F &&fn) {
+    return guarded([&] {
+        hypr::Plan plan;
+        if (hm_status st = fn(plan); st != HM_OK) return st;
+        return export_plan(plan, out);
+    });
 }
 
 } // namespace
@@ -126,19 +149,13 @@ hm_status hm_engine_reconcile(hm_engine *engine, const hm_space_snapshot *snapsh
             info.min_h = w.min_h;
             s.windows.push_back(info);
         }
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.reconcile(s, plan); st != HM_OK) return st;
-        return export_plan(plan, out);
+        return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.reconcile(s, plan); });
     });
 }
 
 hm_status hm_engine_relayout(hm_engine *engine, hm_space_id space, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
-    return guarded([&] {
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.relayout(space, plan); st != HM_OK) return st;
-        return export_plan(plan, out);
-    });
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.relayout(space, plan); });
 }
 
 hm_status hm_engine_report_min_size(hm_engine *engine, hm_window_id window, double min_w, double min_h) {
@@ -148,49 +165,19 @@ hm_status hm_engine_report_min_size(hm_engine *engine, hm_window_id window, doub
 
 hm_status hm_engine_swap(hm_engine *engine, hm_window_id a, hm_window_id b, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
-    return guarded([&] {
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.swap(a, b, plan); st != HM_OK) return st;
-        return export_plan(plan, out);
-    });
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.swap(a, b, plan); });
 }
 
 hm_status hm_engine_resize(hm_engine *engine, hm_window_id window, hm_rect desired, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
-    return guarded([&] {
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.resize(window, hypr::Rect::from_c(desired), plan); st != HM_OK) return st;
-        return export_plan(plan, out);
-    });
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.resize(window, hypr::Rect::from_c(desired), plan); });
 }
-
-namespace {
-
-// Out-of-range values (a C caller can pass anything) are rejected rather than cast.
-bool to_direction(const hm_direction &dir, hypr::Direction &out) { // by reference: copying a bad value is UB
-    std::underlying_type_t<hm_direction> raw;
-    static_assert(sizeof raw == sizeof dir);
-    std::memcpy(&raw, &dir, sizeof raw);
-    switch (raw) {
-    case HM_DIR_LEFT: out = hypr::Direction::Left; return true;
-    case HM_DIR_DOWN: out = hypr::Direction::Down; return true;
-    case HM_DIR_UP: out = hypr::Direction::Up; return true;
-    case HM_DIR_RIGHT: out = hypr::Direction::Right; return true;
-    default: return false;
-    }
-}
-
-} // namespace
 
 hm_status hm_engine_resize_step(hm_engine *engine, hm_window_id window, hm_direction dir, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
     hypr::Direction d;
     if (!to_direction(dir, d)) return HM_ERR_INVALID_ARGUMENT;
-    return guarded([&] {
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.resize_step(window, d, plan); st != HM_OK) return st;
-        return export_plan(plan, out);
-    });
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.resize_step(window, d, plan); });
 }
 
 hm_status hm_engine_move_beside(hm_engine *engine, hm_window_id window, hm_window_id target, hm_direction side,
@@ -198,38 +185,22 @@ hm_status hm_engine_move_beside(hm_engine *engine, hm_window_id window, hm_windo
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
     hypr::Direction d;
     if (!to_direction(side, d)) return HM_ERR_INVALID_ARGUMENT;
-    return guarded([&] {
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.move_beside(window, target, d, plan); st != HM_OK) return st;
-        return export_plan(plan, out);
-    });
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.move_beside(window, target, d, plan); });
 }
 
 hm_status hm_engine_equalize(hm_engine *engine, hm_space_id space, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
-    return guarded([&] {
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.equalize(space, plan); st != HM_OK) return st;
-        return export_plan(plan, out);
-    });
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.equalize(space, plan); });
 }
 
 hm_status hm_engine_rotate_split(hm_engine *engine, hm_window_id window, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
-    return guarded([&] {
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.rotate_split(window, plan); st != HM_OK) return st;
-        return export_plan(plan, out);
-    });
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.rotate_split(window, plan); });
 }
 
 hm_status hm_engine_toggle_zoom(hm_engine *engine, hm_window_id window, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
-    return guarded([&] {
-        hypr::Plan plan;
-        if (hm_status st = engine->impl.toggle_zoom(window, plan); st != HM_OK) return st;
-        return export_plan(plan, out);
-    });
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.toggle_zoom(window, plan); });
 }
 
 hm_window_id hm_engine_zoomed_window(const hm_engine *engine, hm_space_id space) {
