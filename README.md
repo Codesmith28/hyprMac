@@ -35,6 +35,21 @@ The layout engine is C++20 behind a C API, the macOS layer is Swift, and the con
 
 ## Quick start
 ```sh
+curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh
+```
+
+That installs the latest release to `~/Applications`, starts it at login and links a `hyprmac` command into `~/.local/bin`.
+
+```sh
+hyprmac --update      # install the latest release
+hyprmac --uninstall   # undo everything the install did
+hyprmac --reload      # reload init.lua
+```
+
+After install, System Settings opens to Privacy & Security ▸ Accessibility. Turn hyprMac on, and tiling starts within a second. Add `DRY_RUN=1` (`curl ... | DRY_RUN=1 sh`) to only print what would change.
+
+### From source
+```sh
 git clone https://github.com/Codesmith28/hyprMac.git && cd hyprMac
 make            # build the core and build/hyprMac.app
 make test       # tests that need no permissions
@@ -42,12 +57,10 @@ make install    # install to ~/Applications and start at login
 make uninstall  # undo everything install did
 ```
 
-`make preflight` shows what install would change. `DRY_RUN=1` on install or uninstall prints the commands without running them.
-
-After install, System Settings opens to Privacy & Security ▸ Accessibility. Turn hyprMac on, and tiling starts within a second. To try it without installing, run `make run`.
+`make preflight` shows what install would change. `DRY_RUN=1` on install or uninstall prints the commands without running them. To try it without installing, run `make run`.
 
 ## What install changes
-`make install` saves every change, and the original value, in a manifest under `~/Library/Application Support/hyprMac/install/`. `make uninstall` replays that in reverse. Then it takes a fresh snapshot and compares it with the one from before install. Any difference is printed, and uninstall exits with 1.
+The installer saves every change, and the original value, in a manifest under `~/Library/Application Support/hyprMac/install/`. Uninstall replays that in reverse. Then it takes a fresh snapshot and compares it with the one from before install. Any difference is printed, and uninstall exits with 1.
 
 - **Shortcuts.** Adds ⌥8 and ⌥9 ("Switch to Desktop 8/9") only if they're unbound. Existing bindings are never touched.
 - **Stage Manager.** Sets `GloballyEnabled` to false, reads it back, and restores the old value on uninstall.
@@ -61,7 +74,7 @@ Notes:
 - If any install step fails, everything done so far is rolled back.
 - Running `make install` again upgrades. It replaces the app and reloads the agent, and keeps the original values.
 - `make verify-rollback` compares the current state with the pre-install snapshot. Blind spots are listed in [limitations](docs/LIMITATIONS.md#what-verify-rollback-cannot-see).
-- You can uninstall without the repo: `~/Applications/hyprMac.app/Contents/Resources/scripts/uninstall.sh`.
+- You can uninstall without the repo: `hyprmac --uninstall`, or `~/Applications/hyprMac.app/Contents/Resources/scripts/uninstall.sh`.
 
 ## Configuration
 hyprMac reads `~/.config/hyprmac/init.lua`. Every key is optional, and with no file you get the defaults.
@@ -94,7 +107,7 @@ config = {
 }
 ```
 
-- Saving the file reloads it. You can also reload from the menu (**Reload Configuration**) or with `pkill -HUP -x hyprMac`. Check a file with `hyprMac --check-config [path]`.
+- Saving the file reloads it. You can also reload from the menu (**Reload Configuration**) or with `hyprmac --reload`. Check a file with `hyprMac --check-config [path]`.
 - A file with an error is rejected as a whole. hyprMac keeps the old settings and tells you the file, line and problem.
 - The schema is strict. Unknown keys and wrong types are errors. The Lua sandbox has no `io`, `os`, `require` or `load`, and it has memory and instruction limits.
 

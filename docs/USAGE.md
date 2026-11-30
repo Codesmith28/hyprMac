@@ -77,7 +77,7 @@ hyprMac asks to show notifications the first time it runs. If you say no, the sa
 ## Configuration and reloading
 The config is `~/.config/hyprmac/init.lua`. The keys and their ranges are in the [README](../README.md#configuration) and in the file's comments. `osd_popup = false` turns off the on-screen popup.
 
-Saving the file reloads it automatically (about 0.3 s after the last write). You can also use the menu's **Reload Configuration** or `pkill -HUP -x hyprMac`. A plain `pkill -x hyprMac` quits. A file with an error keeps the previous settings and shows the usual notification.
+Saving the file reloads it automatically (about 0.3 s after the last write). You can also use the menu's **Reload Configuration** or `hyprmac --reload` (same as `pkill -HUP -x hyprMac`). A plain `pkill -x hyprMac` quits. A file with an error keeps the previous settings and shows the usual notification.
 
 To check a file without running the app: `hyprMac --check-config [path]` prints `OK` or `file:line: message` and exits 0 or 1. Without a path it checks `--config`, then `~/.config/hyprmac/init.lua`. It never starts the app or touches your shortcuts.
 
