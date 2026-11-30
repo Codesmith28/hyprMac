@@ -193,28 +193,37 @@ public final class GeometryExecutor: @unchecked Sendable {
         if current.isApproximately(goal, tolerance: configuration.skipTolerance) {
             return .landed(ref, revision: target.revision, frame: current, skipped: true)
         }
+        // Every frame the writes below can pass through, so the echo filter recognises our own AX events.
         let now = clock.now()
         echo.record(ref, frame: goal, at: now)
         echo.record(ref, frame: CGRect(origin: current.origin, size: goal.size), at: now)
         echo.record(ref, frame: CGRect(origin: goal.origin, size: current.size), at: now)
 
-        let enhanced = (try? ax.enhancedUserInterface(pid: ref.pid)) ?? false
-        if enhanced { try? ax.setEnhancedUserInterface(false, pid: ref.pid) }
-        var restored = !enhanced
-        defer { if !restored { try? ax.setEnhancedUserInterface(true, pid: ref.pid) } }
-
-        try ax.setSize(goal.size, of: ref)
-        try ax.setPosition(goal.origin, of: ref)
-        try ax.setSize(goal.size, of: ref)
-        if enhanced {
-            try? ax.setEnhancedUserInterface(true, pid: ref.pid)
-            restored = true
+        try withEnhancedUserInterfaceOff(pid: ref.pid) {
+            try ax.setSize(goal.size, of: ref)
+            try ax.setPosition(goal.origin, of: ref)
+            try ax.setSize(goal.size, of: ref)
         }
 
         let actual = try ax.frame(of: ref)
         echo.record(ref, frame: actual, at: clock.now())
-        let tol = configuration.landTolerance
         if target.explicit { return .landed(ref, revision: target.revision, frame: actual, skipped: false) }
+        return outcome(ref, target: target, actual: actual)
+    }
+
+    /// Apps with `AXEnhancedUserInterface` on animate and undershoot resizes; switch it off for
+    /// the writes and back on afterwards, even when a write throws.
+    private func withEnhancedUserInterfaceOff(pid: pid_t, _ body: () throws -> Void) throws {
+        let enhanced = (try? ax.enhancedUserInterface(pid: pid)) ?? false
+        if enhanced { try? ax.setEnhancedUserInterface(false, pid: pid) }
+        defer { if enhanced { try? ax.setEnhancedUserInterface(true, pid: pid) } }
+        try body()
+    }
+
+    /// What the read-back says about a tiling write.
+    private func outcome(_ ref: WindowRef, target: Target, actual: CGRect) -> ExecutorEvent {
+        let goal = target.frame
+        let tol = configuration.landTolerance
         if actual.width > goal.width + tol || actual.height > goal.height + tol {
             return .minSizeDiscovered(ref, CGSize(width: actual.width > goal.width + tol ? actual.width : 0,
                                                   height: actual.height > goal.height + tol ? actual.height : 0))
