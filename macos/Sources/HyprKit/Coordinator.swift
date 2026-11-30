@@ -74,13 +74,13 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     let moverQueue = DispatchQueue(label: "dev.codesmith28.hyprmac.mover")
     /// Delegate callbacks leave `queue` through here, so a delegate may synchronously call back
     /// into the coordinator (`isPaused` does `queue.sync`) without re-entering `queue`.
-    private let deliveryQueue = DispatchQueue(label: "dev.codesmith28.hyprmac.delivery")
+    let deliveryQueue = DispatchQueue(label: "dev.codesmith28.hyprmac.delivery")
     let deps: Dependencies
     let tuning: Tuning
     let logger = Logger(subsystem: "dev.codesmith28.hyprmac", category: "coordinator")
 
     let engine: Engine
-    private let configStore: ConfigStore
+    let configStore: ConfigStore
     public var appStateStore: AppStateStore
     var stateRestored: Set<UInt64> = []
     let identity = WindowIdentityMap()
@@ -116,8 +116,8 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     /// (Coordinator+Fullscreen.swift).
     var limboSince: [UInt64: TimeInterval] = [:]
     private var unresolvedRetries = 0
-    private var warnedRectangle = false
-    private var warnedSeparateSpaces = false
+    var warnedRectangle = false
+    var warnedSeparateSpaces = false
     // Toggle floating ↔ tiling (logic in Coordinator+Toggle.swift).
     /// Per-window explicit choice (true = floating, false = tiled); beats every automatic float decision.
     var floatOverride: [UInt64: Bool] = [:]
@@ -514,80 +514,6 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
                 break
             }
         }
-    }
-
-    // MARK: config & system state
-
-    private func applyConfig(reload: Bool) {
-        switch configStore.load() {
-        case let .loaded(c), let .missingUsedDefaults(c):
-            do {
-                try engine.setConfig(c)
-                applyRules(c.rules)
-                logUnknownDisplays(deps.displays.displays())
-                updateMouseMonitor()
-                bindInput(c.keys)
-                EventLog.shared.emit("config_loaded", ["inner": c.innerGap, "outer": c.outerGap])
-                if reload { notify(.configLoaded) }
-            } catch {
-                EventLog.shared.emit("config_error", ["message": "engine rejected config"])
-            }
-        case let .failedKeptPrevious(message, kept):
-            // A failed first load still needs working shortcuts (the previous = default config).
-            if !reload { applyRules(kept.rules); bindInput(kept.keys) }
-            logger.error("config error: \(message, privacy: .public)")
-            EventLog.shared.emit("config_error", ["message": message])
-            notify(.configError(message))
-        }
-    }
-
-    private func checkSystemState() {
-        let sm = deps.systemState.isStageManagerEnabled
-        if sm != stageManagerPaused {
-            stageManagerPaused = sm
-            updatePausedMirror()
-            if sm {
-                EventLog.shared.emit("paused", ["reason": "stage_manager"])
-                notify(.stageManagerEnabled)
-            }
-            stateChanged()
-        }
-        if !warnedRectangle, deps.systemState.isRectangleRunning {
-            warnedRectangle = true
-            notify(.conflictingApp(name: "Rectangle"))
-        }
-        checkSeparateSpaces()
-    }
-
-    /// Once per run: several displays but "Displays have separate Spaces" is off.
-    private func checkSeparateSpaces() {
-        guard !warnedSeparateSpaces,
-              SeparateSpaces.shouldWarn(displaysHaveSeparateSpaces: deps.systemState.displaysHaveSeparateSpaces,
-                                        displayCount: deps.displays.displays().count) else { return }
-        warnedSeparateSpaces = true
-        EventLog.shared.emit("separate_spaces_off")
-        notify(.separateSpacesOff)
-    }
-
-    /// Never calls the delegate from `queue` (or from inside a `queue.sync`): the callback is
-    /// handed to `deliveryQueue` and from there to `onMain`.
-    func notify(_ notice: TilingNotice) {
-        deliver { [weak self] in
-            guard let self else { return }
-            self.delegate?.tiling(self, didPost: notice)
-        }
-    }
-
-    func stateChanged() {
-        deliver { [weak self] in
-            guard let self else { return }
-            self.delegate?.tilingStateChanged(self)
-        }
-    }
-
-    private func deliver(_ block: @escaping () -> Void) {
-        let onMain = deps.onMain
-        deliveryQueue.async { onMain(block) }
     }
 
     // MARK: helpers
