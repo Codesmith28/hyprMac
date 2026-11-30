@@ -76,4 +76,23 @@ extension Coordinator {
         let onMain = deps.onMain
         deliveryQueue.async { onMain(block) }
     }
+
+    /// `config.displays` / `config.smart_gaps` → engine. Called before every reconcile pass, so a
+    /// reload, a renamed or unplugged display and a new display all take effect on the next plan.
+    func syncGaps(displays: [DisplayInfo]) {
+        engine.setSmartGaps(currentConfig.smartGaps)
+        for d in displays {
+            let o = currentConfig.displays[d.name]
+            engine.setDisplayGaps(display: d.id, inner: o?.inner, outer: o?.outer)
+        }
+    }
+
+    /// Logs `config.displays` names that match no connected display (they are ignored).
+    func logUnknownDisplays(_ displays: [DisplayInfo]) {
+        let known = Set(displays.map(\.name))
+        let unknown = currentConfig.displays.keys.filter { !known.contains($0) }.sorted()
+        guard !unknown.isEmpty else { return }
+        logger.notice("config.displays: no connected display named \(unknown.joined(separator: ", "), privacy: .public); ignored. Connected: \(known.sorted().joined(separator: ", "), privacy: .public)")
+        EventLog.shared.emit("displays_unknown", ["names": unknown, "connected": known.sorted()])
+    }
 }

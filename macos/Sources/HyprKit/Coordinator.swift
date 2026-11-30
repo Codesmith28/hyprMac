@@ -12,7 +12,7 @@ typealias WindowRef = HyprPlatform.WindowRef
 /// the drag-trick mover runs on its own queue because it blocks for up to ~1.5 s.
 public final class Coordinator: TilingController, GeometryExecutorDelegate {
 
-    // MARK: state (queue-confined)
+    // MARK: collaborators
 
     public weak var delegate: TilingControllerDelegate?
     public let queue = DispatchQueue(label: "dev.codesmith28.hyprmac.coordinator")
@@ -27,13 +27,15 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     let engine: Engine
     let configStore: ConfigStore
     public var appStateStore: AppStateStore
-    var stateRestored: Set<UInt64> = []
     let identity = WindowIdentityMap()
     let discovery: WindowDiscovery
     let executor: GeometryExecutor
     let mover: SpaceMover
     let transitions = SpaceTransitionGuard(settle: 0.25)
     private var events: PlatformEvents?
+    var currentConfig: Config { configStore.current }
+
+    // MARK: run state (queue-confined)
 
     var userPaused = false
     var stageManagerPaused = false
@@ -41,50 +43,57 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     var dragging = false
     /// Windows that got non-echo moved/resized events during the current drag (Coordinator+Resize.swift).
     var dragTouched: Set<HyprPlatform.WindowRef> = []
+    private var lastDragEnd: TimeInterval?
     var throwInFlight = false
     /// A throw requested while another was in flight; runs when that one finishes.
     var pendingThrow: Int?
-    var idsByPid: [pid_t: Set<UInt64>] = [:]
-    var fights = FightTracker()
-    /// Small-window float decision per window id, made once from the first-seen size (sticky).
-    var floatDecided: [UInt64: Bool] = [:]
-    /// `rules.float_title` decision per window id (Coordinator+Float.swift), sticky.
-    var titleFloatDecided: [UInt64: Bool] = [:]
-    // focus_follows_mouse (Coordinator+Hover.swift)
-    var hoverGate = HoverFocusGate()
-    var mouseMonitorRunning = false
-    var pins = PinTracker() // rules.desktop (Coordinator+Pin.swift)
-    var currentConfig: Config { configStore.current }
-    var lastTargets: [UInt64: CGRect] = [:]
-    var lastStates: [UInt64: Engine.TileState] = [:]
-    /// When each tracked window first went missing from its Space's snapshot with no Space of its own
-    /// (Coordinator+Fullscreen.swift).
-    var limboSince: [UInt64: TimeInterval] = [:]
     var unresolvedRetries = 0
     var warnedRectangle = false
     var warnedSeparateSpaces = false
-    // Toggle floating ↔ tiling (logic in Coordinator+Toggle.swift).
-    /// Per-window explicit choice (true = floating, false = tiled); beats every automatic float decision.
-    var floatOverride: [UInt64: Bool] = [:]
-    /// The frame each window had when first reconciled, before any tiling.
-    var firstSeenFrame: [UInt64: CGRect] = [:]
-    /// Windows the platform's eligibility rules float (never overridden).
-    var platformFloating: Set<UInt64> = []
-    /// Engine id per ref, as assigned during reconcile. Event handlers look ids up here instead
-    /// of calling `identity.engineID(for:)`, which would re-assign generations for stale refs
-    /// (a late report about a relaunched app's old window).
-    var idByRef: [HyprPlatform.WindowRef: UInt64] = [:]
-    /// Tracked focused window ref on the active Space, used as a fallback when AX focusedApplication/Window fails.
-    var trackedFocusedRef: WindowRef?
-    private var lastDragEnd: TimeInterval?
     private var reconcileGeneration = 0
     /// Timers scheduled on `queue` that haven't fired yet (for `testSettle`).
     var outstandingTimers = 0
     /// Bumped by every state-changing step (for `testSettle`).
     var activity = 0
     var planCount = 0
+
+    // MARK: window tracking (queue-confined)
+
+    /// Engine id per ref, as assigned during reconcile. Event handlers look ids up here instead
+    /// of calling `identity.engineID(for:)`, which would re-assign generations for stale refs
+    /// (a late report about a relaunched app's old window).
+    var idByRef: [HyprPlatform.WindowRef: UInt64] = [:]
+    var idsByPid: [pid_t: Set<UInt64>] = [:]
+    var lastTargets: [UInt64: CGRect] = [:]
+    var lastStates: [UInt64: Engine.TileState] = [:]
+    /// Tracked focused window ref on the active Space, used as a fallback when AX focusedApplication/Window fails.
+    var trackedFocusedRef: WindowRef?
     /// Engine Space ids shown on some display as of the last reconcile.
     var activeSpaces: Set<UInt64> = []
+    /// When each tracked window first went missing from its Space's snapshot with no Space of its own
+    /// (Coordinator+Fullscreen.swift).
+    var limboSince: [UInt64: TimeInterval] = [:]
+    var stateRestored: Set<UInt64> = []
+
+    // MARK: per-feature state
+
+    var fights = FightTracker()
+    /// Small-window float decision per window id, made once from the first-seen size (sticky).
+    var floatDecided: [UInt64: Bool] = [:]
+    /// `rules.float_title` decision per window id (Coordinator+Float.swift), sticky.
+    var titleFloatDecided: [UInt64: Bool] = [:]
+    /// Toggle floating ↔ tiling (Coordinator+Toggle.swift): per-window explicit choice
+    /// (true = floating, false = tiled); beats every automatic float decision.
+    var floatOverride: [UInt64: Bool] = [:]
+    /// The frame each window had when first reconciled, before any tiling.
+    var firstSeenFrame: [UInt64: CGRect] = [:]
+    /// Windows the platform's eligibility rules float (never overridden).
+    var platformFloating: Set<UInt64> = []
+    /// focus_follows_mouse (Coordinator+Hover.swift)
+    var hoverGate = HoverFocusGate()
+    var mouseMonitorRunning = false
+    /// rules.desktop (Coordinator+Pin.swift)
+    var pins = PinTracker()
 
     /// Lock-protected mirror of `userPaused || stageManagerPaused`, so `isPaused` never waits for
     /// the coordinator queue (which may be busy with slow AX work) and is safe from any thread.
