@@ -1,5 +1,5 @@
 #pragma once
-// C++ view of the configuration. Shared by the engine (Agent A) and the Lua loader (Agent B).
+// C++ view of the configuration, shared by the engine and the Lua loader.
 #include "hypr/hypr_core.h"
 #include <string>
 

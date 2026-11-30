@@ -26,7 +26,7 @@ struct Result {
 };
 
 // Sentinel config so tests can see whether *inout was touched.
-hm_config sentinel() { return hm_config{1.25, 2.5, 0.75}; }
+hm_config sentinel() { return hm_config{1.25, 2.5, 0.75, 0, 0, 0}; }
 
 bool same(const hm_config &a, const hm_config &b) {
     return std::memcmp(&a, &b, sizeof a) == 0;
