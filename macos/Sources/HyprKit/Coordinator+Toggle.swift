@@ -32,10 +32,7 @@ extension Coordinator {
         case .tiled:
             floatOverride[id] = true
             let frame = restoreFrame(for: window, id: id)
-            if let bundle = bundleID(for: window) {
-                let savedFrame = frame ?? (try? deps.ax.frame(of: window)) ?? firstSeenFrame[id]
-                appStateStore.save(bundleID: bundle, state: SavedAppState(state: .floating, frame: savedFrame))
-            }
+            saveAppState(for: window, .floating, frame: frame ?? (try? deps.ax.frame(of: window)) ?? firstSeenFrame[id])
             reconcileNow() // the window leaves the tree; its neighbours reflow
             if let frame { executor.place(window, frame: frame) }
             EventLog.shared.emit("toggle_float", ["window": Int(window.windowID), "state": "floating"])
@@ -45,9 +42,7 @@ extension Coordinator {
             floatOverride[id] = false
             fights.forget(id)
             let lastFrame = firstSeenFrame[id] ?? (try? deps.ax.frame(of: window))
-            if let bundle = bundleID(for: window) {
-                appStateStore.save(bundleID: bundle, state: SavedAppState(state: .tiled, frame: lastFrame))
-            }
+            saveAppState(for: window, .tiled, frame: lastFrame)
             reconcileNow() // dwindle insertion
             EventLog.shared.emit("toggle_float", ["window": Int(window.windowID), "state": "tiled"])
             notify(.windowStateToggled(app: appDisplayName(for: window), state: .tiled))

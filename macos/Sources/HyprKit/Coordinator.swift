@@ -272,9 +272,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
                 if let id = idByRef[window], lastStates[id] == .floating || floatOverride[id] == true {
                     if let frame = try? deps.ax.frame(of: window), frame.width > 0, frame.height > 0 {
                         firstSeenFrame[id] = frame
-                        if let bundle = bundleID(for: window) {
-                            appStateStore.save(bundleID: bundle, state: SavedAppState(state: .floating, frame: frame))
-                        }
+                        saveAppState(for: window, .floating, frame: frame)
                     }
                     return
                 }

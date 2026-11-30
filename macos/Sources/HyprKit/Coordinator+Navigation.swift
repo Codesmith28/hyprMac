@@ -124,9 +124,7 @@ extension Coordinator {
             if let frame {
                 firstSeenFrame[id] = frame
                 executor.place(window, frame: frame)
-                if let bundle = bundleID(for: window) {
-                    appStateStore.save(bundleID: bundle, state: SavedAppState(state: .floating, frame: frame))
-                }
+                saveAppState(for: window, .floating, frame: frame)
             }
             let app = appDisplayName(for: window)
             EventLog.shared.emit("center_window", ["window": Int(window.windowID), "state": "floating"])
@@ -136,9 +134,7 @@ extension Coordinator {
             guard let frame = calculateCenteredFrame(for: window, id: id, isAlreadyFloating: true) else { return }
             firstSeenFrame[id] = frame
             executor.place(window, frame: frame)
-            if let bundle = bundleID(for: window) {
-                appStateStore.save(bundleID: bundle, state: SavedAppState(state: .floating, frame: frame))
-            }
+            saveAppState(for: window, .floating, frame: frame)
             let app = appDisplayName(for: window)
             EventLog.shared.emit("center_window", ["window": Int(window.windowID), "state": "floating"])
             notify(.windowCentered(app: app))

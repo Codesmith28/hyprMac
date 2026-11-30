@@ -35,6 +35,12 @@ extension Coordinator {
         return appDisplayName(for: ref)
     }
 
+    /// Persists the window's state for its app; a no-op when the app has no bundle id.
+    func saveAppState(for ref: HyprPlatform.WindowRef, _ state: SavedAppState.State, frame: CGRect?) {
+        guard let bundle = bundleID(for: ref) else { return }
+        appStateStore.save(bundleID: bundle, state: state, frame: frame)
+    }
+
     /// Restores saved state for an app when first evaluated:
     /// - If `.floating`: apply `floatOverride[id] = true` and use the saved frame if available.
     /// - If `.tiled`: apply `floatOverride[id] = false`.
@@ -48,16 +54,11 @@ extension Coordinator {
 
         if let saved = appStateStore.savedState(for: bundle) {
             switch saved.state {
-            case .floating:
-                floatOverride[id] = true
+            case .floating, .tiled:
+                floatOverride[id] = saved.state == .floating
                 if let savedFrame = saved.frame, savedFrame.width > 0, savedFrame.height > 0 {
                     firstSeenFrame[id] = savedFrame
-                    executor.place(windowRef, frame: savedFrame)
-                }
-            case .tiled:
-                floatOverride[id] = false
-                if let savedFrame = saved.frame, savedFrame.width > 0, savedFrame.height > 0 {
-                    firstSeenFrame[id] = savedFrame
+                    if saved.state == .floating { executor.place(windowRef, frame: savedFrame) }
                 }
             case .fullscreen:
                 break
@@ -65,24 +66,20 @@ extension Coordinator {
         } else if platform == .floating, frame.width > 0, frame.height > 0 {
             // Natively floating window without prior saved state: save initial dimensions
             firstSeenFrame[id] = frame
-            appStateStore.save(bundleID: bundle, state: SavedAppState(state: .floating, frame: frame))
+            appStateStore.save(bundleID: bundle, state: .floating, frame: frame)
         }
     }
 
     /// Tracks fullscreen transitions and updates `appStateStore` accordingly.
     func noteWindowStateChanged(id: UInt64, oldState: Engine.TileState?, newState: Engine.TileState, frame: CGRect?) {
         guard let bundle = bundleID(for: id) else { return }
-        let currentFrame = firstSeenFrame[id] ?? frame
-        if newState == .fullscreen {
-            if oldState != .fullscreen {
-                appStateStore.save(bundleID: bundle, state: SavedAppState(state: .fullscreen, frame: currentFrame))
-            }
-        } else if oldState == .fullscreen {
-            if newState == .floating {
-                appStateStore.save(bundleID: bundle, state: SavedAppState(state: .floating, frame: currentFrame))
-            } else if newState == .tiled {
-                appStateStore.save(bundleID: bundle, state: SavedAppState(state: .tiled, frame: currentFrame))
-            }
+        let toSave: SavedAppState.State
+        switch (oldState == .fullscreen, newState) {
+        case (false, .fullscreen): toSave = .fullscreen
+        case (true, .floating): toSave = .floating // left fullscreen
+        case (true, .tiled): toSave = .tiled
+        default: return
         }
+        appStateStore.save(bundleID: bundle, state: toSave, frame: firstSeenFrame[id] ?? frame)
     }
 }
