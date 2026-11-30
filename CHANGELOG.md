@@ -9,7 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### 🚀 Added
-- ⛶ **Toggle Fullscreen**: `⌥⇧⌘F` toggles native macOS fullscreen for the focused window; a tiled window returns to its tile when it leaves fullscreen. Rebind it with `keys.toggle_fullscreen`.
+- ⛶ **Fullscreen**: `⌥⇧⌘F` toggles fullscreen. The window goes back to its tile afterwards.
+
+### 🐛 Fixed
+- 🪟 **Hold until the window follows**: throwing a Herdr window no longer leaves it behind. hyprMac keeps holding the titlebar until the window actually moves, then switches Desktops.
+- 💬 **Clearer notice**: if a window still stays behind, the notice says so.
 
 ---
 

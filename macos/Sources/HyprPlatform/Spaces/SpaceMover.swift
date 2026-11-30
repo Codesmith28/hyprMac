@@ -9,6 +9,9 @@ public enum SpaceMoveResult: Equatable, Sendable {
     case refusedFullscreen
     case noGrabPoint
     case timedOut
+    /// The Space switched but the window stayed on its old Space: the app never turned the
+    /// synthetic mouse-down into a window drag.
+    case leftBehind
     /// A Space transition is still animating; a ⌥N now would be silently dropped. Retry later.
     case transitionInFlight
     case failed(AXBackendError)
@@ -26,6 +29,15 @@ public final class SpaceMover {
         public var trafficLightsOffset: CGFloat = 80
         /// Pause between mouse-down and the key press (allows custom-titlebar apps to initialize drag).
         public var pressDelay: TimeInterval = 0.04
+        /// How long to wait for the window server to show the window following the drag before
+        /// pressing ⌥N anyway. Apps that drag their own titlebar (GPUI: Herdr) call
+        /// `performWindowDragWithEvent:` late, and only motion after that call moves the window.
+        /// Motion already queued is lost, so a quick burst can leave the window behind.
+        public var engageTimeout: TimeInterval = 0.3
+        /// Poll interval for the window's bounds while waiting for the drag to take hold.
+        public var engagePollInterval: TimeInterval = 0.01
+        /// Re-post a small drag this often until the window follows (Herdr: ~60 ms, one nudge).
+        public var engageNudgeInterval: TimeInterval = 0.02
         public var pollInterval: TimeInterval = 0.01
         /// How long to wait for the active Space to become the target.
         public var switchTimeout: TimeInterval = 1.0
@@ -314,6 +326,37 @@ public final class SpaceMover {
         return .postedWhileHeld
     }
 
+    /// Waits until the window server shows the window following the drag, nudging the pointer
+    /// meanwhile so there is fresh motion after the app starts its window drag. Returns whether
+    /// it took hold; on timeout the throw goes ahead as before (logged).
+    @discardableResult
+    func waitForDragToTakeHold(_ window: WindowRef, from before: CGRect, grab: CGPoint, dragPoint: CGPoint) -> Bool {
+        guard let ws = windowServer else { return false }
+        let start = clock.now()
+        var lastNudge = start
+        var nudges = 0
+        while clock.now() - start < configuration.engageTimeout {
+            clock.sleep(configuration.engagePollInterval)
+            if let now = ws.bounds(of: window.windowID), now.origin != before.origin {
+                if nudges > 0 {
+                    let ms = Int((clock.now() - start) * 1000)
+                    Log.mover.info("drag took hold after \(ms) ms, \(nudges) nudge(s)")
+                }
+                return true
+            }
+            if clock.now() - lastNudge >= configuration.engageNudgeInterval {
+                nudges += 1
+                // Alternate 2 pt further and back, so every nudge is real motion.
+                let jitter: CGFloat = nudges % 2 == 1 ? (dragPoint.x >= grab.x ? 2 : -2) : 0
+                poster.post(.leftMouseDragged(CGPoint(x: dragPoint.x + jitter, y: dragPoint.y)))
+                lastNudge = clock.now()
+            }
+        }
+        let limit = Int(configuration.engageTimeout * 1000)
+        Log.mover.notice("drag never took hold of \(window.description) within \(limit) ms; throwing anyway")
+        return false
+    }
+
     public func move(_ window: WindowRef, toSpace n: Int) -> SpaceMoveResult {
         let frame: CGRect
         do { frame = try ax.frame(of: window) } catch let e as AXBackendError { return .failed(e) } catch { return .failed(.other(-1)) }
@@ -338,7 +381,9 @@ public final class SpaceMover {
         let maxDelta: CGFloat = 12
         let dragDelta: CGFloat = (grab.x + maxDelta < frame.maxX - 6) ? maxDelta : -maxDelta
         let dragPoint = CGPoint(x: grab.x + dragDelta, y: grab.y)
+        let before = windowServer?.bounds(of: window.windowID)
         poster.post(.leftMouseDragged(dragPoint))
+        if let before { waitForDragToTakeHold(window, from: before, grab: grab, dragPoint: dragPoint) }
         poster.post(.leftMouseDragged(grab))
 
         var mouseReleased = false
@@ -378,7 +423,7 @@ public final class SpaceMover {
             let winSpaces = spaces.spaces(of: window.windowID)
             if !winSpaces.isEmpty && !winSpaces.contains(target.id) {
                 Log.mover.error("throw: window \(window.description) failed to travel with space switch (still on \(winSpaces))")
-                return .timedOut
+                return .leftBehind
             }
         }
         return .moved

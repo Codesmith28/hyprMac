@@ -98,7 +98,9 @@ import Testing
         let (desk, w, mover) = setup([])
         #expect(mover.move(w, toSpace: 2) == .moved)
         #expect(mover.lastShiftOutcome == .notHeld)
-        #expect(desk.clock.sleeps.first == mover.configuration.pressDelay && desk.clock.sleeps[1] == mover.configuration.pollInterval)
+        // One bounds poll sees the drag take hold, then the press delay, then Space polling.
+        #expect(desk.clock.sleeps.prefix(3) == [mover.configuration.engagePollInterval, mover.configuration.pressDelay,
+                                                 mover.configuration.pollInterval])
     }
 
     @Test func waitsForShiftReleaseBeforeOptionN() {
@@ -130,7 +132,7 @@ import Testing
         desk.holdModifiers(.maskShift)
         _ = mover.move(w, toSpace: 2)
         #expect(mover.lastShiftOutcome == .postedWhileHeld)
-        #expect(desk.clock.sleeps[1] == mover.configuration.pollInterval) // straight to polling the Space
+        #expect(desk.clock.sleeps[2] == mover.configuration.pollInterval) // straight to polling the Space
     }
 
     @Test func mouseEventsArePostedWithoutModifiers() {
@@ -248,5 +250,49 @@ import Testing
         #expect(grab?.x == 844) // maxX (884) - 40 = 844
         #expect(mover.move(w, toSpace: 2) == .moved)
         #expect(desk.space(of: w) == desk.spaces.userSpace(index: 2, display: 1)?.id)
+    }
+
+    // MARK: drag must take hold (Herdr)
+
+    /// Herdr starts its window drag late; the motion already queued is lost. The mover nudges
+    /// until the window server shows the window following, then throws.
+    @Test func lateDragIsNudgedUntilTheWindowFollows() {
+        let (desk, w, mover) = setup([])
+        desk.updateQuirks(w) { $0.dragLag = 2 }
+        #expect(mover.move(w, toSpace: 2) == .moved)
+        #expect(desk.space(of: w) == desk.spaces.userSpace(index: 2, display: 1)?.id)
+        let beforeKey = desk.posted.prefix { if case .keyDown = $0 { return false }; return true }
+        let drags = beforeKey.filter { if case .leftMouseDragged = $0 { return true }; return false }
+        #expect(drags.count >= 4) // first drag, ≥2 nudges, back to the grab point
+        // It follows only motion after the late start, so it lands a few points off; the
+        // layout retiles it on arrival.
+    }
+
+    /// Without waiting (the old burst), the same app leaves the window behind.
+    @Test func burstWithoutWaitingLeavesALateDragWindowBehind() {
+        let (desk, w, mover) = setup([])
+        desk.updateQuirks(w) { $0.dragLag = 2 }
+        mover.configuration.engageTimeout = 0
+        #expect(mover.move(w, toSpace: 2) == .leftBehind)
+        #expect(desk.space(of: w) == desk.spaces.userSpace(index: 1, display: 1)?.id)
+        #expect(!desk.poster.isButtonHeld(.left))
+    }
+
+    /// A window that never follows: give up after `engageTimeout` and throw anyway.
+    @Test func dragThatNeverTakesHoldTimesOutThenThrows() {
+        let (desk, w, mover) = setup([])
+        desk.updateQuirks(w) { $0.dragLag = .max }
+        let start = desk.clock.now()
+        #expect(mover.move(w, toSpace: 2) == .leftBehind)
+        #expect(desk.posted.contains(.keyDown(19, .maskAlternate)))
+        #expect(desk.clock.now() - start >= mover.configuration.engageTimeout)
+    }
+
+    /// AppKit windows follow the first drag: no nudges, no extra wait.
+    @Test func appKitWindowNeedsNoNudge() {
+        let (desk, w, mover) = setup([])
+        #expect(mover.move(w, toSpace: 2) == .moved)
+        let beforeKey = desk.posted.prefix { if case .keyDown = $0 { return false }; return true }
+        #expect(beforeKey.filter { if case .leftMouseDragged = $0 { return true }; return false }.count == 2)
     }
 }

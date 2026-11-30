@@ -651,6 +651,8 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
                         notify(.throwFailed(requested: n, reason: "This window has no titlebar area to grab."))
                     case .timedOut:
                         notify(.throwFailed(requested: n, reason: "macOS didn't switch Desktops in time. Is \(currentConfig.keys.switchModifiers.symbols)\(n) bound to “Switch to Desktop \(n)”?"))
+                    case .leftBehind:
+                        notify(.throwFailed(requested: n, reason: "The Desktop switched, but the window stayed behind."))
                     case let .failed(e):
                         notify(.throwFailed(requested: n, reason: "Accessibility error: \(e)"))
                     }
@@ -787,6 +789,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         case .refusedFullscreen: return "refusedFullscreen"
         case .noGrabPoint: return "noGrabPoint"
         case .timedOut: return "timedOut"
+        case .leftBehind: return "leftBehind"
         case .transitionInFlight: return "transitionInFlight"
         case .failed: return "failed"
         }

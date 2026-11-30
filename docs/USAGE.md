@@ -10,7 +10,7 @@ hyprMac lives in the menu bar (the 2×2 grid icon). It has no Dock icon. After `
 | ⌥⇧1 … ⌥⇧9 | Move the focused window to Desktop N. You follow it, and it keeps focus. |
 | ⌥⇧F | Float or tile the focused window. Floating restores the size hyprMac first saw, centred. The choice sticks until you toggle again or close the window. Fullscreen windows are ignored. |
 | ⌥⇧C | Center the focused window. If tiled, floats and centers it at its original size. |
-| ⌥⇧⌘F | Toggle native macOS fullscreen for the focused window. Leaving fullscreen returns a tiled window to its tile. |
+| ⌥⇧⌘F | Toggle fullscreen. The window goes back to its tile afterwards. |
 | ⌥⇧H / J / K / L or ⌥⇧← / ↓ / ↑ / → | Move focus in the BSP tree (left, down, up, right). |
 | ⌥⇧⌘H / J / K / L or ⌥⇧⌘← / ↓ / ↑ / → | Move/swap the focused window in the BSP tree (left, down, up, right). Focus follows the moved window. |
 | ⌥⇧R | Flip the focused tile's split between side by side and stacked (`rotate_split`, also in the menu). Rebind it under `keys`; it can't be turned off. |

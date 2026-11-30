@@ -271,14 +271,14 @@ import Testing
         #expect(desk.posted.suffix(2) == [.warpCursor(CGPoint(x: 1000, y: 800)), .leftMouseUp(CGPoint(x: 1000, y: 800))])
     }
 
-    @Test func windowFailingToTravelWithSpaceSwitchReportsTimeout() {
+    @Test func windowFailingToTravelWithSpaceSwitchReportsLeftBehind() {
         let (desk, w, mover) = setup()
         // Override spaces provider for this window so it appears to stay on Space 1
         desk.spaces.spacesOverride = { wid in
             if wid == w.windowID { return [desk.spaces.userSpace(index: 1, display: 1)!.id] }
             return nil
         }
-        #expect(mover.move(w, toSpace: 2) == .timedOut)
+        #expect(mover.move(w, toSpace: 2) == .leftBehind)
         // Mouse is still cleanly released
         #expect(desk.posted.suffix(2) == [.leftMouseUp(CGPoint(x: 300, y: 108)), .warpCursor(CGPoint(x: 1000, y: 800))])
     }

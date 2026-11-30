@@ -36,6 +36,10 @@ public struct FakeWindowQuirks: Equatable, Sendable {
     public var closesOnWrite = false
     /// The app reverts to its previous size right after a resize.
     public var snapsBack = false
+    /// Drag events after a titlebar mouse-down that move nothing. 0: the window server drags the
+    /// window from the first event (AppKit). Herdr-like apps start the window drag late, and
+    /// the motion already queued by then is lost.
+    public var dragLag = 0
     /// Titlebar hit-test regions (e.g. a tab `AXRadioButton`); elsewhere the titlebar is the window.
     public var titlebarRegions: [FakeTitlebarRegion] = []
     /// Real macOS: a minimized standard window reports subrole "AXDialog" (observed on macOS 26/27).
@@ -138,6 +142,9 @@ public final class FakeDesktop: @unchecked Sendable {
     var cursor = CGPoint.zero
     var grabbed: WindowRef?
     var mouseIsDown = false
+    /// Drag events since the mouse-down, and whether the grabbed window follows the pointer yet.
+    var dragEvents = 0
+    var dragEngaged = false
     var postedEvents: [SyntheticEvent] = []
     var pendingSwitch: (display: DisplayID, target: SpaceID, at: TimeInterval, carry: WindowRef?)?
     var transitionEnd: TimeInterval = -.infinity
