@@ -6,55 +6,77 @@ import HyprPlatform
 ///
 /// A window is a candidate only when ALL hold: its app is in `rules.desktop`; it was not among the
 /// windows present when pinning was first evaluated (startup or the reload that enabled it); a
-/// window-created event for it (or its app) arrived within `pinFreshness` seconds (so windows of
+/// window-created event for it (or its app) arrived within `PinTracker.freshness` seconds (so windows of
 /// other Spaces that merely become visible later are never moved); it is plain tiled (not
 /// fullscreen/minimized/hidden, not floating by rule, title, size or platform); it is not already on
 /// Desktop N. Each window is tried at most once: a failure (`noGrabPoint`, `timedOut`, …) is logged and
 /// never retried. While a Space transition animates, the attempt is postponed to the next reconcile
 /// (it is not counted as a try).
+/// What `rules.desktop` remembers between reconciles. All on `queue`.
+struct PinTracker {
+    static let freshness: TimeInterval = 5
+
+    /// Windows that existed when pinning was first evaluated; nil until then.
+    var baseline: Set<HyprPlatform.WindowRef>?
+    /// Windows already decided (pinned, tried, or ruled out); each is considered once.
+    var handled: Set<HyprPlatform.WindowRef> = []
+    /// The window selected during this reconcile pass, started after it.
+    var pending: (ref: HyprPlatform.WindowRef, desktop: Int)?
+    private var freshRefs: [HyprPlatform.WindowRef: TimeInterval] = [:]
+    private var freshPids: [pid_t: TimeInterval] = [:]
+
+    /// A window-created event (`window` set) or an app launch (nil) arrived at `now`.
+    mutating func noteFresh(pid: pid_t, window: HyprPlatform.WindowRef?, now: TimeInterval) {
+        if let window { freshRefs[window] = now } else { freshPids[pid] = now }
+        if freshRefs.count > 512 { freshRefs = freshRefs.filter { now - $1 <= Self.freshness } }
+    }
+
+    func isFresh(_ ref: HyprPlatform.WindowRef, now: TimeInterval) -> Bool {
+        (freshRefs[ref].map { now - $0 <= Self.freshness } ?? false)
+            || (freshPids[ref.pid].map { now - $0 <= Self.freshness } ?? false)
+    }
+
+    mutating func forget(pid: pid_t) { freshPids[pid] = nil }
+}
+
 extension Coordinator {
-    static let pinFreshness: TimeInterval = 5
 
     /// Window-created / app-launched bookkeeping. On `queue`.
     func notePinFresh(pid: pid_t, window: HyprPlatform.WindowRef?) {
-        let now = deps.clock.now()
-        if let window { pinFreshRefs[window] = now } else { pinFreshPids[pid] = now }
-        if pinFreshRefs.count > 512 { pinFreshRefs = pinFreshRefs.filter { now - $1 <= Self.pinFreshness } }
+        pins.noteFresh(pid: pid, window: window, now: deps.clock.now())
     }
 
     /// Records the windows that exist when pinning is first evaluated (start, or the reload that
     /// enabled it), before any window is considered. On `queue`.
     func ensurePinBaseline() {
-        guard pinBaseline == nil, !currentConfig.rules.desktop.isEmpty else { return }
-        pinBaseline = currentWindowRefs()
+        guard pins.baseline == nil, !currentConfig.rules.desktop.isEmpty else { return }
+        pins.baseline = currentWindowRefs()
     }
 
     /// Inspects one discovered window during reconcile; may select it as the pending pin. On `queue`.
     func considerPin(ref: HyprPlatform.WindowRef, state: Engine.TileState, platform: WindowState, display: DisplayID) {
         let rules = currentConfig.rules.desktop
         guard !rules.isEmpty else { return }
-        guard pinPending == nil, !pinHandled.contains(ref), !(pinBaseline?.contains(ref) ?? true),
+        guard pins.pending == nil, !pins.handled.contains(ref), !(pins.baseline?.contains(ref) ?? true),
               let bundle = bundleID(for: ref), let n = rules[bundle] else { return }
         let now = deps.clock.now()
-        let fresh = (pinFreshRefs[ref].map { now - $0 <= Self.pinFreshness } ?? false)
-            || (pinFreshPids[ref.pid].map { now - $0 <= Self.pinFreshness } ?? false)
-        guard fresh else { return }
-        guard state == .tiled, platform == .tiled else { pinHandled.insert(ref); return } // never moved, ever
+        guard pins.isFresh(ref, now: now) else { return }
+        guard state == .tiled, platform == .tiled else { pins.handled.insert(ref); return } // never moved, ever
         guard let target = deps.spaces.userSpace(index: n, display: display) else {
-            pinHandled.insert(ref)
+            pins.handled.insert(ref)
             logPin(ref, n, "noSuchSpace")
             return
         }
-        if target.id == deps.spaces.activeSpace(display: display) { pinHandled.insert(ref); return }
+        if target.id == deps.spaces.activeSpace(display: display) { pins.handled.insert(ref); return }
         if transitions.remaining(now: now) > 0 { return } // postponed, not a try
-        pinHandled.insert(ref)
-        pinPending = (ref, n)
+        pins.handled.insert(ref)
+        pins.pending = (ref, n)
     }
 
     /// Starts the selected pin (after the reconcile pass). On `queue`.
     func startPendingPin() {
-        guard let (ref, n) = pinPending else { return }
-        pinPending = nil
+        guard let (ref, n) = pins.pending else { return }
+        pins.pending = nil
         guard !throwInFlight else { return }
         activity += 1
         throwInFlight = true

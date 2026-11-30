@@ -109,12 +109,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     // focus_follows_mouse (Coordinator+Hover.swift)
     var hoverGate = HoverFocusGate()
     var mouseMonitorRunning = false
-    // rules.desktop (Coordinator+Pin.swift)
-    var pinBaseline: Set<HyprPlatform.WindowRef>?
-    var pinHandled: Set<HyprPlatform.WindowRef> = []
-    var pinPending: (ref: HyprPlatform.WindowRef, desktop: Int)?
-    var pinFreshRefs: [HyprPlatform.WindowRef: TimeInterval] = [:]
-    var pinFreshPids: [pid_t: TimeInterval] = [:]
+    var pins = PinTracker() // rules.desktop (Coordinator+Pin.swift)
     var currentConfig: Config { configStore.current }
     var lastTargets: [UInt64: CGRect] = [:]
     var lastStates: [UInt64: Engine.TileState] = [:]
@@ -298,7 +293,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         case let .appTerminated(pid):
             for id in idsByPid.removeValue(forKey: pid) ?? [] { forgetEngineWindow(id) }
             idByRef = idByRef.filter { $0.key.pid != pid }
-            pinFreshPids[pid] = nil
+            pins.forget(pid: pid)
             executor.forget(pid: pid)
             scheduleReconcile(after: tuning.debounce)
         case .activeSpaceChanged:
