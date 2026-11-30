@@ -16,6 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### 🔄 Changed
 - ⚡ **`make dev`**: a debug build that installs and reloads in a few seconds after a small edit.
 
+### 🧹 Maintenance
+- 🔧 **CI**: GitHub Actions moved to Node 24, so the deprecation warning is gone.
+
 ---
 
 ## [0.3.1] - 2026-11-30
