@@ -1,5 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="128" height="128" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="278 278 468 468" width="128" height="128">
   <title>hyprMac</title>
-  <rect x="4" y="4" width="92" height="92" rx="18"/>
-  <path d="M50 4V96M4 50H96"/>
+  <path fill="#1d1d1f" fill-rule="evenodd" d="M384 278H640A106 106 0 0 1 746 384V640A106 106 0 0 1 640 746H384A106 106 0 0 1 278 640V384A106 106 0 0 1 384 278Z M384 322H490V490H322V384A62 62 0 0 1 384 322Z M534 322H640A62 62 0 0 1 702 384V490H534Z M534 534H702V640A62 62 0 0 1 640 702H534Z M322 534H490V702H384A62 62 0 0 1 322 640Z"/>
 </svg>

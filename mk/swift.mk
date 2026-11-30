@@ -38,15 +38,18 @@ app: swift-build                               ## assemble + sign build/hyprMac.
 	cp $$BIN/hyprMac $(APP_BUNDLE)/Contents/MacOS/hyprMac; \
 	cp macos/Resources/Info.plist $(APP_BUNDLE)/Contents/Info.plist; \
 	cp config/init.lua.example $(APP_BUNDLE)/Contents/Resources/; \
-	if [ -f macos/Resources/AppIcon.icns ]; then cp macos/Resources/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/; fi; \
+	cp macos/Resources/AppIcon.icns macos/Resources/Assets.car $(APP_BUNDLE)/Contents/Resources/; \
 	cp scripts/*.sh scripts/hyprmac $(APP_BUNDLE)/Contents/Resources/scripts/ 2>/dev/null || true; \
 	cp scripts/lib/*.sh $(APP_BUNDLE)/Contents/Resources/scripts/lib/ 2>/dev/null || true; \
 	scripts/sign_identity.sh sign $(APP_BUNDLE); \
 	echo "built $(APP_BUNDLE)"
 
-icon:                                          ## redraw macos/Resources/AppIcon.icns from scripts/make_icon.swift
-	swift scripts/make_icon.swift $(BUILD)/AppIcon.iconset
-	iconutil -c icns $(BUILD)/AppIcon.iconset -o macos/Resources/AppIcon.icns
+icon:                                          ## rebuild Assets.car + AppIcon.icns from AppIcon.icon (needs Xcode 26)
+	@mkdir -p $(BUILD)/icon
+	DEVELOPER_DIR=$${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer} xcrun actool $(CURDIR)/macos/Resources/AppIcon.icon \
+	  --compile $(CURDIR)/$(BUILD)/icon --platform macosx --minimum-deployment-target 14.0 --app-icon AppIcon \
+	  --output-partial-info-plist $(CURDIR)/$(BUILD)/icon/partial.plist >/dev/null
+	cp $(BUILD)/icon/Assets.car $(BUILD)/icon/AppIcon.icns macos/Resources/
 
 run: app                                       ## run the app from build/ (foreground, logs to terminal)
 	$(APP_BUNDLE)/Contents/MacOS/hyprMac

@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [0.3.2] - 2026-11-30
+## [0.3.2] - 2026-12-01
 
 ### 🚀 Added
-- 🎨 **Logo**: a new app icon and logo, a plain 2×2 window grid.
+- 🎨 **Logo**: a plain 2×2 window grid. The app icon follows macOS light, dark, tinted and clear styles.
 - 📥 **One-line install**: `curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh`.
 - ⌨️ **`hyprmac` command**: `--update`, `--uninstall`, `--reload`.
 
