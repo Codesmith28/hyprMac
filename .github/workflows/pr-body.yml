@@ -1,0 +1,43 @@
+name: Release PR body
+
+# On a release/vX.Y.Z PR, write that version's CHANGELOG.md section into the PR body.
+# It runs again on every push, so the body always matches the changelog.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-body-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  body:
+    if: startsWith(github.event.pull_request.head.ref, 'release/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      PR: ${{ github.event.pull_request.number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Fill the PR body from CHANGELOG.md
+        run: |
+          VERSION="${BRANCH#release/v}"
+          DATE="$(grep -m1 "^## \[$VERSION\]" CHANGELOG.md | sed -n 's/.*\] - //p')"
+          {
+            echo "## 📋 Changelog (v$VERSION${DATE:+ - $DATE})"
+            echo
+            scripts/release/notes.sh "$VERSION" --footer /dev/null
+            echo
+            echo "_Filled from CHANGELOG.md. Edit the changelog, not this body._"
+          } > body.md
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --body-file body.md

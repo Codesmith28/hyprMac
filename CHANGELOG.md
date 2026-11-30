@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### 🧹 Maintenance
 - 🔧 **CI**: GitHub Actions moved to Node 24, so the deprecation warning is gone.
+- 📝 **Release automation**: a release PR's body, its tag and the GitHub release all come from CHANGELOG.md.
 
 ---
 

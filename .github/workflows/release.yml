@@ -65,9 +65,11 @@ jobs:
             fi
             echo "$TAG already points at the merge commit; reusing it"
           else
+            # The tag message is the CHANGELOG section, same as the release notes.
+            { echo "hyprMac $VERSION"; echo; scripts/release/notes.sh "$VERSION" --footer /dev/null; } > tag.txt
             git -c user.name="github-actions[bot]" \
                 -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-                tag -a "$TAG" -m "hyprMac $VERSION" "$MERGE_SHA"
+                tag -a "$TAG" --cleanup=verbatim -F tag.txt "$MERGE_SHA"
             git push origin "refs/tags/$TAG"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
