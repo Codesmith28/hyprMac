@@ -3,7 +3,6 @@ import Foundation
 /// Read-only view of native Spaces through SkyLight.
 enum Spaces {
     struct Display {
-        let identifier: String
         let current: UInt64
         /// ManagedSpaceIDs of user (type 0) Spaces in Mission Control order.
         let userSpaces: [UInt64]
@@ -23,13 +22,12 @@ enum Spaces {
         guard let conn = Private.mainConnection, let copy = Private.copyManagedDisplaySpaces,
               let arr = copy(conn())?.takeRetainedValue() as? [[String: Any]] else { return [] }
         return arr.map { d in
-            let ident = d["Display Identifier"] as? String ?? "?"
             let cur = (d["Current Space"] as? [String: Any]).flatMap { spaceID($0) } ?? 0
             let spaces = (d["Spaces"] as? [[String: Any]] ?? []).compactMap { s -> (UInt64, Int)? in
                 guard let id = spaceID(s) else { return nil }
                 return (id, (s["type"] as? NSNumber)?.intValue ?? -1)
             }
-            return Display(identifier: ident, current: cur,
+            return Display(current: cur,
                            userSpaces: spaces.filter { $0.1 == 0 }.map { $0.0 },
                            allSpaces: spaces.map { (id: $0.0, type: $0.1) })
         }

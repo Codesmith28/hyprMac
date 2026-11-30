@@ -30,7 +30,7 @@ enum FixtureSelfTest {
         }
         defer {
             f.quit()
-            front?.activate(options: NSApplication.ActivationOptions(rawValue: 1 << 1))
+            front?.activate(options: activateIgnoringOtherApps)
         }
 
         let ready = try? f.waitReady(timeout: 10)

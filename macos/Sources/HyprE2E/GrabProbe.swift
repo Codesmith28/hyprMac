@@ -7,7 +7,6 @@ import ApplicationServices
 /// Independent of HyprPlatform on purpose; it only reports, it never decides.
 enum GrabProbe {
     struct Hit: CustomStringConvertible {
-        let point: CGPoint
         let role: String
         /// The hit element is, or (walking up AXParent) belongs to, the window.
         let ownWindow: Bool
@@ -26,19 +25,19 @@ enum GrabProbe {
         return candidates(for: frame).map { p in
             var el: AXUIElement?
             guard AXUIElementCopyElementAtPosition(system, Float(p.x), Float(p.y), &el) == .success, var cur = el else {
-                return Hit(point: p, role: "none", ownWindow: false)
+                return Hit(role: "none", ownWindow: false)
             }
             let role = string(cur, kAXRoleAttribute) ?? "?"
             for _ in 0..<8 {
                 if Private.windowID(of: cur) == id, string(cur, kAXRoleAttribute) == kAXWindowRole {
-                    return Hit(point: p, role: role, ownWindow: true)
+                    return Hit(role: role, ownWindow: true)
                 }
                 var parent: CFTypeRef?
                 guard AXUIElementCopyAttributeValue(cur, kAXParentAttribute as CFString, &parent) == .success,
                       let parent, CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
                 cur = parent as! AXUIElement
             }
-            return Hit(point: p, role: role, ownWindow: false)
+            return Hit(role: role, ownWindow: false)
         }
     }
 

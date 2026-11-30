@@ -85,16 +85,15 @@ enum Frames {
         return bundleIDs.contains(id)
     }
 
-    /// Normal (layer 0) on-screen windows that do not belong to `excluding`, nor to an app hyprMac was
-    /// told to ignore (`rules.ignore`: the terminal running the tests): those are never tiled or moved,
-    /// so they are not part of any layout.
-    static func foreignWindows(excluding pids: Set<pid_t>) -> [(owner: String, title: String)] {
+    /// Normal (layer 0) on-screen windows of apps hyprMac was not told to ignore (`rules.ignore`: the
+    /// terminal running the tests; those are never tiled or moved, so they are not part of any layout).
+    static func foreignWindows() -> [(owner: String, title: String)] {
         let ignored = Set(HyprApp.ignoredBundleIDs)
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return [] }
         return list.compactMap { d in
             guard (d[kCGWindowLayer as String] as? Int) == 0,
-                  let pid = (d[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, !pids.contains(pid),
+                  let pid = (d[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
                   !isIgnored(pid: pid, bundleIDs: ignored),
                   let b = d[kCGWindowBounds as String],
                   let r = CGRect(dictionaryRepresentation: b as! CFDictionary), r.width > 40, r.height > 40

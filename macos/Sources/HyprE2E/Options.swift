@@ -43,6 +43,9 @@ struct Options {
             guard i < args.count else { usageError("\(flag) needs a value") }
             return args[i]
         }
+        func addScenarios(_ list: String) {
+            o.scenarios += list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        }
         while i < args.count {
             let a = args[i]
             switch a {
@@ -50,10 +53,10 @@ struct Options {
             case "--fixture": o.fixture = URL(fileURLWithPath: value(a)).standardizedFileURL
             case "--scenario":
                 // `--scenario a b`, `--scenario a --scenario b` and `--scenario a,b` all work.
-                o.scenarios += value(a).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                addScenarios(value(a))
                 while i + 1 < args.count && !args[i + 1].hasPrefix("-") {
                     i += 1
-                    o.scenarios += args[i].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                    addScenarios(args[i])
                 }
             case "--list": o.list = true
             case "--keep-going": o.keepGoing = true
@@ -87,6 +90,15 @@ struct Options {
 func usageError(_ msg: String) -> Never {
     FileHandle.standardError.write(Data("hyprmac-e2e: \(msg)\n\n\(Options.usage)\n".utf8))
     exit(2)
+}
+
+/// The fixture binary, or exit 2 when it is missing.
+@discardableResult
+func requireFixture(_ options: Options) -> URL {
+    guard let fixture = options.fixture, FileManager.default.isExecutableFile(atPath: fixture.path) else {
+        preflightError("fixture not found at \(options.fixture?.path ?? "?") (pass --fixture)")
+    }
+    return fixture
 }
 
 func preflightError(_ msg: String) -> Never {

@@ -20,10 +20,7 @@ if options.oracleSelfTest || options.fixtureSelfTest {
     var status: Int32 = 0
     if options.oracleSelfTest && OracleSelfTest.run() != 0 { status = 1 }
     if options.fixtureSelfTest {
-        guard let fx = options.fixture, FileManager.default.isExecutableFile(atPath: fx.path) else {
-            preflightError("fixture not found at \(options.fixture?.path ?? "?") (pass --fixture)")
-        }
-        if FixtureSelfTest.run(fixture: fx) != 0 { status = 1 }
+        if FixtureSelfTest.run(fixture: requireFixture(options)) != 0 { status = 1 }
     }
     exit(status)
 }
@@ -33,9 +30,7 @@ guard let app = options.app else { usageError("--app is required to run scenario
 guard FileManager.default.isExecutableFile(atPath: app.appendingPathComponent("Contents/MacOS/hyprMac").path) else {
     preflightError("\(app.path) has no Contents/MacOS/hyprMac (run `make app`)")
 }
-guard let fixture = options.fixture, FileManager.default.isExecutableFile(atPath: fixture.path) else {
-    preflightError("fixture not found at \(options.fixture?.path ?? "?") (pass --fixture)")
-}
+requireFixture(options)
 var selected: [Scenario] = Catalog.all
 if !options.scenarios.isEmpty {
     selected = []
@@ -47,7 +42,7 @@ if !options.scenarios.isEmpty {
     }
 }
 Session.requireAccessibility()
-if let other = Session.otherHyprMacRunning(app: app) {
+if let other = Session.otherHyprMacRunning() {
     preflightError("another hyprMac is running (pid \(other.processIdentifier)); quit it first so it does not fight the instance under test")
 }
 if !Spaces.available {
@@ -95,7 +90,7 @@ for sig in [SIGINT, SIGTERM] {
 
 if options.hideOthers {
     session.hideOthers()
-    let foreign = Frames.foreignWindows(excluding: [])
+    let foreign = Frames.foreignWindows()
     if !foreign.isEmpty {
         print("# warning: \(foreign.count) other window(s) still on screen: "
               + foreign.prefix(5).map { "\($0.owner) '\($0.title)'" }.joined(separator: ", "))

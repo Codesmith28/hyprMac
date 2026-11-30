@@ -3,7 +3,7 @@ import ApplicationServices
 
 /// Forced activation through a protocol: avoids the macOS 14 deprecation
 /// warning while still being able to hand focus back to the terminal.
-private let activateIgnoringOtherApps = NSApplication.ActivationOptions(rawValue: 1 << 1)
+let activateIgnoringOtherApps = NSApplication.ActivationOptions(rawValue: 1 << 1)
 
 /// System state captured before the run and restored after it: the active
 /// Space, the frontmost app, and the apps the harness hid.
@@ -58,13 +58,12 @@ final class Session {
     static func otherWindowManagers() -> [String] {
         let known = ["Rectangle", "yabai", "Amethyst", "AeroSpace", "Magnet", "Moom", "Hammerspoon",
                      "Spectacle", "Divvy", "BetterSnapTool", "Loop", "Swish"]
-        let running = NSWorkspace.shared.runningApplications.compactMap { $0.localizedName }
-        let procs = Set(running)
-        return known.filter { procs.contains($0) }
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.localizedName })
+        return known.filter { running.contains($0) }
     }
 
     /// A hyprMac that is not ours would fight the instance under test.
-    static func otherHyprMacRunning(app: URL) -> NSRunningApplication? {
+    static func otherHyprMacRunning() -> NSRunningApplication? {
         NSWorkspace.shared.runningApplications.first { r in
             r.bundleIdentifier == "dev.codesmith28.hyprmac" || r.executableURL?.lastPathComponent == "hyprMac"
         }
