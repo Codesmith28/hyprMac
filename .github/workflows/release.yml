@@ -159,3 +159,21 @@ jobs:
               "dist/hyprMac-$VERSION.zip" "dist/hyprMac-$VERSION.zip.sha256" \
               --title "hyprMac $VERSION" --notes-file dist/notes.md $PRE
           fi
+
+      - name: Mark the newest version as latest
+        # `releases/latest` is what install.sh downloads, and GitHub picks it by creation time,
+        # not by version. Two runs finishing out of order (v0.3.1 landed after v0.3.2) or a
+        # dispatch of an older tag would otherwise hand `latest` to the wrong release.
+        if: ${{ !contains(env.VERSION, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CURRENT="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)"
+          CURRENT="${CURRENT#v}"
+          NEWEST="$(printf '%s\n%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n1)"
+          if [ "$NEWEST" = "$VERSION" ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest
+            echo "$TAG is now the latest release"
+          else
+            echo "$CURRENT is newer than $VERSION; leaving latest alone"
+          fi
