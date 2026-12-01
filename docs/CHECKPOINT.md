@@ -30,7 +30,7 @@ A Hyprland-style BSP tiler for macOS that uses **native** Spaces:
 ## Build and test (always through make)
 - `make test`: core doctest, `swift test` and the sandboxed install tests. No permissions needed. **Never run plain `swift test`**; `mk/swift.mk` passes the Swift Testing plugin paths.
 - `make test-asan`, `make bench`, `make app` (→ `build/hyprMac.app`), `make run`.
-- CI (`.github/workflows/ci.yml`) runs `make test` and `make test-asan` on every push and PR. Pushing a `v*` tag runs `release.yml`: it checks the tag against `Info.plist`, builds, zips with `ditto`, and publishes a GitHub release with the CHANGELOG section as notes. Homebrew cask template: `packaging/homebrew/`.
+- CI (`.github/workflows/ci.yml`) runs `make test` and `make test-asan` on every push and PR. Merging a `release/vX.Y.Z` PR makes `release.yml` check the branch, `Info.plist` and `CHANGELOG.md` agree, tag the merge `vX.Y.Z`, build, zip with `ditto` and publish a GitHub release with the CHANGELOG section as notes; `pr-body.yml` puts the same section in the release PR body. A `v*` tag push does the same build+release, and the workflow can be dispatched with an existing tag to re-publish one (the recovery path when the macOS runner is never acquired). `release-audit.yml` checks weekly that the newest CHANGELOG version is tagged, released and `releases/latest`. Homebrew cask template: `packaging/homebrew/`.
 - `make preflight` (read-only), `make install [DRY_RUN=1]`, `make uninstall`, `make verify-rollback`.
 - `make test-e2e E2E_ARGS="--keep-going"` is the real-Mac run. It posts real keys and switches Spaces, so run it only with the user watching. The runbook is in `docs/TESTING.md`.
 
@@ -49,7 +49,7 @@ Real-Mac history: the latest recorded e2e run (2026-10-31) was 32 passed, 2 fail
 ### Release steps
 1. Bump `CFBundleShortVersionString` and `CFBundleVersion` in `macos/Resources/Info.plist` and add the CHANGELOG section (template: `.github/CHANGELOG_TEMPLATE.md`).
 2. `make test` and `make test-asan`. On a real Mac, `make test-e2e` and a manual ⌥⇧2 throw.
-3. Merge, then tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The release workflow does the rest.
+3. Open a `release/vX.Y.Z` PR from a branch cut off `main`; merging it tags the merge commit and publishes the release from the CHANGELOG section (the PR body gets the same section). No manual tag. If the macOS runner is never acquired, the tag exists but the release does not: run **Actions ▸ Release ▸ Run workflow** with that tag, or wait for `Release audit` to flag it.
 4. Optional: update your Homebrew tap (`packaging/homebrew/README.md`).
 
 ### Deferred findings (list as known gaps)
