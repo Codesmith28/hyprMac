@@ -1,11 +1,15 @@
 name: Release
 
-# Two ways to cut a release. The build is ad-hoc signed and not notarized.
+# Three ways to cut a release. The build is ad-hoc signed and not notarized.
 #  1. Merge a PR from a `release/vX.Y.Z` branch into main. The `tag` job checks that the branch,
 #     Info.plist and CHANGELOG.md agree, then tags the merge commit `vX.Y.Z`. The `release` job
 #     in the same run builds, zips and publishes it. (A tag pushed with the default GITHUB_TOKEN
 #     would not start another workflow, so the release runs here instead.)
 #  2. Push a tag like v0.3.0 yourself. The `release` job runs on that tag.
+#  3. Run this workflow from the Actions tab with an existing tag. It re-publishes that tag
+#     without touching it, which is how you recover when the macOS runner is never acquired
+#     (the job then fails before the first step) or when a release was deleted. Re-running a
+#     finished run also works but only for its failed jobs; the dispatch path always rebuilds.
 # Tests are not repeated here: CI already ran them on the PR and on the merge commit on main.
 # Only the checks and the build that need macOS run on a macOS runner (10x minutes).
 on:
@@ -13,12 +17,18 @@ on:
     tags: ["v*"]
   pull_request:
     types: [closed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish, with the v prefix (e.g. v0.3.2)"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.event.pull_request.number || github.ref }}
+  group: release-${{ inputs.tag || github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -77,16 +87,26 @@ jobs:
   release:
     name: Build and publish
     needs: tag
-    # Tag pushes run directly. Merged release PRs run once the `tag` job has succeeded.
-    if: always() && (github.event_name == 'push' || needs.tag.result == 'success')
+    # Tag pushes and manual dispatches run directly. Merged release PRs run once the `tag`
+    # job has succeeded.
+    if: always() && (github.event_name != 'pull_request' || needs.tag.result == 'success')
     runs-on: macos-15
     timeout-minutes: 25
     env:
-      TAG: ${{ github.event_name == 'push' && github.ref_name || needs.tag.outputs.tag }}
+      # Pull request: the tag the `tag` job just made. Dispatch: the tag you typed.
+      # Tag push: the pushed tag itself.
+      TAG: ${{ inputs.tag || needs.tag.outputs.tag || github.ref_name }}
     steps:
+      - name: Check the tag name
+        run: |
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) echo "::error::tag '$TAG' must look like vX.Y.Z (with the v prefix)"; exit 1 ;;
+          esac
+
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event_name == 'push' && github.ref || format('refs/tags/{0}', needs.tag.outputs.tag) }}
+          ref: refs/tags/${{ env.TAG }}
 
       - uses: actions/cache@v6
         with:
@@ -128,6 +148,14 @@ jobs:
         run: |
           PRE=""
           case "$VERSION" in *-*) PRE="--prerelease" ;; esac
-          gh release create "$TAG" \
-            "dist/hyprMac-$VERSION.zip" "dist/hyprMac-$VERSION.zip.sha256" \
-            --title "hyprMac $VERSION" --notes-file dist/notes.md $PRE
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-publishing (dispatch after a failed build): refresh the assets and the notes.
+            echo "$TAG already has a release; replacing its assets and notes"
+            gh release upload "$TAG" \
+              "dist/hyprMac-$VERSION.zip" "dist/hyprMac-$VERSION.zip.sha256" --clobber
+            gh release edit "$TAG" --title "hyprMac $VERSION" --notes-file dist/notes.md
+          else
+            gh release create "$TAG" \
+              "dist/hyprMac-$VERSION.zip" "dist/hyprMac-$VERSION.zip.sha256" \
+              --title "hyprMac $VERSION" --notes-file dist/notes.md $PRE
+          fi

@@ -1,0 +1,63 @@
+name: Release audit
+
+# Weekly sanity check that the version at the top of CHANGELOG.md is really released:
+# the tag exists, the GitHub release exists, `releases/latest` points at it, and main's
+# Info.plist agrees. This is what catches a merged release PR whose `release` job never got
+# a macOS runner: the tag was created, so nothing looked broken, but no release was published
+# and `releases/latest` stayed on the previous version (which is also what install.sh uses).
+# Fix by running the Release workflow from the Actions tab with that tag; it is read-only here.
+on:
+  schedule:
+    # Monday 07:00 UTC.
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Newest CHANGELOG version is released
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Compare the changelog, the tag, the release and Info.plist
+        run: |
+          VERSION="$(/usr/bin/awk '/^## \[/ { if (index($0, "Unreleased") == 0) { gsub(/^## \[|\].*/, ""); print; exit } }' CHANGELOG.md)"
+          [ -n "$VERSION" ] || { echo "::error::CHANGELOG.md has no version section"; exit 1; }
+          echo "newest changelog version: $VERSION"
+          PLIST="$(python3 -c 'import plistlib; print(plistlib.load(open("macos/Resources/Info.plist","rb"))["CFBundleShortVersionString"])')"
+          echo "Info.plist on main: $PLIST"
+
+          problems=""
+          fail() { problems="$problems"$'\n'"- $*"; }
+
+          [ "$VERSION" = "$PLIST" ] || fail "CHANGELOG.md says $VERSION but main's Info.plist says $PLIST"
+          git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null ||
+            fail "tag v$VERSION is missing; run the Release workflow with tag v$VERSION"
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            fail "release v$VERSION is missing; run the Release workflow with tag v$VERSION"
+          LATEST="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          [ "$LATEST" = "v$VERSION" ] ||
+            fail "releases/latest is ${LATEST:-<none>}, not v$VERSION; publish v$VERSION (install.sh downloads releases/latest)"
+
+          if [ -n "$problems" ]; then
+            {
+              echo "### Release audit failed"
+              echo
+              printf '%s\n' "$problems"
+              echo
+              echo "Actions ▸ Release ▸ Run workflow, tag \`v$VERSION\`, rebuilds and publishes it."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error::the newest changelog version is not fully released"
+            exit 1
+          fi
+          echo "v$VERSION is tagged, released and latest" | tee -a "$GITHUB_STEP_SUMMARY"
