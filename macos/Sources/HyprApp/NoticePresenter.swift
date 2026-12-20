@@ -29,14 +29,15 @@ struct NoticePresenter {
             break
         case .stageManagerEnabled:
             notifier.post(title: "Tiling paused: Stage Manager is on",
-                          body: "Turn off Stage Manager in Control Center to resume tiling.", id: "stage-manager")
+                          body: "Turn off Stage Manager in Control Center to resume tiling.",
+                          id: "stage-manager", action: .stageManager)
         case let .conflictingApp(name):
             notifier.post(title: "\(name) is running",
                           body: "\(name) may move windows too. Quit it if windows jump around.", id: "conflict-\(name)")
         case .separateSpacesOff:
             notifier.post(title: "Turn on “Displays have separate Spaces”",
                           body: "Several displays are connected but this is off, so tiling and Desktop numbers are unreliable. Turn it on in System Settings ▸ Desktop & Dock ▸ Mission Control, then log out and back in.",
-                          id: "separate-spaces")
+                          id: "separate-spaces", action: .separateSpaces)
         case let .hotkeysUnavailable(what):
             notifier.post(title: "Some shortcuts are unavailable",
                           body: "\(what) — another app may be using them. Change them in init.lua (keys).",

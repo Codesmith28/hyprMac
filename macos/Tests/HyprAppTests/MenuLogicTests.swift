@@ -24,10 +24,78 @@ struct MenuLogicTests {
     }
 
     @Test func diagnosticsRows() {
-        let ok = SystemSnapshot(accessibility: true, inputMonitoring: false, stageManagerOff: true, switchShortcutMatches: false)
-        let rows = Diagnostics.rows(ok)
-        #expect(rows.map(\.text) == ["✓ Accessibility", "✗ Input Monitoring", "✓ Stage Manager off",
-                                     "✗ Desktop switch shortcut matches keys.switch"])
+        let partial = SystemSnapshot(accessibility: true, inputMonitoring: false, stageManagerOff: true,
+                                     switchShortcutMatches: false, displaysHaveSeparateSpaces: false,
+                                     missingSwitchDigits: [1, 2, 3, 4])
+        let rows = Diagnostics.rows(partial)
+        #expect(rows.map(\.text) == [
+            "✓ Accessibility",
+            "✗ Input Monitoring",
+            "✓ Stage Manager off",
+            "✗ Displays have separate Spaces",
+            "✗ Set Desktop shortcuts (⌥1–⌥4)",
+            "Disable special characters…",
+        ])
+        #expect(rows.map(\.action) == [
+            .accessibility,
+            .inputMonitoring,
+            .stageManager,
+            .separateSpaces,
+            .keyboardShortcuts,
+            .inputSources,
+        ])
+        #expect(rows.last?.ok == nil)
+
+        let allGood = SystemSnapshot(accessibility: true, inputMonitoring: true, stageManagerOff: true,
+                                     switchShortcutMatches: true)
+        let okRows = Diagnostics.rows(allGood)
+        #expect(okRows.map(\.text) == [
+            "✓ Accessibility",
+            "✓ Input Monitoring",
+            "✓ Stage Manager off",
+            "✓ Displays have separate Spaces",
+            "✓ Desktop switch shortcuts (⌥1–⌥9)",
+            "Disable special characters…",
+        ])
+
+        let unpopulatedFalse = SystemSnapshot(accessibility: true, inputMonitoring: true, stageManagerOff: true,
+                                              switchShortcutMatches: false)
+        #expect(Diagnostics.rows(unpopulatedFalse)[4] ==
+                DiagnosticRow(title: "Set Desktop shortcuts (⌥1–⌥9)", ok: false, action: .keyboardShortcuts))
+    }
+
+    @Test func formatDigitRangesCompactsMissingDigits() {
+        #expect(Diagnostics.formatDigitRanges([1, 2, 3, 4], modifiers: .option) == "⌥1–⌥4")
+        #expect(Diagnostics.formatDigitRanges([1, 3, 4, 5], modifiers: .option) == "⌥1, ⌥3–⌥5")
+        #expect(Diagnostics.formatDigitRanges([1, 3, 4, 5, 9], modifiers: .option) == "⌥1, ⌥3–⌥5, ⌥9")
+        #expect(Diagnostics.formatDigitRanges([2], modifiers: .option) == "⌥2")
+        #expect(Diagnostics.formatDigitRanges([5, 3, 4, 3, 1], modifiers: [.control, .option]) == "⌃⌥1, ⌃⌥3–⌃⌥5")
+        #expect(Diagnostics.formatDigitRanges([], modifiers: .option) == "")
+    }
+
+    @Test func systemSnapshotComputesMissingDigitsAndSeparateSpaces() {
+        final class StubSystemState: SystemStateQuery {
+            var isStageManagerEnabled: Bool
+            var displaysHaveSeparateSpaces: Bool
+            var isRectangleRunning: Bool = false
+            init(stageManager: Bool, separateSpaces: Bool) {
+                self.isStageManagerEnabled = stageManager
+                self.displaysHaveSeparateSpaces = separateSpaces
+            }
+        }
+        let native = FakeNativeSwitchShortcuts([
+            1: KeyModifiers.option.cgFlags,
+            2: KeyModifiers.control.cgFlags,
+            5: KeyModifiers.option.cgFlags,
+            9: KeyModifiers.option.cgFlags,
+        ])
+        let state = StubSystemState(stageManager: true, separateSpaces: false)
+        let snap = SystemSnapshot.current(keys: .defaults, systemState: state, native: native)
+        #expect(snap.stageManagerOff == false)
+        #expect(snap.displaysHaveSeparateSpaces == false)
+        #expect(snap.switchShortcutMatches == true)
+        #expect(snap.missingSwitchDigits == [2, 3, 4, 6, 7, 8])
+        #expect(snap.switchModifiers == .option)
     }
 
     @Test func switchShortcutMatchUsesNativeModifiers() {
@@ -57,11 +125,26 @@ struct MenuLogicTests {
     }
 
     @Test func notificationActionsRoundTripAndMapToPanes() {
-        for a in [NotificationAction.accessibility, .inputMonitoring, .keyboardShortcuts, .config] {
+        let all: [NotificationAction] = [
+            .accessibility, .inputMonitoring, .keyboardShortcuts,
+            .inputSources, .stageManager, .separateSpaces, .config,
+        ]
+        for a in all {
             #expect(NotificationAction(userInfo: [NotificationAction.userInfoKey: a.rawValue]) == a)
+            #expect(NotificationAction(rawValue: a.rawValue) == a)
         }
-        #expect(NotificationAction.accessibility.settingsURL?.absoluteString.hasSuffix("Privacy_Accessibility") == true)
-        #expect(NotificationAction.inputMonitoring.settingsURL?.absoluteString.hasSuffix("Privacy_ListenEvent") == true)
+        #expect(NotificationAction.accessibility.settingsURL?.absoluteString ==
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        #expect(NotificationAction.inputMonitoring.settingsURL?.absoluteString ==
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+        #expect(NotificationAction.keyboardShortcuts.settingsURL?.absoluteString ==
+                "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")
+        #expect(NotificationAction.inputSources.settingsURL?.absoluteString ==
+                "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?InputSources")
+        #expect(NotificationAction.stageManager.settingsURL?.absoluteString ==
+                "x-apple.systempreferences:com.apple.Desktop-Settings.extension?StageManager")
+        #expect(NotificationAction.separateSpaces.settingsURL?.absoluteString ==
+                "x-apple.systempreferences:com.apple.Desktop-Settings.extension?MissionControl")
         #expect(NotificationAction.config.settingsURL == nil)
         #expect(NotificationAction(userInfo: ["action": "bogus"]) == nil)
     }
