@@ -87,11 +87,18 @@ By default hyprMac is **ad-hoc signed** (no Developer ID). macOS ties the Access
 ## Hotkeys already taken by another app
 ⌥⇧1–9 are registered with the Carbon hotkey API. macOS only rejects a duplicate **within the same app**. If another app or a macOS shortcut already uses ⌥⇧N, hyprMac's registration still succeeds, and macOS picks whoever gets the key. hyprMac can't detect that clash. If a throw does nothing, look for another app or a System Settings shortcut using ⌥⇧1–9.
 
+## Option+key special characters
+To keep Option shortcuts from typing accented characters or opening accent popups, `make install` sets `ApplePressAndHoldEnabled` to `false` and maps `~a`–`~z`, `~A`–`~Z`, and `~0`–`~9` to `"noop:"` in `~/Library/KeyBindings/DefaultKeyBinding.dict` (leaving `Option+Left/Right/Delete` word navigation intact).
+- **Cocoa/AppKit only.** Changes apply after restarting open apps or logging out and back in.
+- **Terminals ignore `DefaultKeyBinding.dict`.** `Terminal.app`, iTerm2, Ghostty, and Alacritty need their own "Option as Meta/Esc+" setting.
+- **Electron/Chromium apps** may ignore `DefaultKeyBinding.dict`.
+- **Not modified.** The installer does not change keyboard layouts (`Unicode Hex Input`), `mru-spaces`, or `spans-displays`. Symlinks and unparseable `DefaultKeyBinding.dict` files are skipped with a warning.
+
 ## What verify-rollback cannot see
-`make verify-rollback` and the check at the end of `make uninstall` compare fingerprints of what install changes: hotkeys 125 and 126, the Stage Manager key, the notification settings entry, whether the LaunchAgent is loaded, the LaunchServices records for `~/Applications/hyprMac.app`, the app bundle and agent contents, whether the local signing identity exists, and the config, state and residue paths.
+`make verify-rollback` and the check at the end of `make uninstall` compare fingerprints of what install changes: hotkeys 118–126, the Stage Manager key, `ApplePressAndHoldEnabled`, `~/Library/KeyBindings` and `DefaultKeyBinding.dict`, the notification settings entry, whether the LaunchAgent is loaded and its `launchd` disabled override, the LaunchServices records for `~/Applications/hyprMac.app`, the app bundle and agent contents, whether the local signing identity exists, and the config, state and residue paths (including `hyprMac.lock`).
 
 Some things are out of reach:
 - **Background Task Management.** The LaunchAgent makes macOS record a login item (`sfltool dumpbtm` shows it). A user script can't read that database, so macOS may keep a stale entry after uninstall.
 - **Unified logs.** Entries under `dev.codesmith28.hyprmac` stay until macOS rotates them out.
 - **The TCC database.** It needs Full Disk Access to read. Uninstall resets hyprMac's entry, but the snapshot can't confirm it.
-- **Live versus stored state.** The snapshot compares preferences, not what the system is showing. Hotkeys are re-applied with `activateSettings`, but if that tool is missing you need a logout. Stage Manager's preference can match the snapshot while Control Center still shows the old state.
+- **Live versus stored state.** The snapshot compares preferences, not what the system is showing. Hotkeys are re-applied with `activateSettings`, but if that tool is missing you need a logout. Stage Manager's preference can match the snapshot while Control Center still shows the old state. `ApplePressAndHoldEnabled` and `DefaultKeyBinding.dict` likewise need open apps restarted or a logout to take effect.

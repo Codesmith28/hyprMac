@@ -183,18 +183,19 @@ The installer links `hyprmac` into `~/.local/bin`. If that folder isn't on your 
 ## Install and uninstall
 `make install` (from source) and the curl installer run the same script. It saves every change, and the original value, in a manifest under `~/Library/Application Support/hyprMac/install/`. Uninstall replays that in reverse. Then it takes a fresh snapshot and compares it with the one from before install. Any difference is printed, and uninstall exits with 1.
 
-- **Shortcuts.** Adds ⌥8 and ⌥9 ("Switch to Desktop 8/9") only if they're unbound. Existing bindings are never touched.
+- **Shortcuts.** Sets all 9 Mission Control shortcuts, ⌥1–⌥9 ("Switch to Desktop 1–9", `com.apple.symbolichotkeys` IDs `118`–`126`). Existing non-matching bindings (such as disabled or Control+1..4 defaults) are backed up verbatim and replaced; already-matching ⌥N bindings are left alone. Uninstall restores the exact prior dicts (deleting ones that didn't exist) without touching unrelated shortcuts changed while installed.
+- **Special characters.** Sets `ApplePressAndHoldEnabled` to `false` (disabling press-and-hold accent popups) and maps `~a`–`~z`, `~A`–`~Z`, and `~0`–`~9` to `"noop:"` in `~/Library/KeyBindings/DefaultKeyBinding.dict`, keeping Option+Left/Right/Delete word navigation intact. Existing XML or OpenStep dicts are backed up verbatim and merged (symlinks and unparseable files are skipped with a warning, and existing custom bindings for those keys are kept). This applies to Cocoa/AppKit apps after restarting open apps or logging out and back in; terminals (`Terminal.app`, iTerm2, Ghostty, Alacritty) need their own "Option as Meta/Esc+" setting, and Electron/Chromium apps may ignore `DefaultKeyBinding.dict`. The installer does not change keyboard layouts (`Unicode Hex Input`), `mru-spaces`, or `spans-displays`. Uninstall restores or deletes both settings and removes `~/Library/KeyBindings` if it created it and it's empty.
 - **Stage Manager.** Sets `GloballyEnabled` to false, reads it back, and restores the old value on uninstall.
 - **App.** Copies `hyprMac.app` to `~/Applications/`. An existing copy is moved aside and put back on uninstall.
 - **Command.** Links `~/.local/bin/hyprmac` to the installed app. A file already there is left alone. Uninstall removes the link, and the folders install created.
 - **Config.** Creates `~/.config/hyprmac/init.lua` if that folder doesn't exist. Uninstall removes it only if install created it. Keep it with `KEEP_CONFIG=1 make uninstall`.
-- **Login item.** Writes `~/Library/LaunchAgents/dev.codesmith28.hyprmac.plist`.
+- **Login item.** Writes `~/Library/LaunchAgents/dev.codesmith28.hyprmac.plist`. Uninstall preserves and restores any pre-install `launchd` override (disabled state) and preloaded LaunchAgent state.
 - **Accessibility.** Resets hyprMac's entry, so the new signature starts clean. Optional: `make sign-identity` makes a local signing certificate so the grant survives upgrades.
-- **App data.** Backs up existing preferences, caches and notification settings. Uninstall removes hyprMac's data and restores the backups.
+- **App data.** Backs up existing preferences, caches and notification settings. Uninstall removes hyprMac's data (including `~/Library/Application Support/hyprMac/hyprMac.lock`) and restores the backups.
 
 Notes:
 - If any install step fails, everything done so far is rolled back.
-- Installing again upgrades. It replaces the app and reloads the agent, and keeps the original values.
+- Installing again upgrades. It replaces the app and reloads the agent, and keeps the original manifest and backups intact. If the earlier install predated the ⌥1–⌥9 shortcut and special-character steps, the installer prints a note to reinstall cleanly (`make uninstall && make install`) to apply them.
 - `make preflight` shows what install would change. `DRY_RUN=1` on install or uninstall prints the commands without running them (with the curl installer: `curl ... | DRY_RUN=1 sh`).
 - `make verify-rollback` compares the current state with the pre-install snapshot. Blind spots are listed in [limitations](LIMITATIONS.md#what-verify-rollback-cannot-see).
 - You can uninstall without the repo: `hyprmac --uninstall`, or `~/Applications/hyprMac.app/Contents/Resources/scripts/uninstall.sh`.
@@ -222,7 +223,7 @@ Check these in order:
 ### ⌥N doesn't switch Desktops
 macOS does the switching, so check there:
 1. System Settings ▸ Keyboard ▸ Keyboard Shortcuts… ▸ **Mission Control**.
-2. Make sure **Switch to Desktop N** is ticked and set to ⌥N. Install adds ⌥8 and ⌥9 if they were free. ⌥1–⌥7 are yours to set.
+2. Make sure **Switch to Desktop N** is ticked and set to ⌥N. Install sets ⌥1–⌥9 automatically (if you upgraded from an older install, reinstall cleanly to apply them).
 3. Desktop N has to exist. Add Desktops with the "+" in Mission Control.
 4. macOS ignores presses made while a Desktop switch is still animating. Wait, then press again.
 

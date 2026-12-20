@@ -19,7 +19,8 @@ A Hyprland-style BSP tiler for macOS that uses **native** Spaces:
 | Topic | Decision |
 |---|---|
 | Throwing (⌥⇧N) | Drag trick, like Amethyst. No SIP change, no private write APIs |
-| ⌥N | Native symbolic hotkeys stay. Install adds ⌥8/⌥9 (ids 125/126) only if they're free. Uninstall restores them |
+| ⌥N | Native symbolic hotkeys stay. Install sets all 9 (⌥1–⌥9, ids 118–126), backing up and replacing non-matching bindings and leaving matching ones alone. Uninstall restores the exact prior dicts (or deletes ones that didn't exist) |
+| Special chars | Install sets `ApplePressAndHoldEnabled` to false and maps `~a`–`~z`, `~A`–`~Z`, `~0`–`~9` to `"noop:"` in `~/Library/KeyBindings/DefaultKeyBinding.dict` (Cocoa/AppKit only; keeps Option+Left/Right/Delete; skips symlinks/unparseable files). Does not touch keyboard layouts, `mru-spaces`, or `spans-displays`. Uninstall restores or deletes both |
 | Stage Manager | Install records the value and sets it off. Uninstall restores the recorded value. The user turned it off by hand on 2026-10-31, so the recorded original is OFF. The pref write doesn't apply live: toggle it in Control Center or log out |
 | Signing | Ad-hoc by default. Install and upgrade both reset the Accessibility entry (`tccutil reset`), since the cdhash changes each build. Opt-in stable identity: `make sign-identity` (see [limitations](LIMITATIONS.md#accessibility-permission-resets-on-reinstall)) |
 | Insertion | Dwindle: split the focused tile along its longer side; the new window goes second |
@@ -53,7 +54,7 @@ Real-Mac history: the latest recorded e2e run (2026-10-31) was 32 passed, 2 fail
 4. Optional: update your Homebrew tap (`packaging/homebrew/README.md`).
 
 ### Deferred findings (list as known gaps)
-- **Rollback review:** H3 (the snapshot is too narrow, so collateral changes to other keys go undetected), H4 (the sandbox guard can be bypassed; tests only), M2 (a preloaded LaunchAgent isn't restored), M3 (an interrupted install that is re-run is treated as an upgrade), M5 (TCC reset is lossy, and a BTM disabled override persists), M6 (an already-running app isn't detected), L1–L8. C1, H1, H2, M4, M7 (an edited config now goes to the Trash), M8 and M9 are fixed.
+- **Rollback review:** H3 (the snapshot is too narrow, so collateral changes to other keys go undetected), H4 (the sandbox guard can be bypassed; tests only), M3 (an interrupted install that is re-run is treated as an upgrade), M5 (TCC reset is lossy, and a BTM disabled override persists), M6 (an already-running app isn't detected), L1–L8. C1, H1, H2, M2 (preloaded LaunchAgent and `launchd` override are now recorded and restored), M4, M7 (an edited config now goes to the Trash), M8 and M9 are fixed.
 - **Live review:** #8 (Carbon can't detect ⌥⇧N clashes), #9 (NSScreen read off main), #11 (thread leak per restart, executor queue pruning). #1–7, #10 and #11 are mostly fixed.
 - **Performance:** dwindle insertion of N windows arriving at once is O(n²) (1.3 ms for 200). Doesn't matter in practice.
 

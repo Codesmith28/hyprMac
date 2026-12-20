@@ -26,11 +26,14 @@ usage() {
     cat <<USAGE
 usage: $(basename "$0") [--dry-run | --preflight]
 
-Installs $APP_NAME.app to ~/Applications, adds the ⌥8/⌥9 "Switch to Desktop"
-shortcuts (only if unbound), turns Stage Manager off, installs a LaunchAgent and
-asks for Accessibility access. Everything is recorded so 'make uninstall'
-restores the previous state exactly. If you created the optional local signing
-identity ('make sign-identity'), the installed app is signed with it.
+Installs $APP_NAME.app to ~/Applications, sets ⌥1–⌥9 "Switch to Desktop"
+shortcuts (backing up any existing non-matching bindings), disables macOS
+press-and-hold and AppKit Option+key special characters
+(ApplePressAndHoldEnabled and ~/Library/KeyBindings/DefaultKeyBinding.dict),
+turns Stage Manager off, installs a LaunchAgent and asks for Accessibility
+access. Everything is recorded so 'make uninstall' restores the previous state
+exactly. If you created the optional local signing identity
+('make sign-identity'), the installed app is signed with it.
 
   --dry-run    print every action without performing it
   --preflight  read-only report of what would change on this Mac
@@ -115,9 +118,23 @@ preflight_installed() {
         case "$action" in
             hotkey) case "$rest" in
                     *absent) pf "" "hotkey ${rest%% *}: was absent → removed on uninstall" ;;
-                    *) pf "" "hotkey ${rest%% *}: was already bound → never touched" ;;
+                    *backed_up) pf "" "hotkey ${rest%% *}: replaced → restored from backup on uninstall" ;;
+                    *replaced\ *) pf "" "hotkey ${rest%% *}: replaced (legacy backup) → restored on uninstall" ;;
+                    *) pf "" "hotkey ${rest%% *}: already matched → never touched" ;;
+                esac ;;
+            press_and_hold) case "$rest" in
+                    absent) pf "" "ApplePressAndHoldEnabled: was absent → deleted on uninstall" ;;
+                    backed_up) pf "" "ApplePressAndHoldEnabled: replaced → restored from backup on uninstall" ;;
+                    *) pf "" "ApplePressAndHoldEnabled: already false → never touched" ;;
+                esac ;;
+            keybindings_dict) case "$rest" in
+                    created) pf "" "$(tilde "$KEYBINDINGS_FILE"): created → removed on uninstall" ;;
+                    backed_up) pf "" "$(tilde "$KEYBINDINGS_FILE"): merged → restored from backup on uninstall" ;;
+                    *) pf "" "$(tilde "$KEYBINDINGS_FILE"): untouched" ;;
                 esac ;;
             wm_globally_enabled) pf "" "Stage Manager: was ${rest} → restored on uninstall" ;;
+            launchd_override) pf "" "LaunchAgent override: was ${rest} → restored on uninstall" ;;
+            launchagent_preloaded) pf "" "LaunchAgent: was pre-loaded → reloaded on uninstall" ;;
             config_dir_preexisting) if [ "$rest" = 1 ]; then pf "" "~/.config/hyprmac: pre-existing → kept"; fi ;;
             config_dir_created) pf "" "~/.config/hyprmac: created by install → removed (unless KEEP_CONFIG=1)" ;;
             residue_preexisting) pf "" "$(tilde "$rest"): pre-existing → restored from backup" ;;
@@ -154,17 +171,55 @@ do_preflight() {
         pf "$(tilde "$APP_DEST")" "absent → would be installed"
     fi
 
-    local want125="⌥8" want126="⌥9"
+    local want desk
     for id in $HOTKEY_IDS; do
+        desk=$((id - 117))
+        want="⌥$desk"
         v="$(canon_from_defaults "$HOTKEY_DOMAIN" "AppleSymbolicHotKeys.$id")"
         if [ "$v" = absent ]; then
-            if [ "$id" = 125 ]; then desc="$want125"; else desc="$want126"; fi
-            pf "hotkey $id" "absent → would add $desc \"Switch to Desktop $((id - 117))\" (removed again on uninstall)"
+            pf "hotkey $id" "absent → would add $want \"Switch to Desktop $desk\" (removed on uninstall)"
+        elif [ "$v" = "$(hotkey_json "$id")" ]; then
+            pf "hotkey $id" "already $want (enabled) → left untouched"
         else
-            pf "hotkey $id" "already bound to $("$PYTHON" -I -c "$PY_HOTKEY_DESC" "$v") → left untouched"
+            pf "hotkey $id" "currently $("$PYTHON" -I -c "$PY_HOTKEY_DESC" "$v") → would replace with $want (backed up, restored on uninstall)"
             pf "" "raw: $v"
         fi
     done
+
+    v="$(canon_from_defaults "$GLOBAL_DOMAIN" "$PRESS_AND_HOLD_KEY")"
+    if [ "$v" = absent ]; then
+        pf "press-and-hold" "$PRESS_AND_HOLD_KEY is absent → would set to false (deleted on uninstall)"
+    elif [ "$v" = false ]; then
+        pf "press-and-hold" "$PRESS_AND_HOLD_KEY is already false → left untouched"
+    else
+        t="$(json_type "$v")"
+        pf "press-and-hold" "$PRESS_AND_HOLD_KEY = $v ($t) → would set to false (backed up, restored on uninstall)"
+    fi
+
+    if [ -L "$KEYBINDINGS_FILE" ]; then
+        pf "DefaultKeyBinding" "$(tilde "$KEYBINDINGS_FILE") is a symlink → left untouched"
+    elif [ ! -e "$KEYBINDINGS_FILE" ]; then
+        pf "DefaultKeyBinding" "absent → would create with ~a..~z, ~A..~Z, ~0..~9 mapped to \"noop:\" (removed on uninstall)"
+        if [ ! -e "$KEYBINDINGS_DIR" ]; then
+            pf "" "$(tilde "$KEYBINDINGS_DIR") is missing → would be created (removed on uninstall if empty)"
+        fi
+    elif [ -f "$KEYBINDINGS_FILE" ]; then
+        local kb_st=""
+        if ! kb_st="$(pt kb_inspect "$KEYBINDINGS_FILE")"; then kb_st="unparseable"; fi
+        if [ "$kb_st" = unparseable ] && "$PLUTIL" -lint -s "$KEYBINDINGS_FILE" >/dev/null 2>&1; then
+            if ! kb_st="$("$PLUTIL" -convert xml1 -o - "$KEYBINDINGS_FILE" 2>/dev/null | pt kb_inspect "$KEYBINDINGS_FILE" /dev/stdin)"; then
+                kb_st="unparseable"
+            fi
+        fi
+        case "$kb_st" in
+            satisfied) pf "DefaultKeyBinding" "already disables Option+letter/digit symbols → left untouched" ;;
+            all_present) pf "DefaultKeyBinding" "all target keys already bound → left untouched" ;;
+            merge\ *) pf "DefaultKeyBinding" "would merge ${kb_st#* * } missing \"noop:\" entries (${kb_st#merge }); original backed up verbatim" ;;
+            *) pf "DefaultKeyBinding" "unparseable → warned and left untouched" ;;
+        esac
+    else
+        pf "DefaultKeyBinding" "non-regular file → left untouched"
+    fi
 
     v="$(canon_from_defaults "$WM_DOMAIN" "$WM_KEY")"
     if [ "$v" = absent ]; then
@@ -184,9 +239,14 @@ do_preflight() {
         pf "LaunchAgent plist" "absent → would be created at $(tilde "$AGENT_PLIST")"
     fi
     if "$LAUNCHCTL" print "$AGENT_TARGET" >/dev/null 2>&1; then
-        pf "LaunchAgent service" "$AGENT_TARGET is loaded → would be reloaded"
+        pf "LaunchAgent service" "$AGENT_TARGET is loaded → would be reloaded (reloaded on uninstall)"
     else
         pf "LaunchAgent service" "$AGENT_TARGET not loaded → would be bootstrapped (starts $APP_NAME)"
+    fi
+    local pf_ov
+    pf_ov="$(launchd_override)"
+    if [ "$pf_ov" = disabled ]; then
+        pf "LaunchAgent override" "disabled in launchd → would enable for install (restored to disabled on uninstall)"
     fi
     if [ -e "$HOME/Library/LaunchAgents" ]; then :; else
         pf "" "~/Library/LaunchAgents is missing → would be created (removed on uninstall)"
@@ -207,7 +267,7 @@ do_preflight() {
     if [ -e "$ACTIVATE_SETTINGS" ]; then
         pf "activateSettings" "present → shortcut changes apply without logging out"
     else
-        pf "activateSettings" "MISSING → you would have to log out for ⌥8/⌥9 to work"
+        pf "activateSettings" "MISSING → you would have to log out for ⌥1–⌥9 to work"
     fi
     preflight_signing
     pf "Accessibility" "would run: tccutil reset Accessibility $BUNDLE_ID, then open System Settings (TCC itself is not readable)"
@@ -425,6 +485,15 @@ do_upgrade() {
         run "$LAUNCHCTL" bootstrap "gui/$UID_VAL" "$AGENT_PLIST"
     fi
     link_cli
+    local has_new=1 hk_id
+    manifest_has "press_and_hold absent" || manifest_has "press_and_hold untouched" || manifest_has "press_and_hold backed_up" || has_new=0
+    manifest_has "keybindings_dict created" || manifest_has "keybindings_dict untouched" || manifest_has "keybindings_dict backed_up" || has_new=0
+    for hk_id in $HOTKEY_IDS; do
+        manifest_has_prefix "hotkey $hk_id " || { has_new=0; break; }
+    done
+    if [ "$has_new" = 0 ]; then
+        INSTALL_NOTES+=("This install predates ⌥1–⌥9 shortcut and special-character setup; run 'make uninstall && make install' to apply them.")
+    fi
     if [ "$keep_tcc" = 0 ]; then run "$OPEN" "$ACCESSIBILITY_URL" || warn "could not open System Settings"; fi
     if is_dry; then
         info "dry run: nothing was changed"
@@ -521,40 +590,164 @@ EOF
 
     link_cli
 
-    step hotkeys "adding ⌥8/⌥9 \"Switch to Desktop\" shortcuts (if unbound)"
-    # Single-key merges with `defaults write -dict-add`: no export/import
-    # window in which a concurrent change could be reverted.
+    step hotkeys "setting ⌥1–⌥9 \"Switch to Desktop\" shortcuts"
+    # Merge only the changed IDs into the current exported plist so unrelated
+    # user shortcuts are never clobbered.
     changed=0
     f="$HYPR_TMP/hk.plist"
     domain_export "$HOTKEY_DOMAIN" "$f"
-    local nk hkd st
+    local nk hkd mstat hk_bak_dir="$BACKUP_DIR/symbolichotkeys" hk_edit="$HYPR_TMP/hk-edit.plist"
+    local -a hk_to_apply=()
     nk="$(pt dict_len "$f")"
     hkd="$(pt hk_dict "$f")"
-    if [ "$nk" = 0 ]; then record "hotkeys_domain_absent"; fi
-    if [ "$hkd" = absent ]; then record "hotkeys_dict_created"; fi
     for id in $HOTKEY_IDS; do
-        st="$(pt hk_state "$f" "$id")"
-        if [ "$st" != absent ]; then
-            info "symbolic hotkey $id is already defined ($st); leaving it untouched"
-            record "hotkey $id untouched"
-            continue
+        mstat="$(pt hk_match "$f" "$id")"
+        if [ "$mstat" = exact ]; then
+            info "symbolic hotkey $id is already ⌥$((id - 117)); leaving it untouched"
+        else
+            hk_to_apply+=("$id")
         fi
-        record "hotkey $id absent"
-        local xml
-        xml="$(hotkey_xml "$id")"
-        run "$DEFAULTS" write "$HOTKEY_DOMAIN" AppleSymbolicHotKeys -dict-add "$id" "$xml"
-        changed=1
     done
-    if [ "$changed" = 1 ] && ! is_dry; then
-        domain_export "$HOTKEY_DOMAIN" "$f"
+    if [ "${#hk_to_apply[@]}" -gt 0 ]; then
+        changed=1
+        if [ "$nk" = 0 ]; then record "hotkeys_domain_absent"; fi
+        if [ "$hkd" = absent ]; then record "hotkeys_dict_created"; fi
         for id in $HOTKEY_IDS; do
-            if manifest_line_recorded "hotkey $id absent"; then
+            mstat="$(pt hk_match "$f" "$id")"
+            case "$mstat" in
+                exact)
+                    record "hotkey $id untouched" ;;
+                absent)
+                    info "adding symbolic hotkey $id (⌥$((id - 117)))"
+                    record "hotkey $id absent" ;;
+                different)
+                    info "replacing symbolic hotkey $id with ⌥$((id - 117)) (backing up original)"
+                    if is_dry; then
+                        run mkdir -p "$hk_bak_dir"
+                        run pt hk_save "$f" "$hk_bak_dir/$id.plist" "$id"
+                    else
+                        mkdir -p "$hk_bak_dir"
+                        pt hk_save "$f" "$hk_bak_dir/$id.plist" "$id"
+                        "$PLUTIL" -lint -s "$hk_bak_dir/$id.plist"
+                    fi
+                    record "hotkey $id backed_up" ;;
+            esac
+        done
+        pt hk_apply "$f" "$hk_edit" ${hk_to_apply[@]+"${hk_to_apply[@]}"}
+        "$PLUTIL" -lint -s "$hk_edit"
+        checked_import "$HOTKEY_DOMAIN" "$hk_edit" "$f"
+        if ! is_dry; then
+            domain_export "$HOTKEY_DOMAIN" "$f"
+            for id in ${hk_to_apply[@]+"${hk_to_apply[@]}"}; do
                 [ "$(pt get "$f" "AppleSymbolicHotKeys.$id")" = "$(hotkey_json "$id")" ] ||
                     fail "hotkey $id did not read back as written"
-            fi
-        done
+            done
+        fi
+        activate_hotkeys
+    else
+        info "symbolic hotkeys 118–126 are already set to ⌥1–⌥9; leaving them untouched"
+        for id in $HOTKEY_IDS; do record "hotkey $id untouched"; done
     fi
-    if [ "$changed" = 1 ]; then activate_hotkeys; fi
+
+    local need_special_note=0 ph_changed=0
+    step press_and_hold "disabling press-and-hold accent popup ($PRESS_AND_HOLD_KEY)"
+    f="$HYPR_TMP/global.plist"
+    domain_export "$GLOBAL_DOMAIN" "$f"
+    local ph_type ph_bak="$BACKUP_DIR/press_and_hold.plist"
+    ph_type="$(pt type "$f" "$PRESS_AND_HOLD_KEY")"
+    if [ "$ph_type" = absent ]; then
+        record "press_and_hold absent"
+        run "$DEFAULTS" write "$GLOBAL_DOMAIN" "$PRESS_AND_HOLD_KEY" -bool false
+        ph_changed=1
+        need_special_note=1
+    elif [ "$(pt key_is_bool_false "$f" "$PRESS_AND_HOLD_KEY")" = true ]; then
+        info "$PRESS_AND_HOLD_KEY is already false; leaving it untouched"
+        record "press_and_hold untouched"
+    else
+        info "$PRESS_AND_HOLD_KEY is set ($ph_type); backing it up and setting false"
+        if is_dry; then
+            run pt key_save "$f" "$ph_bak" "$PRESS_AND_HOLD_KEY"
+        else
+            pt key_save "$f" "$ph_bak" "$PRESS_AND_HOLD_KEY"
+            "$PLUTIL" -lint -s "$ph_bak"
+        fi
+        record "press_and_hold backed_up"
+        run "$DEFAULTS" write "$GLOBAL_DOMAIN" "$PRESS_AND_HOLD_KEY" -bool false
+        ph_changed=1
+        need_special_note=1
+    fi
+    if [ "$ph_changed" = 1 ] && ! is_dry; then
+        domain_export "$GLOBAL_DOMAIN" "$f"
+        [ "$(pt key_is_bool_false "$f" "$PRESS_AND_HOLD_KEY")" = true ] ||
+            fail "$PRESS_AND_HOLD_KEY did not read back as boolean false"
+    fi
+
+    step keybindings "disabling AppKit Option+key special characters ($(tilde "$KEYBINDINGS_FILE"))"
+    local kb_tmp="$HYPR_TMP/DefaultKeyBinding.dict" kb_orig_xml="$HYPR_TMP/kb-orig.xml"
+    local kb_merged="$HYPR_TMP/DefaultKeyBinding.dict.merged" kb_bak="$BACKUP_DIR/DefaultKeyBinding.dict"
+    local kb_status kb_fmt kb_stage
+    if [ -L "$KEYBINDINGS_FILE" ]; then
+        warn "$(tilde "$KEYBINDINGS_FILE") is a symlink; leaving it untouched"
+        record "keybindings_dict untouched"
+    elif [ ! -e "$KEYBINDINGS_FILE" ]; then
+        mkdir_recorded "$KEYBINDINGS_DIR"
+        pt kb_create "$kb_tmp"
+        "$PLUTIL" -lint -s "$kb_tmp"
+        record "keybindings_dict created"
+        run cp "$kb_tmp" "$KEYBINDINGS_FILE"
+        if ! is_dry; then "$PLUTIL" -lint -s "$KEYBINDINGS_FILE"; fi
+        need_special_note=1
+    elif [ -f "$KEYBINDINGS_FILE" ]; then
+        if ! kb_status="$(pt kb_inspect "$KEYBINDINGS_FILE")"; then kb_status="unparseable"; fi
+        if [ "$kb_status" = unparseable ] && "$PLUTIL" -lint -s "$KEYBINDINGS_FILE" >/dev/null 2>&1; then
+            if "$PLUTIL" -convert xml1 -o "$kb_orig_xml" "$KEYBINDINGS_FILE" >/dev/null 2>&1; then
+                if ! kb_status="$(pt kb_inspect "$KEYBINDINGS_FILE" "$kb_orig_xml")"; then kb_status="unparseable"; fi
+            fi
+        fi
+        case "$kb_status" in
+            satisfied)
+                info "$(tilde "$KEYBINDINGS_FILE") already disables Option+letter/digit symbols; leaving it untouched"
+                record "keybindings_dict untouched" ;;
+            all_present)
+                info "$(tilde "$KEYBINDINGS_FILE") already defines all target Option keys; leaving custom bindings untouched"
+                record "keybindings_dict untouched" ;;
+            merge\ *)
+                kb_fmt="${kb_status#merge }"; kb_fmt="${kb_fmt%% *}"
+                local merge_ok=1
+                if [ "$kb_fmt" = plist ]; then
+                    if ! pt kb_merge_plist "$KEYBINDINGS_FILE" "$kb_merged"; then merge_ok=0; fi
+                else
+                    if ! pt kb_merge_openstep "$KEYBINDINGS_FILE" "$kb_orig_xml" "$kb_merged"; then merge_ok=0; fi
+                fi
+                if [ "$merge_ok" = 1 ] && "$PLUTIL" -lint -s "$kb_merged" >/dev/null 2>&1; then
+                    info "merging missing \"noop:\" bindings into $(tilde "$KEYBINDINGS_FILE") (backing up original verbatim)"
+                    run cp -p "$KEYBINDINGS_FILE" "$kb_bak"
+                    record "keybindings_dict backed_up"
+                    if is_dry; then
+                        run cp "$kb_merged" "$KEYBINDINGS_FILE"
+                    else
+                        kb_stage="$KEYBINDINGS_DIR/.DefaultKeyBinding.dict.hyprmac.tmp"
+                        cp -p "$KEYBINDINGS_FILE" "$kb_stage"
+                        cat "$kb_merged" >"$kb_stage"
+                        mv "$kb_stage" "$KEYBINDINGS_FILE"
+                        "$PLUTIL" -lint -s "$KEYBINDINGS_FILE"
+                    fi
+                    need_special_note=1
+                else
+                    warn "could not safely merge $(tilde "$KEYBINDINGS_FILE"); leaving it untouched"
+                    record "keybindings_dict untouched"
+                fi ;;
+            *)
+                warn "$(tilde "$KEYBINDINGS_FILE") could not be parsed; leaving it untouched"
+                record "keybindings_dict untouched" ;;
+        esac
+    else
+        warn "$(tilde "$KEYBINDINGS_FILE") is not a regular file; leaving it untouched"
+        record "keybindings_dict untouched"
+    fi
+    if [ "$need_special_note" = 1 ]; then
+        INSTALL_NOTES+=("$SPECIAL_CHARS_NOTE")
+    fi
 
     step wm "turning Stage Manager off"
     f="$HYPR_TMP/wm.plist"
@@ -614,6 +807,13 @@ EOF
     fi
 
     step launchagent_plist "writing $(tilde "$AGENT_PLIST")"
+    local orig_override
+    orig_override="$(launchd_override)"
+    record "launchd_override $orig_override"
+    if "$LAUNCHCTL" print "$AGENT_TARGET" >/dev/null 2>&1; then
+        warn "$AGENT_TARGET was already loaded; it will be reloaded (and restored on uninstall)"
+        record "launchagent_preloaded"
+    fi
     mkdir_recorded "$(dirname "$AGENT_PLIST")"
     if [ -e "$AGENT_PLIST" ] || [ -L "$AGENT_PLIST" ]; then
         warn "$(tilde "$AGENT_PLIST") exists; moving it aside (restored on uninstall)"
@@ -629,8 +829,11 @@ EOF
     run "$TCCUTIL" reset Accessibility "$BUNDLE_ID"
 
     step launchagent_load "loading the LaunchAgent (starts $APP_NAME)"
+    if [ "$orig_override" = disabled ]; then
+        warn "$AGENT_TARGET was disabled in launchd; enabling it for install (restored to disabled on uninstall)"
+        run "$LAUNCHCTL" enable "$AGENT_TARGET"
+    fi
     if ! is_dry && "$LAUNCHCTL" print "$AGENT_TARGET" >/dev/null 2>&1; then
-        warn "$AGENT_TARGET was already loaded; reloading it"
         run "$LAUNCHCTL" bootout "$AGENT_TARGET" || true
     fi
     record "launchagent_loaded"

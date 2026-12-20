@@ -28,7 +28,7 @@ make install
 
 Hacking on it? `make dev` does a debug build, installs and reloads in a few seconds after a small edit.
 
-Every change the installer makes is recorded and can be undone. See [what install changes](docs/USAGE.md#install-and-uninstall). Add `DRY_RUN=1` to only print what would happen.
+Every change the installer makes is recorded and can be undone. See [what install changes](docs/USAGE.md#install-and-uninstall). Add `DRY_RUN=1` to only print what would happen. Upgrading an older install keeps its original backups; if it predates the ⌥1–⌥9 shortcut and special-character setup, the installer prints a note to reinstall cleanly (`make uninstall && make install`).
 
 ## The `hyprmac` command
 ```sh
@@ -68,7 +68,8 @@ You can also drag a tile's edge to resize, and ⇧-drop a window on another tile
 - macOS 14 or later. Tested on macOS 27.2, Apple silicon.
 - **Displays have separate Spaces** is on (System Settings ▸ Desktop & Dock). It's the default.
 - **Stage Manager is off.** The installer turns it off, but macOS applies that only after you toggle it in Control Center or log out. While it's on, hyprMac pauses.
-- **⌥1–⌥9 are bound** to "Switch to Desktop N" (Keyboard Shortcuts ▸ Mission Control). The installer adds ⌥8 and ⌥9 if they're free. Set ⌥1–⌥7 yourself.
+- **⌥1–⌥9 are bound** to "Switch to Desktop N" (Keyboard Shortcuts ▸ Mission Control). The installer sets all 9 automatically, backing up any existing non-matching bindings so uninstall restores them.
+- **Option+key special characters.** The installer sets `ApplePressAndHoldEnabled` to `false` and maps `~a`–`~z`, `~A`–`~Z`, and `~0`–`~9` to `"noop:"` in `~/Library/KeyBindings/DefaultKeyBinding.dict` (keeping Option+Left/Right/Delete intact). This applies to Cocoa/AppKit apps after restarting open apps or logging out/in; terminals need their own "Option as Meta/Esc+" setting, and Electron/Chromium apps may ignore `DefaultKeyBinding.dict`. Keyboard layouts, `mru-spaces`, and `spans-displays` are not modified.
 
 ## Configuration
 hyprMac reads `~/.config/hyprmac/init.lua`. Every key is optional. Saving the file reloads it, and a file with an error is rejected with the line and problem.
