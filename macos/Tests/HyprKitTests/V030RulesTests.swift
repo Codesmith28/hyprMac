@@ -69,7 +69,7 @@ private func lua(_ body: String) -> String { "config = { \(body) }\n" }
     }
 
     @Test func floatTitleFloatsAtFirstSight() {
-        let h = Harness(config: lua("rules = { float_title = { '^About' } }")); h.start()
+        let h = Harness(config: lua("gaps = { inner = 8, outer = 12 }, rules = { float_title = { '^About' } }")); h.start()
         let about = h.desk.addWindow(pid: 100, id: 1, frame: rect(300, 300, 600, 500), title: "About This App")
         h.desk.focus(about); h.settle()
         let doc = h.desk.addWindow(pid: 100, id: 2, frame: rect(100, 100, 600, 500), title: "Document")
@@ -80,7 +80,7 @@ private func lua(_ body: String) -> String { "config = { \(body) }\n" }
     }
 
     @Test func floatTitleDecisionIsStickyAndOverridable() {
-        let h = Harness(config: lua("rules = { float_title = { '^About' } }")); h.start()
+        let h = Harness(config: lua("gaps = { inner = 8, outer = 12 }, rules = { float_title = { '^About' } }")); h.start()
         let about = h.desk.addWindow(pid: 100, id: 1, frame: rect(300, 300, 600, 500), title: "About")
         h.desk.focus(about); h.settle()
         #expect(h.tiled(h.s1) == 0)
@@ -90,7 +90,7 @@ private func lua(_ body: String) -> String { "config = { \(body) }\n" }
     }
 
     @Test func ignoreTitleNeverManagesTheWindow() {
-        let h = Harness(config: lua("rules = { ignore_title = { 'zoom meeting' } }")); h.start()
+        let h = Harness(config: lua("gaps = { inner = 8, outer = 12 }, rules = { ignore_title = { 'zoom meeting' } }")); h.start()
         let zoom = h.desk.addWindow(pid: 100, id: 1, frame: rect(300, 300, 600, 500), title: "Zoom Meeting")
         h.desk.focus(zoom); h.settle()
         let doc = h.desk.addWindow(pid: 100, id: 2, frame: rect(100, 100, 600, 500), title: "Doc")

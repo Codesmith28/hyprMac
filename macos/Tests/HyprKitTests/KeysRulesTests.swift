@@ -151,7 +151,7 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
     private func addApp(_ h: Harness, pid: pid_t, bundle: String) { h.desk.addApp(pid: pid, bundleID: bundle) }
 
     @Test func ignoredAppsAreNeverTiledOrMoved() {
-        let h = Harness(config: "config = { rules = { ignore = { 'com.example.ignored' } } }\n"); h.start()
+        let h = Harness(config: "config = { gaps = { inner = 8, outer = 12 }, rules = { ignore = { 'com.example.ignored' } } }\n"); h.start()
         addApp(h, pid: 200, bundle: "com.example.ignored")
         let original = rect(300, 300, 500, 400)
         let a = h.open(1), term = h.open(2, pid: 200, frame: original), b = h.open(3)
@@ -164,7 +164,7 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
     }
 
     @Test func ignoredAppsAreNotThrownOrToggled() {
-        let h = Harness(config: "config = { rules = { ignore = { 'com.example.ignored' } } }\n"); h.start()
+        let h = Harness(config: "config = { gaps = { inner = 8, outer = 12 }, rules = { ignore = { 'com.example.ignored' } } }\n"); h.start()
         addApp(h, pid: 200, bundle: "com.example.ignored")
         let original = rect(300, 300, 500, 400)
         let term = h.open(1, pid: 200, frame: original)
@@ -181,14 +181,14 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
         addApp(h, pid: 200, bundle: "com.example.ignored")
         let a = h.open(1), t = h.open(2, pid: 200)
         #expect(h.tiled(h.s1) == 2)
-        h.reload("config = { rules = { ignore = { 'com.example.ignored' } } }\n")
+        h.reload("config = { gaps = { inner = 8, outer = 12 }, rules = { ignore = { 'com.example.ignored' } } }\n")
         #expect(h.tiled(h.s1) == 1)
         #expect(h.frame(a) == root)
         _ = t
     }
 
     @Test func floatRuleFloatsAnAppAndOthersTileAsTwo() {
-        let h = Harness(config: "config = { rules = { float = { 'com.example.floaty' } } }\n"); h.start()
+        let h = Harness(config: "config = { gaps = { inner = 8, outer = 12 }, rules = { float = { 'com.example.floaty' } } }\n"); h.start()
         addApp(h, pid: 300, bundle: "com.example.floaty")
         let original = rect(300, 300, 500, 400)
         let a = h.open(1), f = h.open(2, pid: 300, frame: original), b = h.open(3)
@@ -198,7 +198,7 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
     }
 
     @Test func floatRuleWindowsCanStillBeTiledWithTheToggle() {
-        let h = Harness(config: "config = { rules = { float = { 'com.example.floaty' } } }\n"); h.start()
+        let h = Harness(config: "config = { gaps = { inner = 8, outer = 12 }, rules = { float = { 'com.example.floaty' } } }\n"); h.start()
         addApp(h, pid: 300, bundle: "com.example.floaty")
         _ = h.open(1)
         let f = h.open(2, pid: 300, frame: rect(300, 300, 500, 400))
@@ -212,7 +212,7 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
     }
 
     @Test func builtInFloatListStillApplies() {
-        let h = Harness(config: "config = { rules = { float = { 'com.example.floaty' } } }\n"); h.start()
+        let h = Harness(config: "config = { gaps = { inner = 8, outer = 12 }, rules = { float = { 'com.example.floaty' } } }\n"); h.start()
         addApp(h, pid: 400, bundle: "com.apple.calculator")
         _ = h.open(1)
         _ = h.open(2, pid: 400, frame: rect(300, 300, 500, 400))

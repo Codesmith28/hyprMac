@@ -63,7 +63,7 @@ import Testing
     }
 
     @Test func zeroDisablesFloating() {
-        let h = Harness(config: "config = { float = { min_width = 0, min_height = 0 } }\n"); h.start()
+        let h = Harness(config: "config = { gaps = { inner = 8, outer = 12 }, float = { min_width = 0, min_height = 0 } }\n"); h.start()
         let a = h.open(1), b = h.open(2, frame: small)
         #expect(h.tiled(h.s1) == 2)
         #expect(h.frame(a) == leftHalf)
@@ -71,7 +71,7 @@ import Testing
     }
 
     @Test func customThresholdFromConfig() {
-        let h = Harness(config: "config = { float = { min_width = 0, min_height = 250 } }\n"); h.start()
+        let h = Harness(config: "config = { gaps = { inner = 8, outer = 12 }, float = { min_width = 0, min_height = 250 } }\n"); h.start()
         let a = h.open(1), f = h.open(2, frame: small) // 200 < 250
         #expect(h.frame(f) == small)
         #expect(h.frame(a) == root)
@@ -116,7 +116,7 @@ import Testing
         let h = Harness(); h.start()
         let a = h.open(1), f = h.open(2, frame: small)
         #expect(h.frame(f) == small)
-        h.reload("config = { float = { min_width = 0, min_height = 0 } }\n")
+        h.reload("config = { gaps = { inner = 8, outer = 12 }, float = { min_width = 0, min_height = 0 } }\n")
         h.reconcile()
         #expect(h.frame(f) == small)          // already decided: still floating
         #expect(h.tiled(h.s1) == 1)
