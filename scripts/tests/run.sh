@@ -975,6 +975,7 @@ t_install_without_identity_is_unchanged() {
     make_fake_app "$APP_SRC" 2
     inst; expect_rc "upgrade" 0
     check "upgrade resets Accessibility as before" grep -q "^tccutil reset Accessibility $BID" "$FAKE_STATE/calls.log"
+    check "upgrade resets Input Monitoring on ad-hoc build" grep -q "^tccutil reset ListenEvent $BID" "$FAKE_STATE/calls.log"
     check "upgrade opens System Settings" grep -q "^open x-apple.systempreferences" "$FAKE_STATE/calls.log"
     eq "no codesign calls" 0 "$(calls '^codesign')"
     contains "re-enable message" "$OUT" "re-enable hyprMac under Accessibility"
@@ -1016,6 +1017,7 @@ t_identity_created_while_installed_is_removed() {
     inst; expect_rc "upgrade" 0
     eq "installed app signed with the identity" "$h" "$(fake_sig "$HOME/Applications/hyprMac.app")"
     check "old build was ad-hoc: Accessibility reset" grep -q "^tccutil reset Accessibility $BID" "$FAKE_STATE/calls.log"
+    check "old build was ad-hoc: Input Monitoring reset" grep -q "^tccutil reset ListenEvent $BID" "$FAKE_STATE/calls.log"
     # A later upgrade keeps the grant.
     : >"$FAKE_STATE/calls.log"
     make_fake_app "$APP_SRC" 3; sign_src

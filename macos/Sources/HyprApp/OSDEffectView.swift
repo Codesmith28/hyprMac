@@ -61,7 +61,7 @@ final class OSDEffectView: NSVisualEffectView {
     /// Setting this on `NSVisualEffectView.maskImage` ensures WindowServer compositor clips
     /// the blur material cleanly without rectangular bleed at the rounded corners.
     static func makeCapsuleMaskImage(cornerRadius: CGFloat) -> NSImage {
-        let edge = cornerRadius * 2.0
+        let edge = cornerRadius * 2.0 + 1.0
         let size = NSSize(width: edge, height: edge)
         let image = NSImage(size: size, flipped: false) { rect in
             let path = NSBezierPath(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius)

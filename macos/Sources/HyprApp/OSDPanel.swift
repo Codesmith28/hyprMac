@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 /// The HUD window behind `OSDNotifier`: a capsule with an icon and one line of text that fades in,
 /// stays ~1.2s and fades out. Built on first use, then reused; a new message replaces the old one.
@@ -9,17 +10,18 @@ final class OSDPanel {
     private let textLabel = NSTextField(labelWithString: "")
     private let stack: NSStackView
     private var dismissWorkItem: DispatchWorkItem?
+    private var displayGeneration = 0
 
     init() {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 140, height: 44),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
-        panel.level = .floating
+        panel.level = .statusBar
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.ignoresMouseEvents = true
-        panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle]
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .transient, .ignoresCycle]
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.alphaValue = 0.0
@@ -63,6 +65,8 @@ final class OSDPanel {
     func display(title: String, icon: NSImage?) {
         dismissWorkItem?.cancel()
         dismissWorkItem = nil
+        displayGeneration += 1
+        let gen = displayGeneration
 
         textLabel.stringValue = title
         textLabel.invalidateIntrinsicContentSize()
@@ -72,19 +76,23 @@ final class OSDPanel {
 
         // Sized to the stack plus 18pt / 10pt padding; the capsule's radius is half its height.
         let fitting = stack.fittingSize
-        let height = ceil(fitting.height + 10.0 * 2.0)
+        let height = max(24.0, ceil(fitting.height + 10.0 * 2.0))
         let width = max(height, ceil(fitting.width + 18.0 * 2.0))
         effect.cornerRadius = height / 2.0
+
+        let targetFrame = Self.frame(for: NSSize(width: width, height: height))
 
         // No implicit animations: quick successions of messages must stay in sync.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        panel.setFrame(Self.frame(for: NSSize(width: width, height: height)), display: true)
+        panel.setFrame(targetFrame, display: true)
+        effect.layoutSubtreeIfNeeded()
         panel.invalidateShadow()
         let alreadyVisible = panel.isVisible && panel.alphaValue > 0.05
         panel.alphaValue = alreadyVisible ? 0.95 : 0.0
         CATransaction.commit()
         panel.orderFrontRegardless()
+        log.info("osd display '\(title, privacy: .public)' frame=\(NSStringFromRect(targetFrame), privacy: .public) visible=\(alreadyVisible)")
         if !alreadyVisible {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.08
@@ -92,18 +100,19 @@ final class OSDPanel {
                 panel.animator().alphaValue = 0.95
             }
         }
-        scheduleFadeOut()
+        scheduleFadeOut(generation: gen)
     }
 
-    private func scheduleFadeOut() {
-        let workItem = DispatchWorkItem { [weak panel] in
-            guard let panel else { return }
+    private func scheduleFadeOut(generation gen: Int) {
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self, self.displayGeneration == gen else { return }
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.20
                 context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-                panel.animator().alphaValue = 0.0
-            }, completionHandler: {
-                if panel.alphaValue == 0.0 { panel.orderOut(nil) }
+                self.panel.animator().alphaValue = 0.0
+            }, completionHandler: { [weak self] in
+                guard let self, self.displayGeneration == gen else { return }
+                self.panel.orderOut(nil)
             })
         }
         dismissWorkItem = workItem

@@ -88,6 +88,13 @@ struct OSDBorderTests {
         #expect(view.borderLayer.frame.size == CGSize(width: 180, height: 44))
     }
 
+    @Test func maskImageHasStretchableInterior() {
+        let radius: CGFloat = 22
+        let mask = OSDEffectView.makeCapsuleMaskImage(cornerRadius: radius)
+        #expect(mask.size == NSSize(width: radius * 2 + 1, height: radius * 2 + 1))
+        #expect(mask.resizingMode == .stretch)
+    }
+
     @Test func noLayerBorderOrDuplicateClip() {
         let view = OSDEffectView(frame: NSRect(x: 0, y: 0, width: 100, height: 44))
         view.cornerRadius = 22

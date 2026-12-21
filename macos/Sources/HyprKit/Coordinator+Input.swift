@@ -38,14 +38,36 @@ extension Coordinator {
                 logger.error("\(keys.toggleFloat.display) hotkey unavailable")
                 unavailable.append(keys.toggleFloat.display)
             }
-            if !deps.spaceKeys.start(modifiers: keys.switchModifiers.cgFlags,
-                                     onSwitch: { [weak self] n in self?.spaceKeyPressed(n) }) {
+            let spaceKeysOK = deps.spaceKeys.start(modifiers: keys.switchModifiers.cgFlags,
+                                                   onSwitch: { [weak self] n in self?.spaceKeyPressed(n) })
+            updateSpaceKeysRunningMirror(spaceKeysOK)
+            if !spaceKeysOK {
                 logger.error("space key observer unavailable; missing-space notices disabled")
             }
             unavailable.append(contentsOf: conflicts.map(\.message))
             if !unavailable.isEmpty { notify(.hotkeysUnavailable(unavailable.joined(separator: ", "))) }
         }
         checkSwitchShortcut(keys.switchModifiers)
+    }
+
+    public func retrySpaceKeyObserver() {
+        queue.async { [self] in
+            guard running else { return }
+            let mods = currentConfig.keys.switchModifiers.cgFlags
+            deps.onMain { [self] in
+                guard !deps.spaceKeys.isRunning else {
+                    updateSpaceKeysRunningMirror(true)
+                    return
+                }
+                let ok = deps.spaceKeys.start(modifiers: mods,
+                                              onSwitch: { [weak self] n in self?.spaceKeyPressed(n) })
+                updateSpaceKeysRunningMirror(ok)
+                if ok {
+                    logger.info("space key observer started")
+                    stateChanged()
+                }
+            }
+        }
     }
 
     /// The throw posts the native shortcut's real modifiers, but the missing-Desktop notice listens

@@ -99,11 +99,16 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     /// the coordinator queue (which may be busy with slow AX work) and is safe from any thread.
     private let mirrorLock = NSLock()
     private var pausedMirror = false
+    private var spaceKeysRunningMirror = false
     func updatePausedMirror() {
         mirrorLock.lock(); pausedMirror = userPaused || stageManagerPaused; mirrorLock.unlock()
     }
+    func updateSpaceKeysRunningMirror(_ running: Bool) {
+        mirrorLock.lock(); spaceKeysRunningMirror = running; mirrorLock.unlock()
+    }
 
     public var isPaused: Bool { mirrorLock.lock(); defer { mirrorLock.unlock() }; return pausedMirror }
+    public var isSpaceKeyObserverRunning: Bool { mirrorLock.lock(); defer { mirrorLock.unlock() }; return spaceKeysRunningMirror }
     public var osdPopup: Bool { configStore.current.osdPopup }
     public var keyBindings: KeyBindings { configStore.current.keys }
 
@@ -145,6 +150,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         let teardown = { [self] in
             deps.hotkeys.stop()
             deps.spaceKeys.stop()
+            updateSpaceKeysRunningMirror(false)
             events?.stop()
             deps.mouseMonitor?.stop()
         }
