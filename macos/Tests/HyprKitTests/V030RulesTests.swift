@@ -107,7 +107,7 @@ private func lua(_ body: String) -> String { "config = { \(body) }\n" }
 
 @Suite struct GapOptionTests {
     @Test func smartGapsFillsTheScreenWithOneWindowOnly() {
-        let h = Harness(config: lua("smart_gaps = true")); h.start()
+        let h = Harness(config: lua("gaps = { inner = 8, outer = 12 }, smart_gaps = true")); h.start()
         let a = h.open(1)
         #expect(h.frame(a) == mainVisible)
         let b = h.open(2)
@@ -125,14 +125,14 @@ private func lua(_ body: String) -> String { "config = { \(body) }\n" }
         let h = Harness(); h.start()
         let a = h.open(1)
         #expect(h.frame(a) == root)
-        h.reload(lua("smart_gaps = true"))
+        h.reload(lua("gaps = { inner = 8, outer = 12 }, smart_gaps = true"))
         #expect(h.frame(a) == mainVisible)
-        h.reload(lua(""))
+        h.reload(lua("gaps = { inner = 8, outer = 12 }"))
         #expect(h.frame(a) == root)
     }
 
     @Test func perDisplayGapsApplyByLocalizedName() {
-        let h = Harness(config: lua("displays = { ['Studio Display'] = { inner = 0, outer = 0 }, ['Nope'] = { outer = 99 } }"))
+        let h = Harness(config: lua("gaps = { inner = 8, outer = 12 }, displays = { ['Studio Display'] = { inner = 0, outer = 0 }, ['Nope'] = { outer = 99 } }"))
         h.desk.addDisplay(2, frame: rect(1440, 0, 1600, 900), isMain: false, userSpaces: 1, name: "Studio Display")
         h.start()
         let onMain = h.open(1, frame: rect(100, 100, 500, 400))
@@ -142,7 +142,7 @@ private func lua(_ body: String) -> String { "config = { \(body) }\n" }
     }
 
     @Test func perDisplayGapSideFallsBackToGlobal() {
-        let h = Harness(config: lua("displays = { ['Studio Display'] = { outer = 0 } }"))
+        let h = Harness(config: lua("gaps = { inner = 8, outer = 12 }, displays = { ['Studio Display'] = { outer = 0 } }"))
         h.desk.addDisplay(2, frame: rect(1440, 0, 1600, 900), isMain: false, userSpaces: 1, name: "Studio Display")
         h.start()
         let a = h.open(1, frame: rect(1500, 100, 500, 400))

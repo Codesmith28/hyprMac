@@ -202,7 +202,7 @@ public final class ConfigStore {
         if let example, let data = try? Data(contentsOf: example) {
             try data.write(to: path)
         } else {
-            try Data("config = {\n    gaps = { inner = 8, outer = 12 },\n}\n".utf8).write(to: path)
+            try Data("config = {\n    gaps = { inner = 3, outer = 6 },\n}\n".utf8).write(to: path)
         }
         return path
     }

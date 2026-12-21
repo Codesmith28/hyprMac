@@ -49,7 +49,7 @@ Plan step(Engine &e, WindowId w, Direction d) {
 TEST_SUITE("engine: keyboard resize") {
 
 TEST_CASE("resize_right on the left window moves the boundary right by 5% of the split") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = open(e, 2);
     CHECK_RECT(frame(before, 1), 12, 12, 704, 876);
     const Plan p = step(e, 1, Direction::Right);
@@ -62,7 +62,7 @@ TEST_CASE("resize_right on the left window moves the boundary right by 5% of the
 }
 
 TEST_CASE("resize_left on the left window has no split on its left: its right edge moves left") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     const Plan p = step(e, 1, Direction::Left);
     CHECK_RECT(frame(p, 1), 12, 12, 633.6, 876);
@@ -70,7 +70,7 @@ TEST_CASE("resize_left on the left window has no split on its left: its right ed
 }
 
 TEST_CASE("the key always moves the boundary the way it points, whichever side the window is on") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p = step(e, 2, Direction::Left); // window 2's own left edge
     CHECK(e.model().find_space(S)->tree.root()->ratio == doctest::Approx(0.45));
@@ -82,7 +82,7 @@ TEST_CASE("the key always moves the boundary the way it points, whichever side t
 }
 
 TEST_CASE("vertical keys use the nearest horizontal split, even when the window sits in a deeper tree") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3); // 1 | (2 / 3)
     const Rect f1 = frame(e.layout_of(S), 1);
     Plan p = step(e, 2, Direction::Down);
@@ -97,7 +97,7 @@ TEST_CASE("vertical keys use the nearest horizontal split, even when the window 
 }
 
 TEST_CASE("a window with no split on that axis leaves the layout alone") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2); // only a vertical split
     const LayoutResult l = e.layout_of(S);
     const Plan p = step(e, 1, Direction::Up);
@@ -108,14 +108,14 @@ TEST_CASE("a window with no split on that axis leaves the layout alone") {
 }
 
 TEST_CASE("a single window is a successful no-op") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 1);
     const Plan p = step(e, 1, Direction::Right);
     CHECK_RECT(frame(p, 1), 12, 12, 1416, 876);
 }
 
 TEST_CASE("resize_step is the configured percentage of the split") {
-    Config c;
+    Config c = legacy_gaps_config();
     c.resize_step = 25;
     Engine e(c);
     open(e, 2);
@@ -128,7 +128,7 @@ TEST_CASE("resize_step is the configured percentage of the split") {
 }
 
 TEST_CASE("ratios stay within [0.1, 0.9]") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     for (int i = 0; i < 40; ++i) step(e, 1, Direction::Right);
     CHECK(ratios_of(e, S)[0] == doctest::Approx(0.9));
@@ -138,7 +138,7 @@ TEST_CASE("ratios stay within [0.1, 0.9]") {
 }
 
 TEST_CASE("window minimum sizes cap the step") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     REQUIRE(e.report_min_size(2, 700, 0) == HM_OK);
     for (int i = 0; i < 10; ++i) step(e, 1, Direction::Right);
@@ -148,7 +148,7 @@ TEST_CASE("window minimum sizes cap the step") {
 }
 
 TEST_CASE("an unsatisfiable minimum never makes a key move the boundary against it") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     REQUIRE(e.report_min_size(2, 1000, 0) == HM_OK); // window 2 wants 1000 of 1408: the boundary is drawn at 408
     const double shown = frame(e.layout_of(S), 1).w;
@@ -159,7 +159,7 @@ TEST_CASE("an unsatisfiable minimum never makes a key move the boundary against 
 }
 
 TEST_CASE("a step starts from the boundary as drawn, not from a ratio the minimums overrode") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     REQUIRE(e.report_min_size(1, 900, 0) == HM_OK); // stored 0.5 (704 wide) is drawn at 900
     CHECK(frame(e.layout_of(S), 1).w == doctest::Approx(900));
@@ -170,7 +170,7 @@ TEST_CASE("a step starts from the boundary as drawn, not from a ratio the minimu
 }
 
 TEST_CASE("resize_step errors") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p;
     CHECK(e.resize_step(0, Direction::Left, p) == HM_ERR_INVALID_ARGUMENT);
@@ -185,14 +185,14 @@ TEST_CASE("resize_step errors") {
 TEST_SUITE("engine: equalize") {
 
 TEST_CASE("equalize resets every ratio in the space to split_ratio") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 4);
     for (WindowId w : {1, 2, 3, 4}) step(e, w, Direction::Right);
     Plan p;
     REQUIRE(e.equalize(S, p) == HM_OK);
     for (double r : ratios_of(e, S)) CHECK(r == 0.5);
     const Plan fresh = [&] {
-        Engine f;
+        Engine f = legacy_engine();
         return open(f, 4);
     }();
     for (WindowId w : {1, 2, 3, 4}) CHECK(frame(p, w) == frame(fresh, w));
@@ -200,7 +200,7 @@ TEST_CASE("equalize resets every ratio in the space to split_ratio") {
 }
 
 TEST_CASE("equalize honours a configured split_ratio") {
-    Config c;
+    Config c = legacy_gaps_config();
     c.split_ratio = 0.6;
     Engine e(c);
     open(e, 3);
@@ -211,7 +211,7 @@ TEST_CASE("equalize honours a configured split_ratio") {
 }
 
 TEST_CASE("equalize only touches its own space and rejects unknown spaces") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2, S);
     open(e, 2, S2, 2, 10);
     step(e, 10, Direction::Right);
@@ -223,7 +223,7 @@ TEST_CASE("equalize only touches its own space and rejects unknown spaces") {
 }
 
 TEST_CASE("equalize on an empty space or one window is fine") {
-    Engine e;
+    Engine e = legacy_engine();
     reconcile_ok(e, snap(S, {{1, St::Floating}}));
     Plan p;
     CHECK(e.equalize(S, p) == HM_OK);
@@ -235,7 +235,7 @@ TEST_CASE("equalize on an empty space or one window is fine") {
 TEST_SUITE("engine: move_beside") {
 
 TEST_CASE("side by side becomes stacked: dropping 1 on the bottom of 2 puts 2 on top") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p;
     REQUIRE(e.move_beside(1, 2, Direction::Down, p) == HM_OK);
@@ -251,7 +251,7 @@ TEST_CASE("the side picks both the orientation and which child is first") {
         {Direction::Up, Orientation::Horizontal, true},  {Direction::Down, Orientation::Horizontal, false},
     };
     for (const auto &c : cases) {
-        Engine e;
+        Engine e = legacy_engine();
         open(e, 2);
         Plan p;
         REQUIRE(e.move_beside(1, 2, c.side, p) == HM_OK);
@@ -263,7 +263,7 @@ TEST_CASE("the side picks both the orientation and which child is first") {
 }
 
 TEST_CASE("in a bigger tree only the dragged window moves; the rest keeps its shape") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3); // 1 | (2 / 3)
     Plan p;
     REQUIRE(e.move_beside(1, 3, Direction::Right, p) == HM_OK); // 2 / (3 | 1)
@@ -278,7 +278,7 @@ TEST_CASE("in a bigger tree only the dragged window moves; the rest keeps its sh
 }
 
 TEST_CASE("bad arguments leave the tree alone") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p;
     CHECK(e.move_beside(0, 2, Direction::Left, p) == HM_ERR_INVALID_ARGUMENT);
@@ -291,7 +291,7 @@ TEST_CASE("bad arguments leave the tree alone") {
 }
 
 TEST_CASE("windows on different spaces are refused") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     open(e, 1, S2, 2, 10);
     Plan p;
@@ -300,7 +300,7 @@ TEST_CASE("windows on different spaces are refused") {
 }
 
 TEST_CASE("zoom ends, and the C API rejects a bad side") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3);
     Plan p;
     REQUIRE(e.toggle_zoom(2, p) == HM_OK);
@@ -320,7 +320,7 @@ TEST_CASE("zoom ends, and the C API rejects a bad side") {
 TEST_SUITE("engine: rotate_split") {
 
 TEST_CASE("two windows: side by side becomes stacked and back") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p;
     REQUIRE(e.rotate_split(1, p) == HM_OK);
@@ -333,7 +333,7 @@ TEST_CASE("two windows: side by side becomes stacked and back") {
 }
 
 TEST_CASE("only the parent split of the focused leaf rotates; its ratio is kept") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3); // 1 | (2 / 3)
     step(e, 1, Direction::Right);
     Plan p;
@@ -348,7 +348,7 @@ TEST_CASE("only the parent split of the focused leaf rotates; its ratio is kept"
 }
 
 TEST_CASE("a lone window and bad windows") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 1);
     Plan p;
     REQUIRE(e.rotate_split(1, p) == HM_OK);
@@ -362,7 +362,7 @@ TEST_CASE("a lone window and bad windows") {
 TEST_SUITE("engine: zoom") {
 
 TEST_CASE("zoom fills the outer-gap rectangle, the rest of the tree keeps its frames") {
-    Config c;
+    Config c = legacy_gaps_config();
     c.outer_gap = 30;
     Engine e(c);
     open(e, 3);
@@ -382,7 +382,7 @@ TEST_CASE("zoom fills the outer-gap rectangle, the rest of the tree keeps its fr
 }
 
 TEST_CASE("zooming another window moves the zoom") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3);
     Plan p;
     REQUIRE(e.toggle_zoom(1, p) == HM_OK);
@@ -393,7 +393,7 @@ TEST_CASE("zooming another window moves the zoom") {
 }
 
 TEST_CASE("a lone window cannot be zoomed, unknown windows are rejected") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 1);
     Plan p;
     REQUIRE(e.toggle_zoom(1, p) == HM_OK);
@@ -403,7 +403,7 @@ TEST_CASE("a lone window cannot be zoomed, unknown windows are rejected") {
 }
 
 TEST_CASE("zoom survives reconciles that change nothing, and a focus on the zoomed window or none") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3);
     Plan p;
     REQUIRE(e.toggle_zoom(2, p) == HM_OK);
@@ -417,7 +417,7 @@ TEST_CASE("zoom survives reconciles that change nothing, and a focus on the zoom
 }
 
 TEST_CASE("zoom clears when focus moves to another tile") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3);
     Plan p;
     REQUIRE(e.toggle_zoom(2, p) == HM_OK);
@@ -429,7 +429,7 @@ TEST_CASE("zoom clears when focus moves to another tile") {
 TEST_CASE("zoom clears when the window closes, is minimized or moves away") {
     for (int how = 0; how < 3; ++how) {
         CAPTURE(how);
-        Engine e;
+        Engine e = legacy_engine();
         open(e, 3);
         Plan p;
         REQUIRE(e.toggle_zoom(2, p) == HM_OK);
@@ -469,7 +469,7 @@ TEST_CASE("zoom clears when a window joins, and on resize, rotate, equalize and 
 }
 
 TEST_CASE("zoom is per space and clear_zoom clears one or all") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2, S);
     open(e, 2, S2, 2, 10);
     Plan p;
@@ -488,7 +488,7 @@ TEST_CASE("zoom is per space and clear_zoom clears one or all") {
 }
 
 TEST_CASE("relayout keeps the zoom; a forgotten zoomed window ends it") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3);
     Plan p;
     REQUIRE(e.toggle_zoom(2, p) == HM_OK);
@@ -505,7 +505,7 @@ TEST_CASE("relayout keeps the zoom; a forgotten zoomed window ends it") {
 TEST_SUITE("engine: move_to_space") {
 
 TEST_CASE("the window leaves one tree, joins the other and both spaces reflow") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2, S, 1, 1);
     open(e, 1, S2, 2, 10);
     Plan to, from;
@@ -530,7 +530,7 @@ TEST_CASE("the window leaves one tree, joins the other and both spaces reflow") 
 }
 
 TEST_CASE("the last window of a space can move out and into an empty tree") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 1, S, 1, 1);
     reconcile_ok(e, snap(S2, {{50, St::Floating}}, 0, kUsable, 2)); // known, empty tree
     Plan to, from;
@@ -541,7 +541,7 @@ TEST_CASE("the last window of a space can move out and into an empty tree") {
 }
 
 TEST_CASE("moving clears zoom on both spaces") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 3, S, 1, 1);
     open(e, 2, S2, 2, 10);
     Plan p, to, from;
@@ -553,7 +553,7 @@ TEST_CASE("moving clears zoom on both spaces") {
 }
 
 TEST_CASE("move_to_space errors leave the engine untouched") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2, S, 1, 1);
     open(e, 1, S2, 2, 10);
     Plan to, from;
@@ -572,7 +572,8 @@ TEST_SUITE("c api: keyboard actions") {
 
 namespace {
 struct Guard {
-    hm_engine *e = hm_engine_create(nullptr);
+    hm_config cfg = legacy_gaps_config().to_c();
+    hm_engine *e = hm_engine_create(&cfg);
     ~Guard() { hm_engine_destroy(e); }
 };
 hm_plan reconcile_c(hm_engine *e, hm_space_id space, hm_display_id display, std::vector<hm_window_id> ids,

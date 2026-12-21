@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func resizeStepOptionIsUsed() {
-        let h = started("config = { resize_step = 10 }\n")
+        let h = started("config = { gaps = { inner = 8, outer = 12 }, resize_step = 10 }\n")
         let a = h.open(1); _ = h.open(2)
         h.desk.focus(a); h.settle()
         h.hotkeys.pressAction(.resizeRight); h.settle()

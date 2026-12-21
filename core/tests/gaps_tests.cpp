@@ -24,12 +24,12 @@ Plan open(Engine &e, SpaceId space, int n, DisplayId display = 1) {
 TEST_SUITE("gaps") {
 
 TEST_CASE("smart_gaps off by default: one window keeps the outer gap") {
-    Engine e;
+    Engine e = legacy_engine();
     CHECK_RECT(frame(open(e, S1, 1), 1), 12, 12, 1416, 876);
 }
 
 TEST_CASE("smart_gaps: one tiled window fills the usable rect, two windows use the normal gaps") {
-    Engine e;
+    Engine e = legacy_engine();
     e.set_smart_gaps(true);
     Plan p = open(e, S1, 1);
     CHECK_RECT(frame(p, 1), 0, 0, 1440, 900);
@@ -39,7 +39,7 @@ TEST_CASE("smart_gaps: one tiled window fills the usable rect, two windows use t
 }
 
 TEST_CASE("smart_gaps: closing back to one window drops the gaps again") {
-    Engine e;
+    Engine e = legacy_engine();
     e.set_smart_gaps(true);
     open(e, S1, 2);
     Snapshot s = snap(S1, {{1, St::Tiled}});
@@ -47,14 +47,14 @@ TEST_CASE("smart_gaps: closing back to one window drops the gaps again") {
 }
 
 TEST_CASE("smart_gaps counts tiled windows only (a floating one does not count)") {
-    Engine e;
+    Engine e = legacy_engine();
     e.set_smart_gaps(true);
     Snapshot s = snap(S1, {{1, St::Tiled}, {2, St::Floating}});
     CHECK_RECT(frame(reconcile_ok(e, s), 1), 0, 0, 1440, 900);
 }
 
 TEST_CASE("smart_gaps does not change the dwindle split direction of the second window") {
-    Engine a, b;
+    Engine a = legacy_engine(), b = legacy_engine();
     b.set_smart_gaps(true);
     Plan pa = open(a, S1, 3), pb = open(b, S1, 3);
     for (WindowId w : {1, 2, 3}) {
@@ -63,7 +63,7 @@ TEST_CASE("smart_gaps does not change the dwindle split direction of the second 
 }
 
 TEST_CASE("per-display gaps replace the global gaps on that display only") {
-    Engine e;
+    Engine e = legacy_engine();
     REQUIRE(e.set_display_gaps(2, 4, 8) == HM_OK);
     Plan p1 = open(e, S1, 2, 1);
     CHECK_RECT(frame(p1, 1), 12, 12, 704, 876);
@@ -73,7 +73,7 @@ TEST_CASE("per-display gaps replace the global gaps on that display only") {
 }
 
 TEST_CASE("per-display gaps: one side may fall back to the global value; clearing restores it") {
-    Engine e;
+    Engine e = legacy_engine();
     REQUIRE(e.set_display_gaps(1, -1, 0) == HM_OK); // outer 0, inner global (8)
     Plan p = open(e, S1, 2, 1);
     CHECK_RECT(frame(p, 1), 0, 0, 716, 900);
@@ -85,14 +85,14 @@ TEST_CASE("per-display gaps: one side may fall back to the global value; clearin
 }
 
 TEST_CASE("per-display gaps: out-of-range values are rejected") {
-    Engine e;
+    Engine e = legacy_engine();
     CHECK(e.set_display_gaps(1, 201, 0) == HM_ERR_CONFIG);
     CHECK(e.set_display_gaps(1, 0, std::numeric_limits<double>::quiet_NaN()) == HM_ERR_CONFIG);
     CHECK(e.set_display_gaps(1, 200, 200) == HM_OK);
 }
 
 TEST_CASE("per-display gaps combine with smart_gaps (one window: zero both)") {
-    Engine e;
+    Engine e = legacy_engine();
     e.set_smart_gaps(true);
     REQUIRE(e.set_display_gaps(1, 4, 8) == HM_OK);
     CHECK_RECT(frame(open(e, S1, 1), 1), 0, 0, 1440, 900);

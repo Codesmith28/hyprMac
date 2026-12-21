@@ -11,6 +11,9 @@ namespace hypr::test {
 
 inline constexpr Rect kUsable{0, 0, 1440, 900};
 
+// Engine pinned to the historical 8/12 gaps for layout tests whose expected rects predate the 3/6 defaults.
+inline Engine legacy_engine() { return Engine(legacy_gaps_config()); }
+
 using St = WindowState;
 
 struct W {

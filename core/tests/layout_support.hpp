@@ -11,6 +11,14 @@
 
 namespace hypr::test {
 
+// Historical gap values (inner 8, outer 12) pinned by layout tests whose expected rects predate the 3/6 defaults.
+inline Config legacy_gaps_config() {
+    Config c;
+    c.inner_gap = 8.0;
+    c.outer_gap = 12.0;
+    return c;
+}
+
 inline Rect frame(const LayoutResult &l, WindowId w) {
     auto f = find_frame(l, w);
     REQUIRE_MESSAGE(f.has_value(), "window " << w << " not in layout");
