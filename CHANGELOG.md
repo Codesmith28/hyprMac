@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.3.4] - 2026-12-21
+
+### 🐛 Fixed
+- 🎙️ **Input Monitoring Status & Relaunch**: Status now reflects live `SpaceKeyObserver` state, retries starting the observer automatically once authorized, and switches the menu action to **Relaunch hyprMac for Input Monitoring** after requesting access (since macOS caches `ListenEvent` per process until relaunch). Ad-hoc upgrades now also reset `ListenEvent` alongside `Accessibility` so stale System Settings toggles don't linger.
+- 💬 **OSD Visibility**: Raised the HUD panel to `.statusBar` level with `.fullScreenAuxiliary` and `.stationary` collection behavior so it appears over fullscreen apps and stays anchored during Space switches, fixed the 9-slice capsule mask interior (`2r + 1`), guarded fade-out completion with a generation counter, and added info-level OSD logging.
+- 🪟 **Echo Filter Race**: Ignore intermediate clamped frames as echoes while window geometry writes are in flight.
+- 📥 **Installer Download**: Stop `curl` waiting a minute on a single unreachable GitHub address.
+
+### 🔄 Changed
+- 📐 **Default Gaps**: Tightened default gaps from `inner = 8, outer = 12` to `inner = 3, outer = 6`.
+
+---
+
 ## [0.3.3] - 2026-12-20
 
 ### 🚀 Added

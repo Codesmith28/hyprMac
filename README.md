@@ -68,6 +68,7 @@ You can also drag a tile's edge to resize, and ⇧-drop a window on another tile
 - macOS 14 or later. Tested on macOS 27.2, Apple silicon.
 - **Displays have separate Spaces** is on (System Settings ▸ Desktop & Dock). It's the default.
 - **Stage Manager is off.** The installer turns it off, but macOS applies that only after you toggle it in Control Center or log out. While it's on, hyprMac pauses.
+- **Input Monitoring (optional)** powers the Desktop-switch OSD (`⌥1–⌥9`) and the "Desktop N doesn't exist" notice. Click **Grant Input Monitoring…** (or the **Input Monitoring** row in **Status**), enable hyprMac in System Settings, then click **Relaunch hyprMac for Input Monitoring**—macOS caches this permission until the app restarts.
 - **⌥1–⌥9 are bound** to "Switch to Desktop N" (Keyboard Shortcuts ▸ Mission Control). The installer sets all 9 automatically, backing up any existing non-matching bindings so uninstall restores them.
 - **Option+key special characters.** The installer sets `ApplePressAndHoldEnabled` to `false` and maps `~a`–`~z`, `~A`–`~Z`, and `~0`–`~9` to `"noop:"` in `~/Library/KeyBindings/DefaultKeyBinding.dict` (keeping Option+Left/Right/Delete intact). This applies to Cocoa/AppKit apps after restarting open apps or logging out/in; terminals need their own "Option as Meta/Esc+" setting, and Electron/Chromium apps may ignore `DefaultKeyBinding.dict`. Keyboard layouts, `mru-spaces`, and `spans-displays` are not modified.
 
@@ -77,6 +78,7 @@ hyprMac reads `~/.config/hyprmac/init.lua`. Every key is optional. Saving the fi
 ```lua
 config = {
     gaps = { inner = 3, outer = 6 },
+    osd_popup = true,
     keys = { toggle_fullscreen = "alt+shift+cmd+f" },
     rules = { float = { "com.apple.calculator" } },
 }

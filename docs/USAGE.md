@@ -53,8 +53,8 @@ The log line is `{"event":"user_resize",...}`.
 | **Reload Configuration** | Re-reads the config and re-lays out. |
 | **Keyboard Shortcuts…** | Opens the cheatsheet (also ⌥⇧/): your current shortcuts with a short animation each, including any you changed under `keys`. Esc closes it. |
 | **Copy Log Command** | Copies a `log stream` command that shows hyprMac's log. |
-| **Status** | ✓/✗ for Accessibility, Input Monitoring, Stage Manager off, and `keys.switch` matching a macOS Desktop shortcut. |
-| **Grant Input Monitoring…** | Shown only while Input Monitoring is missing. Asks for it and opens the pane. |
+| **Status** | ✓/✗ for Accessibility, Input Monitoring, Stage Manager off, Displays have separate Spaces, and `keys.switch` matching macOS Desktop shortcuts (plus **Disable special characters…**). Clicking a row opens its System Settings pane. |
+| **Grant Input Monitoring…** | Shown only while Input Monitoring is missing. Requests access and opens the pane; after clicking it, changes to **Relaunch hyprMac for Input Monitoring** so macOS picks up the new grant. |
 | **Quit hyprMac** | Quits. Windows stay put. With the login item installed, hyprMac starts again at your next login. |
 
 The popup for a window action appears on the display of the window you acted on. Menu items have no keyboard shortcuts.
@@ -233,8 +233,8 @@ macOS does the switching, so check there:
 - Fullscreen windows can't be thrown.
 - Another app or a macOS shortcut may already use ⌥⇧N. macOS doesn't report that clash, so the other app may get the key. Check System Settings ▸ Keyboard ▸ Keyboard Shortcuts, and your launchers and window managers. hyprMac only logs `hotkeys ⌥⇧[…] failed to register` for clashes inside hyprMac itself.
 
-### No "Desktop N doesn't exist" notice
-That notice needs **Input Monitoring** (System Settings ▸ Privacy & Security ▸ Input Monitoring). Without it, everything else works, and the log says `space key observer unavailable`. Notifications must also be allowed for hyprMac.
+### No "Desktop N doesn't exist" notice (or no `⌥N` Desktop OSD)
+Both need **Input Monitoring** (System Settings ▸ Privacy & Security ▸ Input Monitoring). After granting it, relaunch hyprMac (use **Relaunch hyprMac for Input Monitoring** in the menu)—macOS caches this permission for the life of the running process. Without it, everything else works, and the log says `space key observer unavailable`. Notifications must also be allowed for the notification fallback when OSD popups are off.
 
 ### Windows land in the wrong place on a second display
 Turn on System Settings ▸ Desktop & Dock ▸ **Displays have separate Spaces**. Log out and back in after changing it.
