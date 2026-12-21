@@ -11,8 +11,8 @@ config = {
     osd_popup = true,
 
     gaps = {
-        inner = 8,
-        outer = 12,
+        inner = 3,
+        outer = 6,
     },
 
     split_ratio = 0.5,

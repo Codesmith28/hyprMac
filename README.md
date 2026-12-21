@@ -76,7 +76,7 @@ hyprMac reads `~/.config/hyprmac/init.lua`. Every key is optional. Saving the fi
 
 ```lua
 config = {
-    gaps = { inner = 8, outer = 12 },
+    gaps = { inner = 3, outer = 6 },
     keys = { toggle_fullscreen = "alt+shift+cmd+f" },
     rules = { float = { "com.apple.calculator" } },
 }

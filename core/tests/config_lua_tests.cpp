@@ -85,18 +85,18 @@ TEST_CASE("full config is applied") {
 }
 
 TEST_CASE("partial config: unspecified keys take built-in defaults, not *inout") {
-    auto r = load("config = { gaps = { inner = 3 } }");
+    auto r = load("config = { gaps = { inner = 5 } }");
     REQUIRE(r.status == HM_OK);
-    CHECK(r.cfg.inner_gap == 3.0);
-    CHECK(r.cfg.outer_gap == 12.0);
+    CHECK(r.cfg.inner_gap == 5.0);
+    CHECK(r.cfg.outer_gap == 6.0);
     CHECK(r.cfg.split_ratio == 0.5);
 }
 
 TEST_CASE("partial config: only split_ratio") {
     auto r = load("config = { split_ratio = 0.3 }");
     REQUIRE(r.status == HM_OK);
-    CHECK(r.cfg.inner_gap == 8.0);
-    CHECK(r.cfg.outer_gap == 12.0);
+    CHECK(r.cfg.inner_gap == 3.0);
+    CHECK(r.cfg.outer_gap == 6.0);
     CHECK(r.cfg.split_ratio == doctest::Approx(0.3));
 }
 
@@ -135,16 +135,16 @@ TEST_CASE("empty source gives defaults") {
 TEST_CASE("file that never sets config gives defaults") {
     auto r = load("local x = 1 + 2\nlocal t = { 1, 2, 3 }\nprint('hello')\n");
     REQUIRE(r.status == HM_OK);
-    CHECK(r.cfg.inner_gap == 8.0);
-    CHECK(r.cfg.outer_gap == 12.0);
+    CHECK(r.cfg.inner_gap == 3.0);
+    CHECK(r.cfg.outer_gap == 6.0);
     CHECK(r.cfg.split_ratio == 0.5);
 }
 
 TEST_CASE("empty config table and empty gaps table give defaults") {
     auto r = load("config = { gaps = {} }");
     REQUIRE(r.status == HM_OK);
-    CHECK(r.cfg.inner_gap == 8.0);
-    CHECK(r.cfg.outer_gap == 12.0);
+    CHECK(r.cfg.inner_gap == 3.0);
+    CHECK(r.cfg.outer_gap == 6.0);
 }
 
 TEST_CASE("integer and float values are both accepted") {
@@ -277,7 +277,7 @@ TEST_CASE("metatables on config are ignored (raw access only)") {
     CHECK(r.status == HM_OK);
     auto r2 = load("config = setmetatable({}, { __index = { gaps = { inner = 1 } } })");
     REQUIRE(r2.status == HM_OK);
-    CHECK(r2.cfg.inner_gap == 8.0);
+    CHECK(r2.cfg.inner_gap == 3.0);
 }
 
 // ---------- Lua errors ----------

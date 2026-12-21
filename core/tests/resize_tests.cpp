@@ -28,7 +28,7 @@ Plan open(Engine &e, int n) {
 TEST_SUITE("engine: user resize") {
 
 TEST_CASE("two windows: dragging the left window's right edge +200") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = open(e, 2);
     Rect a = frame(before, 1);
     CHECK_RECT(a, 12, 12, 704, 876);
@@ -42,7 +42,7 @@ TEST_CASE("two windows: dragging the left window's right edge +200") {
 }
 
 TEST_CASE("two windows: dragging the right window's left edge") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p;
     REQUIRE(e.resize(2, {624, 12, 804, 876}, p) == HM_OK); // left edge 724 -> 624 (-100)
@@ -51,7 +51,7 @@ TEST_CASE("two windows: dragging the right window's left edge") {
 }
 
 TEST_CASE("nested: the bottom-right window's top edge moves only the inner horizontal split") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = open(e, 3);
     const Rect f1 = frame(before, 1), f2 = frame(before, 2), f3 = frame(before, 3);
     CHECK_RECT(f3, 724, 454, 704, 434);
@@ -64,7 +64,7 @@ TEST_CASE("nested: the bottom-right window's top edge moves only the inner horiz
 }
 
 TEST_CASE("nested: left edge of the bottom-right window moves the OUTER vertical split") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = open(e, 3);
     const Rect f3 = frame(before, 3);
     Plan p;
@@ -75,7 +75,7 @@ TEST_CASE("nested: left edge of the bottom-right window moves the OUTER vertical
 }
 
 TEST_CASE("clamps to ratio 0.1 / 0.9") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p;
     REQUIRE(e.resize(1, {12, 12, 5000, 876}, p) == HM_OK);
@@ -87,7 +87,7 @@ TEST_CASE("clamps to ratio 0.1 / 0.9") {
 }
 
 TEST_CASE("clamps to the minimum size of the neighbour") {
-    Engine e;
+    Engine e = legacy_engine();
     Snapshot s = snap(S, {{2, St::Tiled, 0, 0}, {1}});
     s.windows[0].min_w = 600;
     reconcile_ok(e, s);
@@ -98,7 +98,7 @@ TEST_CASE("clamps to the minimum size of the neighbour") {
 }
 
 TEST_CASE("clamps to the window's own minimum size") {
-    Engine e;
+    Engine e = legacy_engine();
     Snapshot s = snap(S, {{2}, {1, St::Tiled, 500, 0}});
     reconcile_ok(e, s);
     Plan p;
@@ -107,7 +107,7 @@ TEST_CASE("clamps to the window's own minimum size") {
 }
 
 TEST_CASE("an edge with no split on that axis changes nothing") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = open(e, 2);
     const Rect a = frame(before, 1);
     Plan p;
@@ -117,14 +117,14 @@ TEST_CASE("an edge with no split on that axis changes nothing") {
     REQUIRE(e.resize(1, {a.x, a.y - 50, a.w, a.h + 50}, p) == HM_OK); // top: no horizontal split
     CHECK_RECT(frame(p, 1), a.x, a.y, a.w, a.h);
     // A lone window has no splits at all.
-    Engine e1;
+    Engine e1 = legacy_engine();
     open(e1, 1);
     REQUIRE(e1.resize(1, {0, 0, 100, 100}, p) == HM_OK);
     CHECK_RECT(frame(p, 1), 12, 12, 1416, 876);
 }
 
 TEST_CASE("unknown / invalid arguments") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p;
     CHECK(e.resize(99, {0, 0, 100, 100}, p) == HM_ERR_UNKNOWN_WINDOW);
@@ -137,7 +137,7 @@ TEST_CASE("unknown / invalid arguments") {
 }
 
 TEST_CASE("ratios persist across a later reconcile and relayout") {
-    Engine e;
+    Engine e = legacy_engine();
     open(e, 2);
     Plan p;
     REQUIRE(e.resize(1, {12, 12, 904, 876}, p) == HM_OK);
@@ -151,7 +151,8 @@ TEST_CASE("ratios persist across a later reconcile and relayout") {
 }
 
 TEST_CASE("C API: hm_engine_resize") {
-    hm_engine *e = hm_engine_create(nullptr);
+    hm_config legacy = legacy_gaps_config().to_c();
+    hm_engine *e = hm_engine_create(&legacy);
     REQUIRE(e != nullptr);
     hm_window_info ws[2] = {};
     ws[0].id = 2;

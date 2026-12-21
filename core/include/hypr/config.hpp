@@ -13,8 +13,8 @@ inline constexpr double kMinResizeStep = 1.0;
 inline constexpr double kMaxResizeStep = 25.0;
 
 struct Config {
-    double inner_gap = 8.0;
-    double outer_gap = 12.0;
+    double inner_gap = 3.0;
+    double outer_gap = 6.0;
     double split_ratio = 0.5;
     double float_min_w = 400.0;
     double float_min_h = 300.0;

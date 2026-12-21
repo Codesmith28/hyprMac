@@ -67,6 +67,11 @@ TEST_CASE("engine create and destroy") {
 
 TEST_CASE("blueprint through the C API") {
     EngineGuard g;
+    hm_config legacy{};
+    hm_config_default(&legacy);
+    legacy.inner_gap = 8.0;
+    legacy.outer_gap = 12.0;
+    REQUIRE(hm_engine_set_config(g.e, &legacy) == HM_OK);
     std::vector<hm_window_info> ws{win(2), win(1)};
     hm_space_snapshot s = snap(5, ws);
     hm_plan p{};
@@ -88,6 +93,11 @@ TEST_CASE("blueprint through the C API") {
 
 TEST_CASE("hm_plan_free is idempotent") {
     EngineGuard g;
+    hm_config legacy{};
+    hm_config_default(&legacy);
+    legacy.inner_gap = 8.0;
+    legacy.outer_gap = 12.0;
+    REQUIRE(hm_engine_set_config(g.e, &legacy) == HM_OK);
     std::vector<hm_window_info> ws{win(1)};
     hm_space_snapshot s = snap(5, ws);
     const long before = hypr::diag::live_plan_buffers();
@@ -116,6 +126,11 @@ TEST_CASE("empty plans carry no buffer") {
 
 TEST_CASE("null pointers are rejected everywhere") {
     EngineGuard g;
+    hm_config legacy{};
+    hm_config_default(&legacy);
+    legacy.inner_gap = 8.0;
+    legacy.outer_gap = 12.0;
+    REQUIRE(hm_engine_set_config(g.e, &legacy) == HM_OK);
     std::vector<hm_window_info> ws{win(1)};
     hm_space_snapshot s = snap(5, ws);
     hm_plan p{};
@@ -153,6 +168,11 @@ TEST_CASE("windows == NULL is only valid with a zero count") {
 
 TEST_CASE("hostile snapshots are rejected and change nothing") {
     EngineGuard g;
+    hm_config legacy{};
+    hm_config_default(&legacy);
+    legacy.inner_gap = 8.0;
+    legacy.outer_gap = 12.0;
+    REQUIRE(hm_engine_set_config(g.e, &legacy) == HM_OK);
     std::vector<hm_window_info> ws{win(2), win(1)};
     hm_space_snapshot good = snap(5, ws);
     hm_plan p{};
@@ -219,6 +239,11 @@ TEST_CASE("duplicate ids through the C API: first occurrence wins") {
 
 TEST_CASE("relayout, swap and min size through the C API") {
     EngineGuard g;
+    hm_config legacy{};
+    hm_config_default(&legacy);
+    legacy.inner_gap = 8.0;
+    legacy.outer_gap = 12.0;
+    REQUIRE(hm_engine_set_config(g.e, &legacy) == HM_OK);
     std::vector<hm_window_info> ws{win(2), win(1)};
     hm_space_snapshot s = snap(5, ws);
     std::vector<hm_window_info> other{win(9)};
@@ -286,6 +311,11 @@ TEST_CASE("forget_window, forget_space and space_of through the C API") {
 
 TEST_CASE("debug_dump follows snprintf semantics") {
     EngineGuard g;
+    hm_config legacy{};
+    hm_config_default(&legacy);
+    legacy.inner_gap = 8.0;
+    legacy.outer_gap = 12.0;
+    REQUIRE(hm_engine_set_config(g.e, &legacy) == HM_OK);
     std::vector<hm_window_info> ws{win(1)};
     hm_space_snapshot s = snap(5, ws);
     hm_plan p{};

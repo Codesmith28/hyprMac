@@ -6,8 +6,8 @@
 TEST_CASE("defaults are valid") {
     hm_config c;
     hm_config_default(&c);
-    CHECK(c.inner_gap == 8.0);
-    CHECK(c.outer_gap == 12.0);
+    CHECK(c.inner_gap == 3.0);
+    CHECK(c.outer_gap == 6.0);
     CHECK(c.split_ratio == 0.5);
     CHECK(c.float_min_w == 400.0);
     CHECK(c.float_min_h == 300.0);

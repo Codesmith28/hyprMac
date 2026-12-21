@@ -38,7 +38,7 @@ void check_same_frames(const Plan &a, const Plan &b) {
 TEST_SUITE("engine: dwindle") {
 
 TEST_CASE("1 to 4 windows, exact rectangles") {
-    Engine e;
+    Engine e = legacy_engine();
     Plan p = build(e, S1, 1);
     CHECK(p.space == S1);
     CHECK_RECT(frame(p, 1), 12, 12, 1416, 876);
@@ -47,13 +47,13 @@ TEST_CASE("1 to 4 windows, exact rectangles") {
     CHECK_RECT(frame(p, 1), 12, 12, 704, 876);
     CHECK_RECT(frame(p, 2), 724, 12, 704, 876);
 
-    Engine e3;
+    Engine e3 = legacy_engine();
     p = build(e3, S1, 3);
     CHECK_RECT(frame(p, 1), 12, 12, 704, 876);
     CHECK_RECT(frame(p, 2), 724, 12, 704, 434);
     CHECK_RECT(frame(p, 3), 724, 454, 704, 434);
 
-    Engine e4;
+    Engine e4 = legacy_engine();
     p = build(e4, S1, 4);
     CHECK(ids(p) == std::vector<WindowId>{1, 2, 3, 4});
     CHECK_RECT(frame(p, 1), 12, 12, 704, 876);
@@ -65,34 +65,34 @@ TEST_CASE("1 to 4 windows, exact rectangles") {
 TEST_CASE("5 and 8 windows stay sound") {
     for (int n : {5, 8}) {
         CAPTURE(n);
-        Engine e;
+        Engine e = legacy_engine();
         const Plan p = build(e, S1, n);
         CHECK(p.placements.size() == static_cast<std::size_t>(n));
         const LayoutResult l = e.layout_of(S1);
         CHECK(layout_problem(l, kUsable, 12) == "");
         CHECK(l.gap_area == doctest::Approx(expected_gap_area(e.model().find_space(S1)->tree.root(), l, 8)));
     }
-    Engine e;
+    Engine e = legacy_engine();
     const Plan p = build(e, S1, 5);
     CHECK_RECT(frame(p, 5), 1080, 675, 348, 213);
 }
 
 TEST_CASE("portrait display stacks the second window") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan p = build(e, S1, 2, {0, 0, 1080, 1920});
     CHECK_RECT(frame(p, 1), 12, 12, 1056, 944);
     CHECK_RECT(frame(p, 2), 12, 964, 1056, 944);
 }
 
 TEST_CASE("a square leaf splits side by side") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan p = build(e, S1, 2, {0, 0, 1024, 1024});
     CHECK_RECT(frame(p, 1), 12, 12, 496, 1000);
     CHECK_RECT(frame(p, 2), 516, 12, 496, 1000);
 }
 
 TEST_CASE("target: the focused leaf") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     const Plan p = reconcile_ok(e, snap(S1, {{3}, {2}, {1}}, /*focused*/ 1));
     CHECK_RECT(frame(p, 1), 12, 12, 704, 434);
@@ -101,7 +101,7 @@ TEST_CASE("target: the focused leaf") {
 }
 
 TEST_CASE("target: a focused window that is itself new is ignored") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     const Plan p = reconcile_ok(e, snap(S1, {{3}, {2}, {1}}, /*focused*/ 3));
     CHECK_RECT(frame(p, 2), 724, 12, 704, 434); // most recently inserted (2) was split
@@ -109,14 +109,14 @@ TEST_CASE("target: a focused window that is itself new is ignored") {
 }
 
 TEST_CASE("target: an unknown focused window is ignored") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     const Plan p = reconcile_ok(e, snap(S1, {{3}, {2}, {1}}, /*focused*/ 999));
     CHECK_RECT(frame(p, 3), 724, 454, 704, 434);
 }
 
 TEST_CASE("target: a focused window tiled on another space is ignored") {
-    Engine e;
+    Engine e = legacy_engine();
     reconcile_ok(e, snap(S2, {{50}}));
     build(e, S1, 2);
     const Plan p = reconcile_ok(e, snap(S1, {{3}, {2}, {1}}, /*focused*/ 50));
@@ -125,7 +125,7 @@ TEST_CASE("target: a focused window tiled on another space is ignored") {
 }
 
 TEST_CASE("several new windows are inserted back to front") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan p = reconcile_ok(e, snap(S1, {{1}, {2}, {3}}, /*focused*/ 1));
     CHECK(ids(p) == std::vector<WindowId>{3, 2, 1});
     CHECK_RECT(frame(p, 3), 12, 12, 704, 876);
@@ -134,7 +134,7 @@ TEST_CASE("several new windows are inserted back to front") {
 }
 
 TEST_CASE("several new windows around an existing focused leaf") {
-    Engine e;
+    Engine e = legacy_engine();
     reconcile_ok(e, snap(S1, {{10}}));
     const Plan p = reconcile_ok(e, snap(S1, {{1}, {2}, {10}}, /*focused*/ 10));
     CHECK(ids(p) == std::vector<WindowId>{10, 1, 2});
@@ -144,7 +144,7 @@ TEST_CASE("several new windows around an existing focused leaf") {
 }
 
 TEST_CASE("target: front-most existing leaf when the last inserted window closed") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 3); // 1 | (2 / 3), last inserted 3
     const Plan p = reconcile_ok(e, snap(S1, {{4}, {2}, {1}}));
     CHECK_RECT(frame(p, 1), 12, 12, 704, 876);
@@ -157,7 +157,7 @@ TEST_CASE("target: front-most existing leaf when the last inserted window closed
 TEST_SUITE("engine: removal") {
 
 TEST_CASE("closing windows promotes siblings") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 3);
     Plan p = reconcile_ok(e, snap(S1, {{1}, {3}}));
     CHECK_RECT(frame(p, 3), 724, 12, 704, 876);
@@ -171,7 +171,7 @@ TEST_CASE("closing windows promotes siblings") {
 }
 
 TEST_CASE("closing the root's first child promotes the whole sibling subtree") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 3);
     const Plan p = reconcile_ok(e, snap(S1, {{2}, {3}}));
     CHECK_RECT(frame(p, 2), 12, 12, 1416, 434);
@@ -179,7 +179,7 @@ TEST_CASE("closing the root's first child promotes the whole sibling subtree") {
 }
 
 TEST_CASE("forget_window drops a window everywhere") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 3);
     reconcile_ok(e, snap(S1, {{1}, {2}, {3, St::Minimized}}));
     REQUIRE(e.space_of(3) == S1);
@@ -195,7 +195,7 @@ TEST_CASE("forget_window drops a window everywhere") {
 }
 
 TEST_CASE("forget_space drops the tree") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     e.forget_space(S1);
     e.forget_space(999);
@@ -213,7 +213,7 @@ TEST_SUITE("engine: ghosts") {
 TEST_CASE("minimize then restore gives back the exact rectangles, for every leaf") {
     for (WindowId victim = 1; victim <= 4; ++victim) {
         CAPTURE(victim);
-        Engine e;
+        Engine e = legacy_engine();
         const Plan before = build(e, S1, 4);
         Snapshot s = snap(S1, {{4}, {3}, {2}, {1}});
         for (auto &w : s.windows)
@@ -232,7 +232,7 @@ TEST_CASE("minimize then restore gives back the exact rectangles, for every leaf
 }
 
 TEST_CASE("minimizing the only window and restoring it") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 1);
     Plan p = reconcile_ok(e, snap(S1, {{1, St::Minimized}}));
     CHECK(p.placements.empty());
@@ -242,7 +242,7 @@ TEST_CASE("minimizing the only window and restoring it") {
 }
 
 TEST_CASE("a ghost survives while its window is absent from the snapshot") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = build(e, S1, 3);
     reconcile_ok(e, snap(S1, {{1}, {2}, {3, St::Minimized}}));
     reconcile_ok(e, snap(S1, {{1}, {2}}));
@@ -252,7 +252,7 @@ TEST_CASE("a ghost survives while its window is absent from the snapshot") {
 }
 
 TEST_CASE("fullscreen window appearing in another space's snapshot") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = build(e, S1, 2);
     constexpr SpaceId kFullscreenSpace = 909;
 
@@ -278,7 +278,7 @@ TEST_CASE("fullscreen window appearing in another space's snapshot") {
 TEST_CASE("hiding an app with two windows restores both (either snapshot order)") {
     for (bool reversed : {false, true}) {
         CAPTURE(reversed);
-        Engine e;
+        Engine e = legacy_engine();
         const Plan before = build(e, S1, 3); // 1 | (2 / 3); 2 and 3 belong to one app
         const Snapshot hidden = reversed ? snap(S1, {{3, St::Hidden}, {2, St::Hidden}, {1}})
                                          : snap(S1, {{1}, {2, St::Hidden}, {3, St::Hidden}});
@@ -294,7 +294,7 @@ TEST_CASE("hiding an app with two windows restores both (either snapshot order)"
 }
 
 TEST_CASE("a ghost whose sibling closed falls back to dwindle insertion") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 3); // 1 | (2 / 3)
     reconcile_ok(e, snap(S1, {{1}, {2}, {3, St::Minimized}}));
     REQUIRE(e.model().ghost(3)->sibling == 2);
@@ -306,7 +306,7 @@ TEST_CASE("a ghost whose sibling closed falls back to dwindle insertion") {
 }
 
 TEST_CASE("a restore re-splits only the sibling leaf when the sibling subtree changed") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2); // 1 | 2
     reconcile_ok(e, snap(S1, {{1, St::Minimized}, {2}}));
     reconcile_ok(e, snap(S1, {{5}, {2}}, 2)); // 2 | 5 now fills the screen
@@ -318,7 +318,7 @@ TEST_CASE("a restore re-splits only the sibling leaf when the sibling subtree ch
 }
 
 TEST_CASE("a ghost recorded against a forgotten space") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     reconcile_ok(e, snap(S1, {{1}, {2, St::Minimized}}));
     e.forget_space(S1);
@@ -330,7 +330,7 @@ TEST_CASE("a ghost recorded against a forgotten space") {
 }
 
 TEST_CASE("a ghosted window that returns on another space is inserted there") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     reconcile_ok(e, snap(S1, {{1}, {2, St::Minimized}}));
     reconcile_ok(e, snap(S2, {{7}}));
@@ -341,7 +341,7 @@ TEST_CASE("a ghosted window that returns on another space is inserted there") {
 }
 
 TEST_CASE("windows that were never tiled get no ghost") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan p = reconcile_ok(e, snap(S1, {{1}, {9, St::Minimized}, {8, St::Hidden}, {7, St::Fullscreen}}));
     CHECK(ids(p) == std::vector<WindowId>{1});
     CHECK(e.space_of(9) == 0);
@@ -353,7 +353,7 @@ TEST_CASE("windows that were never tiled get no ghost") {
 TEST_SUITE("engine: moves and floating") {
 
 TEST_CASE("a window moved between spaces") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     Plan p = reconcile_ok(e, snap(S2, {{2}}));
     CHECK_RECT(frame(p, 2), 12, 12, 1416, 876);
@@ -365,7 +365,7 @@ TEST_CASE("a window moved between spaces") {
 }
 
 TEST_CASE("a window moved between displays uses the new usable rect") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     const Rect left{-1920, 25, 1920, 1055};
     reconcile_ok(e, snap(S2, {{30}}, 0, left, 2));
@@ -376,7 +376,7 @@ TEST_CASE("a window moved between displays uses the new usable rect") {
 }
 
 TEST_CASE("the stored usable rect and display follow the latest snapshot") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 1);
     reconcile_ok(e, snap(S1, {{1}}, 0, {0, 0, 1920, 1080}, 3));
     const Space *sp = e.model().find_space(S1);
@@ -388,7 +388,7 @@ TEST_CASE("the stored usable rect and display follow the latest snapshot") {
 }
 
 TEST_CASE("toggling a window between tiled and floating") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = build(e, S1, 2);
     Plan p = reconcile_ok(e, snap(S1, {{1}, {2, St::Floating}}));
     CHECK(ids(p) == std::vector<WindowId>{1});
@@ -399,7 +399,7 @@ TEST_CASE("toggling a window between tiled and floating") {
 }
 
 TEST_CASE("a floating window drops its ghost") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     reconcile_ok(e, snap(S1, {{1}, {2, St::Minimized}}));
     reconcile_ok(e, snap(S1, {{1}, {2, St::Floating}}));
@@ -408,7 +408,7 @@ TEST_CASE("a floating window drops its ghost") {
 }
 
 TEST_CASE("floating in another space's snapshot removes the window from its tree") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     reconcile_ok(e, snap(S2, {{2, St::Floating}}));
     CHECK(e.tiled_count(S1) == 1);
@@ -420,7 +420,7 @@ TEST_CASE("floating in another space's snapshot removes the window from its tree
 TEST_SUITE("engine: swap") {
 
 TEST_CASE("swap on the same space exchanges rectangles") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan before = build(e, S1, 3);
     Plan p;
     REQUIRE(e.swap(1, 3, p) == HM_OK);
@@ -434,7 +434,7 @@ TEST_CASE("swap on the same space exchanges rectangles") {
 }
 
 TEST_CASE("swap rejects cross-space, unknown, ghosted and zero ids") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     reconcile_ok(e, snap(S2, {{9}, {8, St::Floating}}));
     reconcile_ok(e, snap(S1, {{1}, {2}, {3}}));
@@ -455,7 +455,7 @@ TEST_CASE("swap rejects cross-space, unknown, ghosted and zero ids") {
 TEST_SUITE("engine: min size and config") {
 
 TEST_CASE("report_min_size followed by relayout") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     REQUIRE(e.report_min_size(1, 900, 0) == HM_OK);
     Plan p;
@@ -466,7 +466,7 @@ TEST_CASE("report_min_size followed by relayout") {
 }
 
 TEST_CASE("report_min_size validation") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 1);
     const double nan = std::numeric_limits<double>::quiet_NaN();
     CHECK(e.report_min_size(0, 1, 1) == HM_ERR_INVALID_ARGUMENT);
@@ -478,7 +478,7 @@ TEST_CASE("report_min_size validation") {
 }
 
 TEST_CASE("snapshot min-size hints and reports combine per axis") {
-    Engine e;
+    Engine e = legacy_engine();
     reconcile_ok(e, snap(S1, {{1}}));
     Plan p = reconcile_ok(e, snap(S1, {{2, St::Tiled, 1000, 0}, {1}}));
     CHECK_RECT(frame(p, 2), 428, 12, 1000, 876);
@@ -491,7 +491,7 @@ TEST_CASE("snapshot min-size hints and reports combine per axis") {
 }
 
 TEST_CASE("min sizes are forgotten with the window") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     REQUIRE(e.report_min_size(2, 1000, 0) == HM_OK);
     reconcile_ok(e, snap(S1, {{1}})); // 2 closed
@@ -501,7 +501,7 @@ TEST_CASE("min sizes are forgotten with the window") {
 }
 
 TEST_CASE("set_config then relayout") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 2);
     REQUIRE(e.set_config({0, 0, 0.3}) == HM_OK);
     Plan p;
@@ -519,7 +519,7 @@ TEST_CASE("set_config then relayout") {
 TEST_SUITE("engine: input and revisions") {
 
 TEST_CASE("duplicate ids in a snapshot: the first occurrence wins") {
-    Engine e;
+    Engine e = legacy_engine();
     Plan p = reconcile_ok(e, snap(S1, {{1}, {1, St::Minimized}, {2}, {2}}));
     CHECK(ids(p) == std::vector<WindowId>{2, 1});
     p = reconcile_ok(e, snap(S1, {{1, St::Minimized}, {1}, {2}}));
@@ -528,7 +528,7 @@ TEST_CASE("duplicate ids in a snapshot: the first occurrence wins") {
 }
 
 TEST_CASE("invalid snapshots leave the engine untouched") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, S1, 3);
     reconcile_ok(e, snap(S1, {{1}, {2}, {3, St::Minimized}}));
     const std::string dump = e.debug_dump(S1);
@@ -564,14 +564,14 @@ TEST_CASE("invalid snapshots leave the engine untouched") {
 }
 
 TEST_CASE("negative min sizes in a snapshot are treated as unknown") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan p = reconcile_ok(e, snap(S1, {{1, St::Tiled, -50, -1}}));
     CHECK_RECT(frame(p, 1), 12, 12, 1416, 876);
     CHECK(e.min_size(1).w == 0);
 }
 
 TEST_CASE("revisions increase monotonically across spaces") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan a = reconcile_ok(e, snap(S1, {{1}}));
     const Plan b = reconcile_ok(e, snap(S2, {{2}}));
     Plan c;
@@ -592,7 +592,7 @@ TEST_CASE("revisions increase monotonically across spaces") {
 }
 
 TEST_CASE("debug_dump output is stable") {
-    Engine e;
+    Engine e = legacy_engine();
     build(e, 7, 4);
     reconcile_ok(e, snap(7, {{1}, {2}, {3}, {4, St::Minimized}}));
     CHECK(e.debug_dump(7) == "space 7 display 1 usable 0,0,1440,900 leaves 3\n"
@@ -617,7 +617,7 @@ TEST_CASE("spatial sorting preserves side-by-side arrangement regardless of focu
 
     // Case A: Window 1 (left) is frontmost in snapshot
     {
-        Engine e;
+        Engine e = legacy_engine();
         const Plan p = reconcile_ok(e, snap_frames(S1, {{1, left_rect}, {2, right_rect}}));
         CHECK(frame(p, 1).x < frame(p, 2).x);
         CHECK_RECT(frame(p, 1), 12, 12, 704, 876);
@@ -626,7 +626,7 @@ TEST_CASE("spatial sorting preserves side-by-side arrangement regardless of focu
 
     // Case B: Window 2 (right) is frontmost in snapshot
     {
-        Engine e;
+        Engine e = legacy_engine();
         const Plan p = reconcile_ok(e, snap_frames(S1, {{2, right_rect}, {1, left_rect}}));
         CHECK(frame(p, 1).x < frame(p, 2).x);
         CHECK_RECT(frame(p, 1), 12, 12, 704, 876);
@@ -640,7 +640,7 @@ TEST_CASE("spatial sorting preserves vertically stacked arrangement regardless o
 
     // Case A: Window 1 (top) is frontmost in snapshot
     {
-        Engine e;
+        Engine e = legacy_engine();
         const Plan p = reconcile_ok(e, snap_frames(S1, {{1, top_rect}, {2, bottom_rect}}));
         CHECK(frame(p, 1).x < frame(p, 2).x);
         CHECK_RECT(frame(p, 1), 12, 12, 704, 876);
@@ -649,7 +649,7 @@ TEST_CASE("spatial sorting preserves vertically stacked arrangement regardless o
 
     // Case B: Window 2 (bottom) is frontmost in snapshot
     {
-        Engine e;
+        Engine e = legacy_engine();
         const Plan p = reconcile_ok(e, snap_frames(S1, {{2, bottom_rect}, {1, top_rect}}));
         CHECK(frame(p, 1).x < frame(p, 2).x);
         CHECK_RECT(frame(p, 1), 12, 12, 704, 876);
@@ -662,7 +662,7 @@ TEST_CASE("spatial sorting preserves 3 side-by-side windows regardless of revers
     const Rect r2{500, 0, 400, 800};
     const Rect r3{1000, 0, 400, 800};
 
-    Engine e;
+    Engine e = legacy_engine();
     // Window 3 frontmost, Window 2 middle, Window 1 backmost
     const Plan p = reconcile_ok(e, snap_frames(S1, {{3, r3}, {2, r2}, {1, r1}}));
     CHECK(frame(p, 1).x < frame(p, 2).x);
@@ -670,7 +670,7 @@ TEST_CASE("spatial sorting preserves 3 side-by-side windows regardless of revers
 }
 
 TEST_CASE("spatial sorting preserves existing order when frames are identical") {
-    Engine e;
+    Engine e = legacy_engine();
     const Plan p = reconcile_ok(e, snap_frames(S1, {{2, {200, 200, 400, 300}}, {1, {200, 200, 400, 300}}}));
     // Window 1 was backmost, so in existing order it was inserted first (left tile)
     CHECK_RECT(frame(p, 1), 12, 12, 704, 876);

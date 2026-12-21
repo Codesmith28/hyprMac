@@ -47,6 +47,9 @@ final class Harness {
     let c: Coordinator
     let spaceIDs: [SpaceID]
 
+    /// Historical gaps (inner 8, outer 12) pinned by layout tests whose expected rects predate the 3/6 defaults.
+    static let legacyGapsConfig = "config = { gaps = { inner = 8, outer = 12 } }\n"
+
     init(spaces: Int = 3, config: String? = nil, appStateStore: AppStateStore? = nil,
          tuning: Coordinator.Tuning = Coordinator.Tuning(),
          nativeShortcuts: NativeSwitchShortcuts? = nil, mouseMonitor: MouseMoveMonitoring? = nil) {
@@ -56,7 +59,8 @@ final class Harness {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hyprmac-kit-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         configURL = dir.appendingPathComponent("init.lua")
-        if let config { try? config.write(to: configURL, atomically: true, encoding: .utf8) }
+        let initialConfig = config ?? Self.legacyGapsConfig
+        try? initialConfig.write(to: configURL, atomically: true, encoding: .utf8)
         let deps = Coordinator.Dependencies(
             ax: desk.ax, windowServer: desk.windowServer, spaces: desk.spaces, displays: desk.displays,
             apps: desk.apps, systemState: system, poster: desk.poster, hotkeys: hotkeys, spaceKeys: spaceKeys,
