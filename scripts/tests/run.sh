@@ -1221,11 +1221,13 @@ PY
 
 t_keybindings_openstep_merge_and_restore() {
     mkdir -p "$HOME/Library/KeyBindings"
+    # Valid OpenStep ASCII plist: macOS CFPropertyListCreateFromXMLData requires
+    # a trailing ';' after every dictionary entry (including the last one before '}').
     cat >"$HOME/Library/KeyBindings/DefaultKeyBinding.dict" <<'DICT'
 {
     /* Block comment containing a brace: } */
     "~a" = "moveWordBackward:"; // line comment with }
-    "\UF702" = "moveLeft:" // intentionally missing trailing semicolon
+    "\UF702" = "moveLeft:";
 }
 DICT
     cp "$HOME/Library/KeyBindings/DefaultKeyBinding.dict" "$S/orig.dict"
@@ -1237,7 +1239,8 @@ DICT
     check "plutil lint passes merged OpenStep" "$PLUTIL" -lint -s "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
     check "existing ~a preserved" grep -q '"~a" = "moveWordBackward:";' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
     check "existing UF702 preserved with semicolon" grep -q '"\\UF702" = "moveLeft:";' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
-    check "comment with brace preserved" grep -q 'Block comment containing a brace: }' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "block comment with brace preserved" grep -q 'Block comment containing a brace: }' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "line comment with brace preserved" grep -q 'line comment with }' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
     check "missing ~b added" grep -q '"~b" = "noop:";' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
     check "missing ~9 added" grep -q '"~9" = "noop:";' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
     uninst; expect_rc "uninstall (OpenStep restore)" 0
