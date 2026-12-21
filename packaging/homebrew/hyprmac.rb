@@ -24,8 +24,10 @@ cask "hyprmac" do
 
   zap trash: [
     "~/.config/hyprmac",
+    "~/.local/bin/hyprmac",
     "~/Library/Application Support/hyprMac",
     "~/Library/Caches/dev.codesmith28.hyprmac",
+    "~/Library/HTTPStorages/dev.codesmith28.hyprmac*",
     "~/Library/LaunchAgents/dev.codesmith28.hyprmac.plist",
     "~/Library/Logs/hyprMac",
     "~/Library/Preferences/dev.codesmith28.hyprmac.plist",

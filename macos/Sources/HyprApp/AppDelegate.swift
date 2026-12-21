@@ -166,6 +166,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
         perform(.inputMonitoring)
     }
 
+    @objc func openDiagnosticAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let action = NotificationAction(rawValue: raw) else { return }
+        if action == .inputMonitoring {
+            _ = CGRequestListenEventAccess()
+        }
+        perform(action)
+    }
+
     @objc func revealConfig() {
         if let url = ensureConfig() { NSWorkspace.shared.activateFileViewerSelecting([url]) }
     }

@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.3.3] - 2026-12-20
+
+### 🚀 Added
+- ⌨️ **Desktop Shortcuts**: Installer configures `⌥1–⌥9` Mission Control desktop-switch shortcuts (`com.apple.symbolichotkeys` IDs `118–126`) automatically with exact backup and restore.
+- 🔤 **Disable Special Characters**: Installer disables press-and-hold accents (`ApplePressAndHoldEnabled`) and maps `⌥` letters/digits and `⌥⇧` letters (`~a–z`, `~A–Z`, `~0–9`) to `noop:` in `DefaultKeyBinding.dict` for Cocoa/AppKit apps, preserving word navigation.
+- 🧭 **Clickable Status Menu**: Every `Status` row now opens its matching System Settings pane (`Accessibility`, `Input Monitoring` with prompt, `Stage Manager`, `Displays have separate Spaces`, `Keyboard Shortcuts`, and `Disable special characters…` → `Input Sources`).
+
+### 🔄 Changed
+- 🧹 **Full Revert on Uninstall**: Restores exact pre-install hotkeys `118–126`, `ApplePressAndHoldEnabled`, `DefaultKeyBinding.dict` (removing an empty `KeyBindings` dir), `hyprMac.lock`, and `launchd` override / preloaded LaunchAgent state.
+- 🔍 **Status Diagnostics**: Shows compact missing desktop-switch ranges (e.g. `Set Desktop shortcuts (⌥1–⌥4)`), adds a `Status (N)` issue-count badge (excluding the neutral `Disable special characters…` row), and wires `Stage Manager` / `Displays have separate Spaces` notifications to Settings.
+
+---
+
 ## [0.3.2] - 2026-12-01
 
 ### 🚀 Added

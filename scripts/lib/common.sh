@@ -86,10 +86,15 @@ _tmp_root="${_tmp_root%/}"
 MANIFEST_HEADER="hyprmac-manifest 2"
 
 HOTKEY_DOMAIN="com.apple.symbolichotkeys"
+GLOBAL_DOMAIN="-g"
+PRESS_AND_HOLD_KEY="ApplePressAndHoldEnabled"
 WM_DOMAIN="com.apple.WindowManager"
 WM_KEY="GloballyEnabled"
 NC_DOMAIN="com.apple.ncprefs"
-HOTKEY_IDS="125 126"
+HOTKEY_IDS="118 119 120 121 122 123 124 125 126"
+KEYBINDINGS_DIR="$HOME/Library/KeyBindings"
+KEYBINDINGS_FILE="$KEYBINDINGS_DIR/DefaultKeyBinding.dict"
+SPECIAL_CHARS_NOTE='Special-character disabling (ApplePressAndHoldEnabled and DefaultKeyBinding.dict) applies to Cocoa/AppKit apps after restarting open apps or logging out/in; terminals need their own "Option as Meta/Esc+" setting.'
 ACCESSIBILITY_URL="x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 
 # Directories install may create, by manifest key. Nothing else is ever
@@ -100,6 +105,7 @@ dir_for_key() {
         state) printf '%s' "$STATE_DIR" ;;
         applications) printf '%s' "$HOME/Applications" ;;
         launchagents) printf '%s' "$AGENT_DIR" ;;
+        keybindings) printf '%s' "$KEYBINDINGS_DIR" ;;
         dotconfig) printf '%s' "$CONFIG_PARENT" ;;
         dotlocal) printf '%s' "$LOCAL_DIR" ;;
         localbin) printf '%s' "$LOCAL_BIN" ;;
@@ -112,6 +118,7 @@ key_for_dir() {
         "$STATE_DIR") printf state ;;
         "$HOME/Applications") printf applications ;;
         "$AGENT_DIR") printf launchagents ;;
+        "$KEYBINDINGS_DIR") printf keybindings ;;
         "$CONFIG_PARENT") printf dotconfig ;;
         "$LOCAL_DIR") printf dotlocal ;;
         "$LOCAL_BIN") printf localbin ;;
@@ -127,7 +134,8 @@ residue_fixed() {
         "$HOME/Library/Preferences/$BUNDLE_ID.plist" \
         "$HOME/Library/Caches/$BUNDLE_ID" \
         "$HOME/Library/Saved Application State/$BUNDLE_ID.savedState" \
-        "$HOME/Library/Logs/$APP_NAME"
+        "$HOME/Library/Logs/$APP_NAME" \
+        "$SUPPORT_DIR/$APP_NAME.lock"
 }
 # Glob residue, one family per argument: httpstorages | crashreports.
 residue_glob() {
@@ -332,6 +340,142 @@ def dump(path, value):
         plistlib.dump(value, f, fmt=plistlib.FMT_BINARY, sort_keys=True)
 
 
+def dump_xml(path, value):
+    with open(path, "wb") as f:
+        plistlib.dump(value, f, fmt=plistlib.FMT_XML, sort_keys=True)
+
+
+HOTKEY_SPECS = {
+    "118": (49, 18),  # ⌥1
+    "119": (50, 19),  # ⌥2
+    "120": (51, 20),  # ⌥3
+    "121": (52, 21),  # ⌥4
+    "122": (53, 23),  # ⌥5
+    "123": (54, 22),  # ⌥6
+    "124": (55, 26),  # ⌥7
+    "125": (56, 28),  # ⌥8
+    "126": (57, 25),  # ⌥9
+}
+HOTKEY_MOD_OPTION = 524288
+KB_TARGET_KEYS = ["~" + c for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"]
+
+
+def hk_target_entry(hk_id):
+    ascii_code, keycode = HOTKEY_SPECS[hk_id]
+    return {
+        "enabled": True,
+        "value": {
+            "parameters": [ascii_code, keycode, HOTKEY_MOD_OPTION],
+            "type": "standard",
+        },
+    }
+
+
+def hk_is_exact(entry, hk_id):
+    if hk_id not in HOTKEY_SPECS or not isinstance(entry, dict):
+        return False
+    if entry.get("enabled") is not True:
+        return False
+    val = entry.get("value")
+    if not isinstance(val, dict) or val.get("type") != "standard":
+        return False
+    params = val.get("parameters")
+    if not isinstance(params, list) or len(params) != 3:
+        return False
+    ascii_code, keycode = HOTKEY_SPECS[hk_id]
+    return (
+        all(isinstance(x, int) and not isinstance(x, bool) for x in params)
+        and params == [ascii_code, keycode, HOTKEY_MOD_OPTION]
+    )
+
+
+def kb_is_noop(val):
+    return val == "noop:" or (isinstance(val, (list, tuple)) and len(val) == 0)
+
+
+def kb_load_dict(src_path, xml_path=None):
+    with open(src_path, "rb") as f:
+        raw = f.read()
+    if not raw.strip():
+        return None, None
+    try:
+        d = plistlib.loads(raw)
+        if isinstance(d, dict):
+            return d, "plist"
+        return None, None
+    except Exception:
+        pass
+    if xml_path:
+        try:
+            with open(xml_path, "rb") as f:
+                xml_raw = f.read()
+            d = plistlib.loads(xml_raw)
+            if isinstance(d, dict):
+                return d, "openstep"
+        except Exception:
+            pass
+    return None, None
+
+
+def find_openstep_dict_close(text):
+    """Return (brace_index, last_sig_char, last_sig_end) for the top-level {...} dict."""
+    n = len(text)
+    i = 0
+    depth = 0
+    in_str = None
+    last_sig = None
+    last_sig_end = None
+    while i < n:
+        ch = text[i]
+        if in_str is not None:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == in_str:
+                in_str = None
+                if depth == 1:
+                    last_sig = ch
+                    last_sig_end = i + 1
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            nl = text.find("\n", i + 2)
+            i = n if nl == -1 else nl + 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            end = text.find("*/", i + 2)
+            if end == -1:
+                return None, None, None
+            i = end + 2
+            continue
+        if ch in ('"', "'"):
+            in_str = ch
+            i += 1
+            continue
+        if ch == "{":
+            depth += 1
+            if depth == 1:
+                last_sig = "{"
+                last_sig_end = i + 1
+            i += 1
+            continue
+        if ch == "}":
+            if depth == 1:
+                return i, last_sig, last_sig_end
+            if depth > 1:
+                depth -= 1
+                if depth == 1:
+                    last_sig = "}"
+                    last_sig_end = i + 1
+            i += 1
+            continue
+        if depth == 1 and not ch.isspace():
+            last_sig = ch
+            last_sig_end = i + 1
+        i += 1
+    return None, None, None
+
+
 def canon(v):
     if isinstance(v, bool):
         return v
@@ -415,7 +559,118 @@ def main(argv):
             print("absent")
         else:
             v = hk[a[1]]
-            print("enabled" if isinstance(v, dict) and v.get("enabled") == 1 else "disabled")
+            print("enabled" if isinstance(v, dict) and v.get("enabled") is True else "disabled")
+
+    elif cmd == "hk_match":  # FILE ID -> absent | exact | different
+        hk = hotkeys(load(a[0]))
+        if hk is None or a[1] not in hk:
+            print("absent")
+        elif hk_is_exact(hk[a[1]], a[1]):
+            print("exact")
+        else:
+            print("different")
+
+    elif cmd == "hk_save":  # SRC DST ID -> saves exact original dict as XML plist
+        hk = hotkeys(load(a[0]))
+        if hk is None or a[2] not in hk:
+            sys.exit("no such hotkey: " + a[2])
+        dump_xml(a[1], hk[a[2]])
+
+    elif cmd == "hk_apply":  # SRC DST ID... -> writes merged {"AppleSymbolicHotKeys": ...} XML plist
+        hk = dict(hotkeys(load(a[0])) or {})
+        for hk_id in a[2:]:
+            if hk_id not in HOTKEY_SPECS:
+                sys.exit("no binding defined for hotkey " + hk_id)
+            hk[hk_id] = hk_target_entry(hk_id)
+        dump_xml(a[1], {"AppleSymbolicHotKeys": hk})
+
+    elif cmd == "hk_restore_file":  # SRC DST SAVED ID -> merges saved dict back verbatim
+        orig = load(a[2])
+        hk = dict(hotkeys(load(a[0])) or {})
+        if a[3] in hk and cj(hk[a[3]]) == cj(orig):
+            print("unchanged")
+            return
+        hk[a[3]] = orig
+        dump_xml(a[1], {"AppleSymbolicHotKeys": hk})
+        print("changed")
+
+    elif cmd == "hk_restore_b64":  # SRC DST B64 ID -> merges legacy b64 backup back verbatim
+        orig = plistlib.loads(base64.b64decode(a[2], validate=True))
+        hk = dict(hotkeys(load(a[0])) or {})
+        if a[3] in hk and cj(hk[a[3]]) == cj(orig):
+            print("unchanged")
+            return
+        hk[a[3]] = orig
+        dump_xml(a[1], {"AppleSymbolicHotKeys": hk})
+        print("changed")
+
+    elif cmd == "key_is_bool_false":  # FILE KEY -> true | false
+        d = load(a[0])
+        print("true" if isinstance(d, dict) and a[1] in d and d[a[1]] is False else "false")
+
+    elif cmd == "key_save":  # SRC DST KEY -> saves {KEY: val} as XML plist
+        d = load(a[0])
+        if not isinstance(d, dict) or a[2] not in d:
+            sys.exit("no such key: " + a[2])
+        dump_xml(a[1], {a[2]: d[a[2]]})
+
+    elif cmd == "key_matches_backup":  # CUR BAK KEY -> exit 0 when KEY exists in both with equal canonical value
+        cur, bak, k = load(a[0]), load(a[1]), a[2]
+        if isinstance(cur, dict) and isinstance(bak, dict) and k in cur and k in bak and cj(cur[k]) == cj(bak[k]):
+            sys.exit(0)
+        sys.exit(1)
+
+    elif cmd == "kb_inspect":  # SRC [XML_SRC] -> satisfied | all_present | merge plist|openstep N | unparseable
+        d, fmt = kb_load_dict(a[0], a[1] if len(a) > 1 else None)
+        if d is None:
+            print("unparseable")
+        elif all(k in d and kb_is_noop(d[k]) for k in KB_TARGET_KEYS):
+            print("satisfied")
+        else:
+            missing = [k for k in KB_TARGET_KEYS if k not in d]
+            if not missing:
+                print("all_present")
+            else:
+                print("merge %s %d" % (fmt, len(missing)))
+
+    elif cmd == "kb_create":  # DST -> writes UTF-8 XML plist with all target keys mapped to "noop:"
+        dump_xml(a[0], {k: "noop:" for k in KB_TARGET_KEYS})
+
+    elif cmd == "kb_merge_plist":  # SRC DST -> merges missing target keys into XML/binary plist
+        d, fmt = kb_load_dict(a[0])
+        if d is None or fmt != "plist":
+            sys.exit("not a plist dict")
+        out = dict(d)
+        for k in KB_TARGET_KEYS:
+            if k not in out:
+                out[k] = "noop:"
+        dump_xml(a[1], out)
+
+    elif cmd == "kb_merge_openstep":  # SRC XML_SRC DST -> inserts missing entries before closing '}'
+        d, _ = kb_load_dict(a[0], a[1])
+        if d is None:
+            sys.exit("could not inspect OpenStep dict")
+        missing = [k for k in KB_TARGET_KEYS if k not in d]
+        with open(a[0], "rb") as f:
+            raw = f.read()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            sys.exit("non-UTF-8 OpenStep dict")
+        brace_idx, last_sig, last_sig_end = find_openstep_dict_close(text)
+        if brace_idx is None:
+            sys.exit("could not find closing brace in OpenStep dict")
+        nl = "\r\n" if "\r\n" in text else "\n"
+        prefix = text[:brace_idx]
+        suffix = text[brace_idx:]
+        if last_sig not in (None, "{", ";") and last_sig_end is not None:
+            prefix = prefix[:last_sig_end] + ";" + prefix[last_sig_end:]
+        if prefix and not prefix.endswith("\n"):
+            prefix = prefix + nl
+        entries = "".join('    "%s" = "noop:";%s' % (k, nl) for k in missing)
+        merged = prefix + entries + suffix
+        with open(a[2], "wb") as f:
+            f.write(merged.encode("utf-8"))
 
     elif cmd == "hk_dict":  # FILE -> absent | empty | present
         hk = hotkeys(load(a[0]))
@@ -496,9 +751,9 @@ def main(argv):
         for k in sorted(set(cur) - set(bak)):
             print(k)
 
-    elif cmd == "snap":  # HK WM NC BID HOTKEY_IDS... -> hard + soft snapshot lines
-        hk_doc, wm_doc, nc_doc, bid = load(a[0]), load(a[1]), load(a[2]), a[3]
-        ours = a[4:]
+    elif cmd == "snap":  # HK WM NC GLOBAL BID HOTKEY_IDS... -> hard + soft snapshot lines
+        hk_doc, wm_doc, nc_doc, g_doc, bid = load(a[0]), load(a[1]), load(a[2]), load(a[3]), a[4]
+        ours = a[5:]
         out = []
         out.append("domain com.apple.symbolichotkeys %s" % ("present" if hk_doc else "absent"))
         hk = hotkeys(hk_doc)
@@ -511,6 +766,9 @@ def main(argv):
         for k, v in hk_doc.items():
             if k != "AppleSymbolicHotKeys":
                 out.append("soft symbolichotkeys %s sha=%s" % (k, sha(v)))
+        out.append("global ApplePressAndHoldEnabled %s" % (
+            cj(g_doc["ApplePressAndHoldEnabled"]) if isinstance(g_doc, dict) and "ApplePressAndHoldEnabled" in g_doc else "absent"
+        ))
         out.append("domain com.apple.WindowManager %s" % ("present" if wm_doc else "absent"))
         out.append("wm GloballyEnabled %s" % (cj(wm_doc["GloballyEnabled"]) if "GloballyEnabled" in wm_doc else "absent"))
         for k, v in wm_doc.items():
@@ -672,12 +930,13 @@ take_snapshot() {
 }
 
 _snapshot_lines() {
-    local d="$1" n p g any
+    local d="$1" n p g any ov
     domain_export "$HOTKEY_DOMAIN" "$d/hk.plist" || return 1
     domain_export "$WM_DOMAIN" "$d/wm.plist" || return 1
     domain_export "$NC_DOMAIN" "$d/nc.plist" || return 1
+    domain_export "$GLOBAL_DOMAIN" "$d/global.plist" || return 1
     # shellcheck disable=SC2086
-    pt snap "$d/hk.plist" "$d/wm.plist" "$d/nc.plist" "$BUNDLE_ID" $HOTKEY_IDS || return 1
+    pt snap "$d/hk.plist" "$d/wm.plist" "$d/nc.plist" "$d/global.plist" "$BUNDLE_ID" $HOTKEY_IDS || return 1
 
     if [ -n "$(sign_identity_hash)" ]; then
         printf 'signing-identity %s present\n' "$SIGN_IDENTITY_NAME"
@@ -689,15 +948,21 @@ _snapshot_lines() {
     else
         printf 'launchagent %s not-loaded\n' "$BUNDLE_ID"
     fi
+    ov="$(launchd_override)" || return 1
+    case "$ov" in
+        disabled) printf 'launchd-override %s disabled\n' "$BUNDLE_ID" ;;
+        *) printf 'launchd-override %s not-disabled\n' "$BUNDLE_ID" ;;
+    esac
     n="$(lsregister_records)" || return 1
     printf 'lsregister %s records=%s\n' "$(tilde "$APP_DEST")" "$n"
 
     # Files install writes: compare contents.
     fp_path "$APP_DEST" content || return 1
     fp_path "$AGENT_PLIST" content || return 1
+    fp_path "$KEYBINDINGS_FILE" content || return 1
     # Directories install may create, and runtime residue: existence + type.
     for p in "$HOME/Library" "$HOME/Library/Preferences" "$APPSUPPORT_DIR" "$HOME/Applications" \
-             "$AGENT_DIR" "$SUPPORT_DIR" "$STATE_DIR" "$CONFIG_PARENT" "$CONFIG_DIR" \
+             "$AGENT_DIR" "$KEYBINDINGS_DIR" "$SUPPORT_DIR" "$STATE_DIR" "$CONFIG_PARENT" "$CONFIG_DIR" \
              "$LOCAL_DIR" "$LOCAL_BIN"; do
         fp_path "$p" type || return 1
     done
@@ -717,13 +982,13 @@ EOF
         [ "$any" = 1 ] || printf 'path %s none\n' "$(residue_glob_label "$g")"
     done
     # Collateral damage: structural listings of the places we write to.
-    for p in "$HOME" "$HOME/Library" "$HOME/Library/Preferences" "$AGENT_DIR" "$HOME/Applications" "$CONFIG_PARENT" "$LOCAL_BIN"; do
+    for p in "$HOME" "$HOME/Library" "$HOME/Library/Preferences" "$AGENT_DIR" "$KEYBINDINGS_DIR" "$HOME/Applications" "$CONFIG_PARENT" "$LOCAL_BIN"; do
         fp_listing "$p" || return 1
     done
 }
 
 # Lines verify ignores: KEEP_CONFIG keeps ~/.config/hyprmac on purpose. A snapshot
-# taken by an older version has no signing-identity line; it is then not compared.
+# taken by an older version lacks newer keys; those are then not compared.
 # $1 snapshot file, $2 the "before" snapshot (the one that decides).
 _verify_filter() {
     local f="$1" ref="${2:-$1}"
@@ -736,6 +1001,21 @@ _verify_filter() {
     } | {
         if /usr/bin/grep -q '^signing-identity ' "$ref"; then cat
         else /usr/bin/grep -v '^signing-identity ' || true; fi
+    } | {
+        if /usr/bin/grep -q '^launchd-override ' "$ref"; then cat
+        else /usr/bin/grep -v '^launchd-override ' || true; fi
+    } | {
+        if /usr/bin/grep -q '^global ApplePressAndHoldEnabled ' "$ref"; then cat
+        else /usr/bin/grep -v '^global ApplePressAndHoldEnabled ' || true; fi
+    } | {
+        if /usr/bin/grep -q '^path ~/Library/KeyBindings ' "$ref"; then cat
+        else /usr/bin/grep -Ev '^path ~/Library/KeyBindings(/DefaultKeyBinding\.dict)? |^soft ls ~/Library/KeyBindings ' || true; fi
+    } | {
+        if /usr/bin/grep -q '^path ~/Library/Application Support/hyprMac/hyprMac\.lock ' "$ref"; then cat
+        else /usr/bin/grep -v '^path ~/Library/Application Support/hyprMac/hyprMac\.lock ' || true; fi
+    } | {
+        if /usr/bin/grep -q '^hotkey 118 ' "$ref"; then cat
+        else /usr/bin/grep -Ev '^(soft )?hotkey (118|119|120|121|122|123|124) ' || true; fi
     }
 }
 
@@ -933,7 +1213,7 @@ sign_identity_delete() {
 # ---------------------------------------------------- settings application --
 activate_hotkeys() {
     if [ -x "$ACTIVATE_SETTINGS" ]; then
-        run "$ACTIVATE_SETTINGS" -u || warn "activateSettings failed; log out and back in to apply ⌥8/⌥9"
+        run "$ACTIVATE_SETTINGS" -u || warn "activateSettings failed; log out and back in to apply ⌥1–⌥9"
     else
         warn "activateSettings not found; log out and back in for the keyboard shortcut change to apply"
     fi
@@ -966,10 +1246,17 @@ wm_apply() {
     fi
 }
 
-# Hotkey binding we install (⌥8 for 125, ⌥9 for 126) as a plist XML fragment.
+# Hotkey binding we install (⌥1..⌥9 for 118..126) as a plist XML fragment.
 hotkey_xml() {
     local params
     case "$1" in
+        118) params="<integer>49</integer><integer>18</integer><integer>524288</integer>" ;;
+        119) params="<integer>50</integer><integer>19</integer><integer>524288</integer>" ;;
+        120) params="<integer>51</integer><integer>20</integer><integer>524288</integer>" ;;
+        121) params="<integer>52</integer><integer>21</integer><integer>524288</integer>" ;;
+        122) params="<integer>53</integer><integer>23</integer><integer>524288</integer>" ;;
+        123) params="<integer>54</integer><integer>22</integer><integer>524288</integer>" ;;
+        124) params="<integer>55</integer><integer>26</integer><integer>524288</integer>" ;;
         125) params="<integer>56</integer><integer>28</integer><integer>524288</integer>" ;;
         126) params="<integer>57</integer><integer>25</integer><integer>524288</integer>" ;;
         *) err "no binding defined for hotkey $1"; return 1 ;;
@@ -978,6 +1265,13 @@ hotkey_xml() {
 }
 hotkey_json() {
     case "$1" in
+        118) printf '%s' '{"enabled":true,"value":{"parameters":[49,18,524288],"type":"standard"}}' ;;
+        119) printf '%s' '{"enabled":true,"value":{"parameters":[50,19,524288],"type":"standard"}}' ;;
+        120) printf '%s' '{"enabled":true,"value":{"parameters":[51,20,524288],"type":"standard"}}' ;;
+        121) printf '%s' '{"enabled":true,"value":{"parameters":[52,21,524288],"type":"standard"}}' ;;
+        122) printf '%s' '{"enabled":true,"value":{"parameters":[53,23,524288],"type":"standard"}}' ;;
+        123) printf '%s' '{"enabled":true,"value":{"parameters":[54,22,524288],"type":"standard"}}' ;;
+        124) printf '%s' '{"enabled":true,"value":{"parameters":[55,26,524288],"type":"standard"}}' ;;
         125) printf '%s' '{"enabled":true,"value":{"parameters":[56,28,524288],"type":"standard"}}' ;;
         126) printf '%s' '{"enabled":true,"value":{"parameters":[57,25,524288],"type":"standard"}}' ;;
     esac
@@ -989,6 +1283,10 @@ hotkey_json() {
 # writers) and afterwards compares EVERY key with the expected result.
 checked_import() {
     local domain="$1" edit="$2" before="$3" now after msg
+    if is_dry; then
+        run "$DEFAULTS" import "$domain" "$edit"
+        return 0
+    fi
     now="$before.now"
     after="$before.after"
     domain_export "$domain" "$now" || return 1
@@ -1045,12 +1343,16 @@ _valid_entry() {
             [ "$rest" != "$line" ] && is_residue_path "$rest" ;;
         hotkey)
             a1="${2:-}"; a2="${3:-}"; a3="${4:-}"
-            case "$a1" in 125 | 126) ;; *) return 1 ;; esac
+            case "$a1" in 118 | 119 | 120 | 121 | 122 | 123 | 124 | 125 | 126) ;; *) return 1 ;; esac
             case "$a2" in
-                absent | untouched) [ $# = 3 ] ;;
+                absent | untouched | backed_up) [ $# = 3 ] ;;
                 replaced) [ $# = 4 ] && case "$a3" in '' | *[!A-Za-z0-9+/=]*) false ;; *) true ;; esac ;;
                 *) return 1 ;;
             esac ;;
+        press_and_hold)
+            [ $# = 2 ] && case "$2" in absent | untouched | backed_up) true ;; *) false ;; esac ;;
+        keybindings_dict)
+            [ $# = 2 ] && case "$2" in created | untouched | backed_up) true ;; *) false ;; esac ;;
         wm_globally_enabled)
             a1="${2:-}"; a2="${3:-}"
             case "$a1" in
@@ -1111,6 +1413,15 @@ manifest_has() {
     return 1
 }
 
+# manifest_has_prefix "prefix " (stripped)
+manifest_has_prefix() {
+    local l
+    for l in ${MANIFEST_LINES[@]+"${MANIFEST_LINES[@]}"}; do
+        case "$l" in "$1"*) return 0 ;; esac
+    done
+    return 1
+}
+
 # Journal of completed undo steps (line numbers), one "N ;" per line.
 JOURNAL_DONE=" "
 load_journal() {
@@ -1147,20 +1458,76 @@ undo_hotkey_absent() { # id: remove our binding (nested key: checked import)
     NEED_ACTIVATE=1
 }
 
-undo_hotkey_replaced() { # id b64: put the exact original value back
-    local id="$1" b64="$2" xml want got f
+undo_hotkey_backed_up() { # id: restore exact original dict from backup file
+    local id="$1" f edit res
+    local bak="$BACKUP_DIR/symbolichotkeys/$id.plist"
+    [ -f "$bak" ] || { err "hotkey backup missing: $bak"; return 1; }
     make_tmp
     f="$HYPR_TMP/hk-restore-$id.plist"
-    xml="$(pt b64_xml "$b64")" || return 1
-    want="$(pt b64_json "$b64")" || return 1
+    edit="$HYPR_TMP/hk-restore-$id.edit.plist"
     domain_export "$HOTKEY_DOMAIN" "$f" || return 1
-    got="$(pt get "$f" "AppleSymbolicHotKeys.$id")" || return 1
-    [ "$got" != "$want" ] || return 0
-    run "$DEFAULTS" write "$HOTKEY_DOMAIN" AppleSymbolicHotKeys -dict-add "$id" "$xml" || return 1
-    domain_export "$HOTKEY_DOMAIN" "$f" || return 1
-    got="$(pt get "$f" "AppleSymbolicHotKeys.$id")" || return 1
-    [ "$got" = "$want" ] || { err "hotkey $id did not read back as its original value"; return 1; }
+    res="$(pt hk_restore_file "$f" "$edit" "$bak" "$id")" || return 1
+    [ "$res" = changed ] || return 0
+    if ! is_dry; then "$PLUTIL" -lint -s "$edit" || return 1; fi
+    checked_import "$HOTKEY_DOMAIN" "$edit" "$f" || return 1
     NEED_ACTIVATE=1
+}
+
+undo_hotkey_replaced() { # id b64: put the exact original value back (legacy manifest format)
+    local id="$1" b64="$2" f edit res
+    make_tmp
+    f="$HYPR_TMP/hk-restore-$id.plist"
+    edit="$HYPR_TMP/hk-restore-$id.edit.plist"
+    domain_export "$HOTKEY_DOMAIN" "$f" || return 1
+    res="$(pt hk_restore_b64 "$f" "$edit" "$b64" "$id")" || return 1
+    [ "$res" = changed ] || return 0
+    if ! is_dry; then "$PLUTIL" -lint -s "$edit" || return 1; fi
+    checked_import "$HOTKEY_DOMAIN" "$edit" "$f" || return 1
+    NEED_ACTIVATE=1
+}
+
+undo_press_and_hold() { # absent | untouched | backed_up
+    local f bak="$BACKUP_DIR/press_and_hold.plist"
+    case "$1" in
+        untouched) return 0 ;;
+        absent)
+            make_tmp
+            f="$HYPR_TMP/global-undo.plist"
+            domain_export "$GLOBAL_DOMAIN" "$f" || return 1
+            [ "$(pt type "$f" "$PRESS_AND_HOLD_KEY")" != absent ] || return 0
+            run "$DEFAULTS" delete "$GLOBAL_DOMAIN" "$PRESS_AND_HOLD_KEY" || return 1 ;;
+        backed_up)
+            [ -f "$bak" ] || { err "press-and-hold backup missing: $bak"; return 1; }
+            make_tmp
+            f="$HYPR_TMP/global-restore.plist"
+            domain_export "$GLOBAL_DOMAIN" "$f" || return 1
+            if pt key_matches_backup "$f" "$bak" "$PRESS_AND_HOLD_KEY"; then return 0; fi
+            if ! is_dry; then "$PLUTIL" -lint -s "$bak" || return 1; fi
+            checked_import "$GLOBAL_DOMAIN" "$bak" "$f" || return 1 ;;
+        *) err "unexpected press_and_hold mode: $1"; return 1 ;;
+    esac
+}
+
+undo_keybindings_dict() { # created | untouched | backed_up
+    local bak="$BACKUP_DIR/DefaultKeyBinding.dict"
+    case "$1" in
+        untouched) return 0 ;;
+        created)
+            if [ -f "$KEYBINDINGS_FILE" ] || [ -L "$KEYBINDINGS_FILE" ]; then
+                run rm -f "$KEYBINDINGS_FILE" || return 1
+            fi ;;
+        backed_up)
+            [ -e "$bak" ] || [ -L "$bak" ] || return 0
+            if [ -d "$KEYBINDINGS_FILE" ] && [ ! -L "$KEYBINDINGS_FILE" ]; then
+                err "refusing to replace directory at $(tilde "$KEYBINDINGS_FILE")"
+                return 1
+            fi
+            if [ -e "$KEYBINDINGS_FILE" ] || [ -L "$KEYBINDINGS_FILE" ]; then
+                run rm -f "$KEYBINDINGS_FILE" || return 1
+            fi
+            run mv "$bak" "$KEYBINDINGS_FILE" || return 1 ;;
+        *) err "unexpected keybindings_dict mode: $1"; return 1 ;;
+    esac
 }
 
 undo_hotkeys_dict_created() { # top-level key: defaults delete
@@ -1343,11 +1710,14 @@ undo_entry() {
         hotkey)
             case "$3" in
                 absent) undo_hotkey_absent "$2" ;;
+                backed_up) undo_hotkey_backed_up "$2" ;;
                 replaced) undo_hotkey_replaced "$2" "$4" ;;
                 untouched) return 0 ;;
             esac ;;
         hotkeys_dict_created) undo_hotkeys_dict_created ;;
         hotkeys_domain_absent) undo_domain_if_empty "$HOTKEY_DOMAIN" ;;
+        press_and_hold) undo_press_and_hold "$2" ;;
+        keybindings_dict) undo_keybindings_dict "$2" ;;
         wm_globally_enabled) undo_wm "${line#wm_globally_enabled }" ;;
         wm_domain_absent) undo_domain_if_empty "$WM_DOMAIN" ;;
         launchagent_loaded) undo_launchagent_loaded ;;

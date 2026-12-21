@@ -2,7 +2,7 @@ import Foundation
 
 /// Where clicking a notification takes the user. Stored in the notification's `userInfo`.
 enum NotificationAction: String {
-    case accessibility, inputMonitoring, keyboardShortcuts, config
+    case accessibility, inputMonitoring, keyboardShortcuts, inputSources, stageManager, separateSpaces, config
 
     static let userInfoKey = "action"
 
@@ -14,7 +14,13 @@ enum NotificationAction: String {
         case .inputMonitoring:
             return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
         case .keyboardShortcuts:
-            return URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")
+            return URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")
+        case .inputSources:
+            return URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?InputSources")
+        case .stageManager:
+            return URL(string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension?StageManager")
+        case .separateSpaces:
+            return URL(string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension?MissionControl")
         case .config:
             return nil
         }

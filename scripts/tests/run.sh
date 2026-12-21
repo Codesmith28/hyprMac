@@ -81,6 +81,7 @@ for i, (ch, kc) in enumerate([(49, 18), (50, 19), (51, 20), (52, 21), (53, 23), 
     hk[str(118 + i)] = {"enabled": True, "value": {"parameters": [ch, kc, 524288], "type": "standard"}}
 hk["60"] = {"enabled": True, "value": {"parameters": [32, 49, 262144], "type": "standard"}}
 save("com.apple.symbolichotkeys", {"AppleSymbolicHotKeys": hk})
+save(".GlobalPreferences", {"AppleInterfaceStyle": "Dark"})
 save("com.apple.WindowManager", {"GloballyEnabled": True, "AutoHide": False})
 save("com.apple.ncprefs", {
     "apps": [
@@ -125,6 +126,7 @@ else:
 with open(p, "wb") as f: plistlib.dump(d, f, fmt=plistlib.FMT_BINARY, sort_keys=True)
 PY
 mkdir -p "$HOME/Library/Logs/hyprMac" && echo started >>"$HOME/Library/Logs/hyprMac/hyprMac.log"
+mkdir -p "$HOME/Library/Application Support/hyprMac" && printf '%s\n' "$$" >"$HOME/Library/Application Support/hyprMac/hyprMac.lock"
 echo crash >"$HOME/Library/Logs/DiagnosticReports/hyprMac-2026-10-31-120000.ips"
 printf '%s' "${FAKE_STARTED_BY:-manual}" >"$FAKE_STATE/running"
 APP
@@ -142,6 +144,7 @@ sys_fp() {
         done
     )
     echo "launchd: $(sort "$FAKE_STATE/launchd.loaded" 2>/dev/null | tr '\n' ' ')"
+    echo "launchd-disabled: $(sort -u "$FAKE_STATE/launchd.disabled" 2>/dev/null | tr '\n' ' ')"
     echo "lsregister: $(sort "$FAKE_STATE/lsregister.db" 2>/dev/null | tr '\n' ' ')"
     echo "running: $([ -e "$FAKE_STATE/running" ] && echo yes || echo no)"
     echo "identities: $(/bin/ls "$FAKE_STATE/identities" 2>/dev/null | tr '\n' ' ')"
@@ -158,7 +161,9 @@ same_fp() { # description file-with-earlier-fp
 
 # pref DOMAIN KEYPATH -> canonical JSON or "absent"
 pref() {
-    /usr/bin/python3 -I - "$HOME/Library/Preferences/$1.plist" "$2" <<'PY'
+    local dom="$1"
+    case "$dom" in -g | -globalDomain | NSGlobalDomain) dom=".GlobalPreferences" ;; esac
+    /usr/bin/python3 -I - "$HOME/Library/Preferences/$dom.plist" "$2" <<'PY'
 import json, os, plistlib, sys
 p, kp = sys.argv[1:3]
 if not os.path.exists(p): print("absent"); sys.exit()
@@ -176,7 +181,9 @@ PY
 }
 
 set_pref() { # DOMAIN KEYPATH JSON  (JSON null deletes)
-    /usr/bin/python3 -I - "$HOME/Library/Preferences/$1.plist" "$2" "$3" <<'PY'
+    local dom="$1"
+    case "$dom" in -g | -globalDomain | NSGlobalDomain) dom=".GlobalPreferences" ;; esac
+    /usr/bin/python3 -I - "$HOME/Library/Preferences/$dom.plist" "$2" "$3" <<'PY'
 import json, os, plistlib, sys
 p, kp, val = sys.argv[1:4]
 d = {}
@@ -226,10 +233,24 @@ t_clean_roundtrip() {
     check "app installed" test -x "$HOME/Applications/hyprMac.app/Contents/MacOS/hyprMac"
     check "manifest exists" test -f "$HOME/$STATE_DIR_REL/manifest"
     check "before.snapshot exists" test -s "$HOME/$STATE_DIR_REL/before.snapshot"
-    eq "hotkey 125" '{"enabled":true,"value":{"parameters":[56,28,524288],"type":"standard"}}' \
-        "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125)"
-    eq "hotkey 126" '{"enabled":true,"value":{"parameters":[57,25,524288],"type":"standard"}}' \
-        "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.126)"
+    local hk_spec id ch kc
+    for hk_spec in "118:49:18" "119:50:19" "120:51:20" "121:52:21" "122:53:23" "123:54:22" "124:55:26" "125:56:28" "126:57:25"; do
+        IFS=: read -r id ch kc <<<"$hk_spec"
+        eq "hotkey $id" "{\"enabled\":true,\"value\":{\"parameters\":[$ch,$kc,524288],\"type\":\"standard\"}}" \
+            "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.$id)"
+    done
+    eq "press-and-hold off" false "$(pref -g ApplePressAndHoldEnabled)"
+    eq "unrelated global pref kept" '"Dark"' "$(pref -g AppleInterfaceStyle)"
+    check "DefaultKeyBinding.dict created" test -f "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "dir_created keybindings recorded" grep -qx "dir_created keybindings ;" "$HOME/$STATE_DIR_REL/manifest"
+    check "keybindings_dict created recorded" grep -qx "keybindings_dict created ;" "$HOME/$STATE_DIR_REL/manifest"
+    eq "DefaultKeyBinding.dict has 62 noop keys" ok "$(/usr/bin/python3 -I - "$HOME/Library/KeyBindings/DefaultKeyBinding.dict" <<'PY'
+import plistlib, sys
+d = plistlib.load(open(sys.argv[1], "rb"))
+want = {"~" + c: "noop:" for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}
+print("ok" if d == want else "bad:%d" % len(d))
+PY
+)"
     eq "stage manager off" false "$(pref com.apple.WindowManager GloballyEnabled)"
     local plist="$HOME/Library/LaunchAgents/$BID.plist"
     eq "agent Label" "$BID" "$(/usr/bin/plutil -extract Label raw "$plist")"
@@ -247,6 +268,7 @@ t_clean_roundtrip() {
     check "config created" cmp -s "$HOME/.config/hyprmac/init.lua" "$ROOT/config/init.lua.example"
     check "residue: prefs" test -f "$HOME/Library/Preferences/$BID.plist"
     check "residue: logs" test -f "$HOME/Library/Logs/hyprMac/hyprMac.log"
+    check "residue: lock file" test -f "$HOME/Library/Application Support/hyprMac/hyprMac.lock"
     eq "lsregister counts only the installed path (not the plug-in)" \
         "lsregister ~/Applications/hyprMac.app records=1" "$(HYPR_SANDBOX=1 "$SCRIPTS/snapshot.sh" | grep '^lsregister')"
     check "residue: ncprefs" grep -q "$BID" <<<"$(nc_ids)"
@@ -263,6 +285,11 @@ t_clean_roundtrip() {
     check "no pkill needed" test -z "$(grep -E '^pkill -(TERM|KILL)' "$FAKE_STATE/calls.log")"
     check "app stopped" test ! -e "$FAKE_STATE/running"
     check "logs removed" test ! -e "$HOME/Library/Logs/hyprMac"
+    check "lock file removed" test ! -e "$HOME/Library/Application Support/hyprMac/hyprMac.lock"
+    check "DefaultKeyBinding.dict removed" test ! -e "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "KeyBindings dir removed" test ! -e "$HOME/Library/KeyBindings"
+    eq "press-and-hold deleted" absent "$(pref -g ApplePressAndHoldEnabled)"
+    eq "unrelated global pref still kept" '"Dark"' "$(pref -g AppleInterfaceStyle)"
     check "new crash report removed" test ! -e "$HOME/Library/Logs/DiagnosticReports/hyprMac-2026-10-31-120000.ips"
     check "bootout" grep -q "^launchctl bootout gui/501/$BID" "$FAKE_STATE/calls.log"
     check "lsregister -u" grep -q "^lsregister -u" "$FAKE_STATE/calls.log"
@@ -317,24 +344,51 @@ t_login_item_disabled() {
     en="$(grep -n "^launchctl enable gui/$UID_VAL/$BID" "$FAKE_STATE/calls.log" | head -1 | cut -d: -f1)"
     bo="$(grep -n "^launchctl bootout gui/$UID_VAL/$BID" "$FAKE_STATE/calls.log" | head -1 | cut -d: -f1)"
     check "enable call logged" test -n "$en"
-    check "enable runs before the agent is booted out" test "${en:-99}" -lt "${bo:-0}"
+    check "bootout call logged" test -n "$bo"
+    check "new manifest replays launchd_override after bootout" test "${en:-0}" -gt "${bo:-99}"
     same_fp "login item roundtrip" "$fp"
 }
 
 t_hotkey_preexisting() {
+    # 118..121: pre-existing Control+1..4 (backed up & replaced with Option+1..4)
+    # 122..124: already matching Option+5..7 (untouched)
+    # 125: pre-existing disabled custom binding (backed up & replaced with Option+8)
+    # 126: absent (added as Option+9, removed on uninstall)
+    local c1='{"enabled":true,"value":{"parameters":[49,18,262144],"type":"standard"}}'
+    local c2='{"enabled":true,"value":{"parameters":[50,19,262144],"type":"standard"}}'
+    local c3='{"enabled":true,"value":{"parameters":[51,20,262144],"type":"standard"}}'
+    local c4='{"enabled":true,"value":{"parameters":[52,21,262144],"type":"standard"}}'
     local custom='{"enabled":false,"value":{"parameters":[65535,100,1179648],"type":"standard"}}'
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.118 "$c1"
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.119 "$c2"
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.120 "$c3"
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.121 "$c4"
     set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125 "$custom"
     local fp="$S/fp.before"
     sys_fp >"$fp"
     inst; expect_rc "install" 0
-    eq "125 untouched" "$custom" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125)"
-    eq "126 added" '{"enabled":true,"value":{"parameters":[57,25,524288],"type":"standard"}}' \
-        "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.126)"
-    check "manifest says untouched" grep -qx "hotkey 125 untouched ;" "$HOME/$STATE_DIR_REL/manifest"
+    local hk_spec id ch kc
+    for hk_spec in "118:49:18" "119:50:19" "120:51:20" "121:52:21" "122:53:23" "123:54:22" "124:55:26" "125:56:28" "126:57:25"; do
+        IFS=: read -r id ch kc <<<"$hk_spec"
+        eq "$id set to Option" "{\"enabled\":true,\"value\":{\"parameters\":[$ch,$kc,524288],\"type\":\"standard\"}}" \
+            "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.$id)"
+    done
+    for id in 118 119 120 121 125; do
+        check "manifest backed_up $id" grep -qx "hotkey $id backed_up ;" "$HOME/$STATE_DIR_REL/manifest"
+        check "backup plist $id" test -f "$HOME/$STATE_DIR_REL/backups/symbolichotkeys/$id.plist"
+    done
+    for id in 122 123 124; do
+        check "manifest untouched $id" grep -qx "hotkey $id untouched ;" "$HOME/$STATE_DIR_REL/manifest"
+    done
+    check "manifest absent 126" grep -qx "hotkey 126 absent ;" "$HOME/$STATE_DIR_REL/manifest"
     uninst; expect_rc "uninstall" 0
-    eq "125 still custom" "$custom" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125)"
+    eq "118 restored" "$c1" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.118)"
+    eq "119 restored" "$c2" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.119)"
+    eq "120 restored" "$c3" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.120)"
+    eq "121 restored" "$c4" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.121)"
+    eq "125 restored" "$custom" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125)"
     eq "126 removed" absent "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.126)"
-    same_fp "preexisting 125" "$fp"
+    same_fp "preexisting 118..126" "$fp"
 }
 
 t_stage_manager_values() {
@@ -365,7 +419,7 @@ t_stage_manager_values() {
 
 t_failure_at_each_step() {
     local s fp
-    for s in snapshot state_dir residue_scan app lsregister hotkeys wm wm_verify config launchagent_plist \
+    for s in snapshot state_dir residue_scan app lsregister hotkeys press_and_hold keybindings wm wm_verify config launchagent_plist \
              accessibility launchagent_load open_settings done; do
         setup_sandbox "fail-$s"
         fp="$S/fp.before"
@@ -378,7 +432,8 @@ t_failure_at_each_step() {
         check "[$s] no state dir left" test ! -e "$HOME/Library/Application Support/hyprMac"
         same_fp "failure at $s" "$fp"
     done
-    for s in "launchctl bootstrap" "lsregister -f" "defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add" \
+    for s in "launchctl bootstrap" "lsregister -f" "defaults import com.apple.symbolichotkeys" \
+             "defaults write -g ApplePressAndHoldEnabled -bool false" \
              "defaults write com.apple.WindowManager GloballyEnabled -bool false" "tccutil reset" "plutil -lint"; do
         setup_sandbox "fail-shim-$(printf '%s' "$s" | tr ' .' '__')"
         fp="$S/fp.before"
@@ -436,10 +491,13 @@ PY
 
 t_unrelated_hotkey_change() {
     inst; expect_rc "install" 0
-    local mine='{"enabled":true,"value":{"parameters":[97,0,1572864],"type":"standard"}}'
-    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.118 "$mine"
-    uninst; expect_rc "uninstall (diff expected 0: 118 is not in the snapshot)" 0
-    eq "user's 118 change preserved" "$mine" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.118)"
+    local mine60='{"enabled":false,"value":{"parameters":[32,49,786432],"type":"standard"}}'
+    local mine127='{"enabled":true,"value":{"parameters":[97,0,1572864],"type":"standard"}}'
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.60 "$mine60"
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.127 "$mine127"
+    uninst; expect_rc "uninstall (soft diff only: 60/127 are unrelated)" 0
+    eq "user's 60 change preserved" "$mine60" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.60)"
+    eq "user's 127 change preserved" "$mine127" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.127)"
     eq "125 removed" absent "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125)"
     eq "126 removed" absent "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.126)"
     eq "119 untouched" '{"enabled":true,"value":{"parameters":[50,19,524288],"type":"standard"}}' \
@@ -711,8 +769,11 @@ t_preflight() {
     : >"$FAKE_STATE/calls.log"
     inst --preflight; expect_rc "preflight" 0
     contains "header" "$OUT" "read-only"
-    contains "125 bound" "$OUT" "already bound to"
+    contains "118 untouched" "$OUT" "already ⌥1 (enabled) → left untouched"
+    contains "125 replace" "$OUT" "would replace with ⌥8 (backed up, restored on uninstall)"
     contains "126 absent" "$OUT" 'absent → would add ⌥9 "Switch to Desktop 9"'
+    contains "press-and-hold" "$OUT" "ApplePressAndHoldEnabled is absent → would set to false"
+    contains "DefaultKeyBinding" "$OUT" "DefaultKeyBinding"
     contains "stage manager" "$OUT" "GloballyEnabled = true (bool)"
     contains "agent" "$OUT" "not loaded → would be bootstrapped"
     contains "config" "$OUT" "~/.config/hyprmac        absent"
@@ -720,7 +781,7 @@ t_preflight() {
     contains "crash report" "$OUT" "hyprMac-2026-10-01-090000.ips → backed up"
     local sys_calls
     sys_calls="$(grep -E '^(defaults|launchctl|tccutil|lsregister|open|pkill|killall|activateSettings) ' "$FAKE_STATE/calls.log" |
-        grep -vE '^(defaults (export|read) |launchctl print )')"
+        grep -vE '^(defaults (export|read) |launchctl (print|print-disabled) )')"
     [ -z "$sys_calls" ] || bad "non-read-only calls: $sys_calls"
     check "security: find-identity only" test -z "$(grep -E '^(security|codesign|openssl) ' "$FAKE_STATE/calls.log" | grep -vE '^security find-identity ')"
     contains "no identity line" "$OUT" "signing identity"
@@ -802,9 +863,10 @@ t_m4_dict_add_and_merge_import() {
     set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys null
     set_pref com.apple.symbolichotkeys Other '1'
     roundtrip "merge-import hotkeys"
-    check "added with -dict-add" grep -q "^defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 125 " "$FAKE_STATE/calls.log"
+    check "applied via defaults import" grep -q "^defaults import com.apple.symbolichotkeys " "$FAKE_STATE/calls.log"
     check "dict removed with defaults delete" grep -q "^defaults delete com.apple.symbolichotkeys AppleSymbolicHotKeys" "$FAKE_STATE/calls.log"
     eq "no empty dict left" absent "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys)"
+    eq "unrelated top-level key kept" 1 "$(pref com.apple.symbolichotkeys Other)"
     # Domain absent before install: removed again.
     setup_sandbox "m4-no-domain"
     rm -f "$HOME/Library/Preferences/com.apple.symbolichotkeys.plist"
@@ -1098,6 +1160,253 @@ t_hyprmac_cli() {
     contains "fetches install.sh from main" "$(cat "$S/curl.args")" "Codesmith28/hyprMac/main/install.sh"
 }
 
+# ------------------------------- press-and-hold, keybindings, lock, legacy --
+t_press_and_hold_values() {
+    local v expected mode fp
+    for v in absent true int false; do
+        setup_sandbox "ph-$v"
+        case "$v" in
+            absent) set_pref -g ApplePressAndHoldEnabled null; expected=absent; mode=absent ;;
+            true) set_pref -g ApplePressAndHoldEnabled true; expected=true; mode=backed_up ;;
+            int) set_pref -g ApplePressAndHoldEnabled 1; expected=1; mode=backed_up ;;
+            false) set_pref -g ApplePressAndHoldEnabled false; expected=false; mode=untouched ;;
+        esac
+        fp="$S/fp.before"
+        sys_fp >"$fp"
+        inst; expect_rc "[$v] install" 0
+        eq "[$v] press-and-hold false during install" false "$(pref -g ApplePressAndHoldEnabled)"
+        eq "[$v] unrelated global pref kept" '"Dark"' "$(pref -g AppleInterfaceStyle)"
+        check "[$v] manifest records $mode" grep -qx "press_and_hold $mode ;" "$HOME/$STATE_DIR_REL/manifest"
+        if [ "$mode" = backed_up ]; then
+            check "[$v] backup plist exists" test -f "$HOME/$STATE_DIR_REL/backups/press_and_hold.plist"
+        fi
+        uninst; expect_rc "[$v] uninstall" 0
+        eq "[$v] restored with exact value/type" "$expected" "$(pref -g ApplePressAndHoldEnabled)"
+        same_fp "press-and-hold $v" "$fp"
+    done
+    # defaults export -g - works when .GlobalPreferences.plist is absent (returns empty dict plist).
+    setup_sandbox "ph-domain-absent"
+    rm -f "$HOME/Library/Preferences/.GlobalPreferences.plist"
+    eq "export -g - on absent domain returns empty dict" '{}' \
+        "$("$DEFAULTS" export -g - | /usr/bin/python3 -I -c 'import json,plistlib,sys; print(json.dumps(plistlib.loads(sys.stdin.buffer.read())))')"
+}
+
+t_keybindings_xml_merge_and_restore() {
+    mkdir -p "$HOME/Library/KeyBindings"
+    /usr/bin/python3 -I - "$HOME/Library/KeyBindings/DefaultKeyBinding.dict" <<'PY'
+import plistlib, sys
+d = {"~a": "moveWordBackward:", "~z": "noop:", "^f": "moveForward:"}
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(d, f, fmt=plistlib.FMT_XML, sort_keys=True)
+PY
+    cp "$HOME/Library/KeyBindings/DefaultKeyBinding.dict" "$S/orig.dict"
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install (XML merge)" 0
+    check "manifest says backed_up" grep -qx "keybindings_dict backed_up ;" "$HOME/$STATE_DIR_REL/manifest"
+    check "backup matches original byte-for-byte" cmp -s "$S/orig.dict" "$HOME/$STATE_DIR_REL/backups/DefaultKeyBinding.dict"
+    eq "merged XML keeps custom & adds 60 noop" ok "$(/usr/bin/python3 -I - "$HOME/Library/KeyBindings/DefaultKeyBinding.dict" <<'PY'
+import plistlib, sys
+d = plistlib.load(open(sys.argv[1], "rb"))
+want = {"~" + c: "noop:" for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}
+want["~a"] = "moveWordBackward:"
+want["^f"] = "moveForward:"
+print("ok" if d == want else "bad:%d" % len(d))
+PY
+)"
+    uninst; expect_rc "uninstall (XML restore)" 0
+    check "restored byte-for-byte" cmp -s "$S/orig.dict" "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    same_fp "keybindings XML merge" "$fp"
+}
+
+t_keybindings_openstep_merge_and_restore() {
+    mkdir -p "$HOME/Library/KeyBindings"
+    # Valid OpenStep ASCII plist: macOS CFPropertyListCreateFromXMLData requires
+    # a trailing ';' after every dictionary entry (including the last one before '}').
+    cat >"$HOME/Library/KeyBindings/DefaultKeyBinding.dict" <<'DICT'
+{
+    /* Block comment containing a brace: } */
+    "~a" = "moveWordBackward:"; // line comment with }
+    "\UF702" = "moveLeft:";
+}
+DICT
+    cp "$HOME/Library/KeyBindings/DefaultKeyBinding.dict" "$S/orig.dict"
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install (OpenStep merge)" 0
+    check "manifest says backed_up" grep -qx "keybindings_dict backed_up ;" "$HOME/$STATE_DIR_REL/manifest"
+    check "backup matches original byte-for-byte" cmp -s "$S/orig.dict" "$HOME/$STATE_DIR_REL/backups/DefaultKeyBinding.dict"
+    check "plutil lint passes merged OpenStep" "$PLUTIL" -lint -s "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "existing ~a preserved" grep -q '"~a" = "moveWordBackward:";' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "existing UF702 preserved with semicolon" grep -q '"\\UF702" = "moveLeft:";' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "block comment with brace preserved" grep -q 'Block comment containing a brace: }' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "line comment with brace preserved" grep -q 'line comment with }' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "missing ~b added" grep -q '"~b" = "noop:";' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    check "missing ~9 added" grep -q '"~9" = "noop:";' "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    uninst; expect_rc "uninstall (OpenStep restore)" 0
+    check "restored byte-for-byte" cmp -s "$S/orig.dict" "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    same_fp "keybindings OpenStep merge" "$fp"
+}
+
+t_keybindings_skip_cases() {
+    # a) symlink skipped
+    mkdir -p "$HOME/Library/KeyBindings"
+    printf 'target\n' >"$S/kb-target"
+    ln -s "$S/kb-target" "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install (symlink)" 0
+    contains "warns symlink" "$OUT" "is a symlink; leaving it untouched"
+    check "manifest untouched (symlink)" grep -qx "keybindings_dict untouched ;" "$HOME/$STATE_DIR_REL/manifest"
+    check "still symlink" test -L "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    uninst; expect_rc "uninstall (symlink)" 0
+    same_fp "keybindings symlink" "$fp"
+
+    # b) unparseable skipped
+    setup_sandbox "kb-unparseable"
+    mkdir -p "$HOME/Library/KeyBindings"
+    printf '{{{ not a plist at all\n' >"$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install (unparseable)" 0
+    contains "warns unparseable" "$OUT" "could not be parsed; leaving it untouched"
+    check "manifest untouched (unparseable)" grep -qx "keybindings_dict untouched ;" "$HOME/$STATE_DIR_REL/manifest"
+    eq "garbage preserved" '{{{ not a plist at all' "$(cat "$HOME/Library/KeyBindings/DefaultKeyBinding.dict")"
+    uninst; expect_rc "uninstall (unparseable)" 0
+    same_fp "keybindings unparseable" "$fp"
+
+    # c) all target keys already bound -> untouched (custom bindings preserved)
+    setup_sandbox "kb-all-present"
+    mkdir -p "$HOME/Library/KeyBindings"
+    /usr/bin/python3 -I - "$HOME/Library/KeyBindings/DefaultKeyBinding.dict" <<'PY'
+import plistlib, sys
+d = {"~" + c: "noop:" for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}
+d["~x"] = "customAction:"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(d, f, fmt=plistlib.FMT_XML, sort_keys=True)
+PY
+    cp "$HOME/Library/KeyBindings/DefaultKeyBinding.dict" "$S/orig.dict"
+    fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install (all present)" 0
+    contains "leaves custom bindings" "$OUT" "leaving custom bindings untouched"
+    check "manifest untouched (all present)" grep -qx "keybindings_dict untouched ;" "$HOME/$STATE_DIR_REL/manifest"
+    check "file unchanged" cmp -s "$S/orig.dict" "$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+    uninst; expect_rc "uninstall (all present)" 0
+    same_fp "keybindings all present" "$fp"
+}
+
+t_lock_file_residue() {
+    # Runtime lock file is removed on uninstall so SUPPORT_DIR is removed cleanly.
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install" 0
+    check "lock created by fake app" test -f "$HOME/Library/Application Support/hyprMac/hyprMac.lock"
+    uninst; expect_rc "uninstall" 0
+    check "lock removed" test ! -e "$HOME/Library/Application Support/hyprMac/hyprMac.lock"
+    check "SUPPORT_DIR removed" test ! -e "$HOME/Library/Application Support/hyprMac"
+    same_fp "runtime lock cleanup" "$fp"
+
+    # Pre-existing lock file is backed up and restored verbatim.
+    setup_sandbox "lock-preexisting"
+    mkdir -p "$HOME/Library/Application Support/hyprMac"
+    printf 'old-pid-123\n' >"$HOME/Library/Application Support/hyprMac/hyprMac.lock"
+    fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install (pre-existing lock)" 0
+    uninst; expect_rc "uninstall (pre-existing lock)" 0
+    eq "old lock restored" "old-pid-123" "$(cat "$HOME/Library/Application Support/hyprMac/hyprMac.lock")"
+    same_fp "pre-existing lock roundtrip" "$fp"
+}
+
+t_launchd_override_disabled_and_preloaded() {
+    mkdir -p "$HOME/Library/LaunchAgents"
+    cat >"$HOME/Library/LaunchAgents/$BID.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key><string>$BID</string>
+	<key>ProgramArguments</key><array><string>/bin/true</string></array>
+</dict>
+</plist>
+PLIST
+    "$LAUNCHCTL" bootstrap "gui/$UID_VAL" "$HOME/Library/LaunchAgents/$BID.plist"
+    "$LAUNCHCTL" disable "gui/$UID_VAL/$BID"
+    cp "$HOME/Library/LaunchAgents/$BID.plist" "$S/orig-agent.plist"
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install (disabled + preloaded)" 0
+    check "manifest records launchd_override disabled" grep -qx "launchd_override disabled ;" "$HOME/$STATE_DIR_REL/manifest"
+    check "manifest records launchagent_preloaded" grep -qx "launchagent_preloaded ;" "$HOME/$STATE_DIR_REL/manifest"
+    check "enabled during install" test -z "$(grep -x "$BID" "$FAKE_STATE/launchd.disabled" 2>/dev/null)"
+    check "new agent loaded" grep -qx "$BID" "$FAKE_STATE/launchd.loaded"
+    uninst; expect_rc "uninstall (disabled + preloaded)" 0
+    check "old agent plist restored" cmp -s "$S/orig-agent.plist" "$HOME/Library/LaunchAgents/$BID.plist"
+    check "old agent reloaded" grep -qx "$BID" "$FAKE_STATE/launchd.loaded"
+    check "disabled override restored" grep -qx "$BID" "$FAKE_STATE/launchd.disabled"
+    same_fp "disabled + preloaded roundtrip" "$fp"
+}
+
+t_legacy_manifest_and_snapshot_compat() {
+    local custom='{"enabled":false,"value":{"parameters":[65535,100,1179648],"type":"standard"}}'
+    local b64
+    b64="$(/usr/bin/python3 -I -c 'import base64,json,plistlib,sys; print(base64.b64encode(plistlib.dumps(json.loads(sys.argv[1]),fmt=plistlib.FMT_BINARY)).decode())' "$custom")"
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125 "$custom"
+    # Build a legacy snapshot lacking launchd-override, global ApplePressAndHoldEnabled,
+    # KeyBindings paths, hyprMac.lock, and hotkey 118..124.
+    HYPR_SANDBOX=1 "$SCRIPTS/snapshot.sh" |
+        grep -Ev '^(launchd-override |global ApplePressAndHoldEnabled |path ~/Library/KeyBindings(/DefaultKeyBinding\.dict)? |soft ls ~/Library/KeyBindings |path ~/Library/Application Support/hyprMac/hyprMac\.lock |hotkey (118|119|120|121|122|123|124) )' \
+        >"$S/legacy.snapshot"
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    # Simulate an older install: hotkeys 125/126 changed, agent created & disabled, legacy manifest.
+    mkdir -p "$HOME/$STATE_DIR_REL/backups" "$HOME/Library/LaunchAgents" "$HOME/Applications"
+    cp -R "$APP_SRC" "$HOME/Applications/hyprMac.app"
+    "$LSREGISTER" -f "$HOME/Applications/hyprMac.app"
+    cat >"$HOME/Library/LaunchAgents/$BID.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key><string>$BID</string>
+	<key>ProgramArguments</key><array><string>$HOME/Applications/hyprMac.app/Contents/MacOS/hyprMac</string></array>
+</dict>
+</plist>
+PLIST
+    "$LAUNCHCTL" bootstrap "gui/$UID_VAL" "$HOME/Library/LaunchAgents/$BID.plist"
+    "$LAUNCHCTL" disable "gui/$UID_VAL/$BID"
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125 '{"enabled":true,"value":{"parameters":[56,28,524288],"type":"standard"}}'
+    set_pref com.apple.symbolichotkeys AppleSymbolicHotKeys.126 '{"enabled":true,"value":{"parameters":[57,25,524288],"type":"standard"}}'
+    cp "$S/legacy.snapshot" "$HOME/$STATE_DIR_REL/before.snapshot"
+    cat >"$HOME/$STATE_DIR_REL/manifest" <<MAN
+hyprmac-manifest 2 ;
+dir_created support ;
+dir_created state ;
+app_installed ;
+lsregister ;
+hotkey 125 replaced $b64 ;
+hotkey 126 absent ;
+dir_created launchagents ;
+agent_plist_created ;
+tcc_reset ;
+launchagent_loaded ;
+install_complete ;
+MAN
+    # Upgrade emits the legacy hint.
+    inst; expect_rc "upgrade on legacy manifest" 0
+    contains "legacy upgrade hint" "$OUT" "predates ⌥1–⌥9 shortcut and special-character setup"
+    # Uninstall restores legacy b64 hotkey, runs legacy launchctl enable, verifies legacy snapshot.
+    : >"$FAKE_STATE/calls.log"
+    uninst; expect_rc "uninstall legacy manifest" 0
+    contains "verified against legacy snapshot" "$OUT" "rollback verified"
+    eq "125 restored from legacy b64" "$custom" "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.125)"
+    eq "126 removed" absent "$(pref com.apple.symbolichotkeys AppleSymbolicHotKeys.126)"
+    check "legacy launchctl enable ran" grep -q "^launchctl enable gui/$UID_VAL/$BID" "$FAKE_STATE/calls.log"
+    check "label enabled after legacy uninstall" test -z "$(grep -x "$BID" "$FAKE_STATE/launchd.disabled" 2>/dev/null)"
+    same_fp "legacy manifest roundtrip" "$fp"
+}
+
 # ------------------------------------------------------------------ runner --
 tap() { # name function
     case "$1" in *"$FILTER"*) ;; *) return 0 ;; esac
@@ -1126,13 +1435,13 @@ echo "TAP version 13"
 tap "1 clean install then uninstall leaves zero diff" t_clean_roundtrip
 tap "2 install twice (upgrade) then uninstall restores originals" t_upgrade
 tap "3 uninstall without install is a no-op" t_uninstall_without_install
-tap "4 hotkey 125 already bound stays untouched" t_hotkey_preexisting
+tap "4 preexisting hotkeys 118..126: replaced backed up & restored, matching untouched, absent added & removed" t_hotkey_preexisting
 tap "5 Stage Manager absent/true/false/int/float/no-domain restored exactly" t_stage_manager_values
 tap "6 failure injected at each install step rolls back to zero diff" t_failure_at_each_step
 tap "7 pre-existing ~/.config/hyprmac is preserved" t_config_preexisting
 tap "8 KEEP_CONFIG=1 keeps the config" t_keep_config
 tap "9 changed ncprefs entry removed, other apps untouched" t_ncprefs_changed_entry
-tap "10 user change to unrelated hotkey 118 survives uninstall" t_unrelated_hotkey_change
+tap "10 user changes to unrelated hotkeys 60 and 127 survive uninstall" t_unrelated_hotkey_change
 tap "11 --dry-run changes nothing (install and uninstall)" t_dry_run
 tap "12 uninstall from the in-bundle script copy without the repo" t_uninstall_from_bundle
 tap "13 sandbox guard refuses real command paths and the real HOME" t_sandbox_guard
@@ -1149,7 +1458,7 @@ tap "23 --preflight is read-only and reports the planned changes" t_preflight
 tap "24 C1 manifest paths are allowlisted; tampered/torn manifests are refused" t_c1_manifest_paths_not_trusted
 tap "25 H1 a failed undo keeps manifest, journal and backups; retry finishes" t_h1_failed_undo_keeps_state
 tap "26 H2 interrupted uninstall is journaled and resumes safely" t_h2_interrupted_uninstall_resumes
-tap "27 M4 -dict-add / defaults delete with merging import" t_m4_dict_add_and_merge_import
+tap "27 M4 merge-import hotkeys / defaults delete" t_m4_dict_add_and_merge_import
 tap "28 M9 no snapshot means exit 3 UNVERIFIED" t_m9_unverified_exit_3
 tap "29 M8 refuses root, empty HOME, HOME=/, missing HOME" t_m8_refuse_root_and_bad_home
 tap "30 sign-identity: create is idempotent, remove undoes it, non-extractable key, login keychain only" t_sign_identity_lifecycle
@@ -1166,6 +1475,13 @@ tap "40 launch-at-login disable is undone (launchctl enable) before the agent is
 tap "41 curl installer: local zip, DRY_RUN, CLI link, hyprmac --uninstall restores everything" t_curl_installer
 tap "42 curl installer refuses a zip whose checksum does not match" t_curl_installer_bad_checksum
 tap "43 hyprmac: usage, unknown flag exits 2, --reload sends SIGHUP, --update fetches install.sh" t_hyprmac_cli
+tap "44 ApplePressAndHoldEnabled: absent/true/int/false restored exactly; export -g - on absent domain" t_press_and_hold_values
+tap "45 DefaultKeyBinding.dict: XML plist merged and restored byte-for-byte" t_keybindings_xml_merge_and_restore
+tap "46 DefaultKeyBinding.dict: OpenStep ASCII with UF7xx & comment brace merged and restored byte-for-byte" t_keybindings_openstep_merge_and_restore
+tap "47 DefaultKeyBinding.dict: symlink, unparseable, and all-target-keys-present left untouched" t_keybindings_skip_cases
+tap "48 hyprMac.lock: runtime lock removed cleanly; pre-existing lock backed up and restored" t_lock_file_residue
+tap "49 pre-existing launchd_override disabled + launchagent_preloaded restored on uninstall" t_launchd_override_disabled_and_preloaded
+tap "50 legacy manifest (hotkey 125 replaced b64) and legacy snapshot compatibility" t_legacy_manifest_and_snapshot_compat
 echo "1..$N"
 if [ "$FAILED" -gt 0 ]; then
     echo "# FAILED $FAILED of $N:$FAILED_NAMES"

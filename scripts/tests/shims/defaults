@@ -13,7 +13,11 @@ for pat in filter(None, os.environ.get("FAKE_FAIL", "").split("|")):
         sys.stderr.write("defaults: injected failure (%s)\n" % pat); sys.exit(1)
 
 PREFS = os.path.join(os.environ["HOME"], "Library", "Preferences")
-def path(dom): return os.path.join(PREFS, dom + ".plist")
+def resolve_domain(dom):
+    if dom in ("-g", "-globalDomain", "NSGlobalDomain"):
+        return ".GlobalPreferences"
+    return dom
+def path(dom): return os.path.join(PREFS, resolve_domain(dom) + ".plist")
 def load(dom):
     try:
         with open(path(dom), "rb") as f: return plistlib.load(f)

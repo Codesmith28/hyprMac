@@ -17,9 +17,11 @@ usage() {
     cat <<USAGE
 usage: $(basename "$0") [--dry-run]
 
-Reverses every action recorded in $(tilde "$MANIFEST"), removes the app's
-residue (preferences, caches, saved state, notification settings) and checks
-the result against the snapshot taken before install. Exits 1 on divergence.
+Reverses every action recorded in $(tilde "$MANIFEST") (app bundle, CLI link,
+LaunchAgent, ⌥1–⌥9 shortcuts, Stage Manager, ApplePressAndHoldEnabled,
+DefaultKeyBinding.dict), removes the app's residue (preferences, caches, saved
+state, lock file, notification settings) and checks the result against the
+snapshot taken before install. Exits 1 on divergence.
 USAGE
 }
 
@@ -53,10 +55,14 @@ on_exit() {
 trap on_exit EXIT
 trap on_interrupt INT TERM HUP
 
-# The menu's "Launch at Login" toggle uses `launchctl disable`, which persists in launchd's database
-# beyond the agent plist: enable the label again before the agent is removed.
-if [ -f "$MANIFEST" ] && [ -e "$AGENT_PLIST" ]; then
-    run "$LAUNCHCTL" enable "$AGENT_TARGET" || warn "launchctl enable failed (ignored)"
+# Legacy manifests written before launchd_override was recorded: the menu's
+# "Launch at Login" toggle uses `launchctl disable`, which persists beyond the
+# agent plist, so enable it before removing the agent. New manifests record
+# launchd_override and undo_launchd_override restores the exact prior state.
+if [ -f "$MANIFEST" ] && [ -e "$AGENT_PLIST" ] && load_manifest 2>/dev/null; then
+    if ! manifest_has_prefix "launchd_override "; then
+        run "$LAUNCHCTL" enable "$AGENT_TARGET" || warn "launchctl enable failed (ignored)"
+    fi
 fi
 
 rc=0
