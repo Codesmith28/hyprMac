@@ -199,6 +199,9 @@ public final class GeometryExecutor: @unchecked Sendable {
         echo.record(ref, frame: CGRect(origin: current.origin, size: goal.size), at: now)
         echo.record(ref, frame: CGRect(origin: goal.origin, size: current.size), at: now)
 
+        echo.beginWrite(ref)
+        defer { echo.endWrite(ref) }
+
         try withEnhancedUserInterfaceOff(pid: ref.pid) {
             try ax.setSize(goal.size, of: ref)
             try ax.setPosition(goal.origin, of: ref)

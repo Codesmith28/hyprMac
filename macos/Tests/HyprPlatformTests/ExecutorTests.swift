@@ -264,6 +264,27 @@ import Testing
         #expect(!ex.echo.isEcho(w, observedFrame: target, now: now + 1.5))
     }
 
+    @Test func clampedIntermediateFrameDuringWriteIsRecognisedAsEcho() {
+        let desk = makeDesk()
+        var q = FakeWindowQuirks(); q.minSize = CGSize(width: 400, height: 0)
+        let w = desk.addWindow(pid: 100, id: 1, frame: rect(0, 25, 500, 500), quirks: q)
+        let (ex, _) = makeExecutor(desk)
+        let lock = NSLock()
+        var observed: [Bool] = []
+        desk.eventHandler = { event in
+            if case .window(let kind, _, let ref) = event, let ref, kind == .resized || kind == .moved,
+               let frame = desk.frame(of: ref) {
+                let hit = ex.echo.isEcho(ref, observedFrame: frame, now: desk.clock.now())
+                lock.lock(); observed.append(hit); lock.unlock()
+            }
+        }
+        ex.apply(revision: 1, placements: [(w, rect(0, 25, 300, 600))])
+        #expect(ex.waitUntilIdle())
+        lock.lock(); let results = observed; lock.unlock()
+        #expect(!results.isEmpty)
+        #expect(results.allSatisfy { $0 })
+    }
+
     /// Quirk 13: state for a relaunched app's old ref never leaks into the new ref.
     @Test func relaunchedWindowIsIndependent() {
         let desk = makeDesk()
@@ -323,5 +344,26 @@ import Testing
         f.record(r, frame: rect(500, 0, 100, 100), at: 5)
         #expect(!f.isEcho(r, observedFrame: rect(0, 0, 100, 100), now: 5))
         #expect(f.isEcho(r, observedFrame: rect(500, 0, 100, 100), now: 5))
+    }
+
+    @Test func inFlightWriteTreatsAnyFrameAsEchoUntilEnded() {
+        let f = EchoFilter()
+        let initialEpoch = f.writeEpoch(r)
+        f.beginWrite(r)
+        #expect(f.writeEpoch(r) != initialEpoch)
+        #expect(f.isEcho(r, observedFrame: rect(999, 999, 800, 600), now: 10))
+        #expect(!f.isEcho(WindowRef(pid: 2, windowID: 1), observedFrame: rect(999, 999, 800, 600), now: 10))
+        f.beginWrite(r)
+        f.endWrite(r)
+        #expect(f.isEcho(r, observedFrame: rect(999, 999, 800, 600), now: 10))
+        let midEpoch = f.writeEpoch(r)
+        f.endWrite(r)
+        #expect(f.writeEpoch(r) != midEpoch)
+        #expect(!f.isEcho(r, observedFrame: rect(999, 999, 800, 600), now: 10))
+        f.endWrite(r)
+        f.beginWrite(r)
+        f.forget(r)
+        #expect(!f.isEcho(r, observedFrame: rect(999, 999, 800, 600), now: 10))
+        #expect(f.writeEpoch(r) == 0)
     }
 }
