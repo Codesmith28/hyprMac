@@ -17,13 +17,15 @@ trap 'rm -rf "$tmp"' EXIT
 if [ -n "${HYPRMAC_ZIP:-}" ]; then
     zip=$HYPRMAC_ZIP
 else
-    latest=$(curl -fsSIL -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest")
+    # Some networks have one unreachable GitHub edge address; without a short connect timeout
+    # curl waits about a minute on it before trying the next one. Retries pick another address.
+    latest=$(curl -fsSIL --connect-timeout 10 --retry 3 --retry-all-errors -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest")
     ver=${latest##*/v}
     echo "Downloading hyprMac $ver"
     base="https://github.com/$repo/releases/download/v$ver/hyprMac-$ver.zip"
     zip=$tmp/hyprMac-$ver.zip
-    curl -fsSL -o "$zip" "$base"
-    curl -fsSL -o "$zip.sha256" "$base.sha256"
+    curl -fsSL --connect-timeout 10 --retry 3 --retry-all-errors -o "$zip" "$base"
+    curl -fsSL --connect-timeout 10 --retry 3 --retry-all-errors -o "$zip.sha256" "$base.sha256"
 fi
 
 if [ -f "$zip.sha256" ]; then
