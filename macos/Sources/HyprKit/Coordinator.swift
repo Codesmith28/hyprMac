@@ -240,9 +240,11 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     /// A window moved or resized without us having just written it (on `queue`).
     private func noteWindowGeometryChanged(_ window: HyprPlatform.WindowRef) {
         if dragging { dragTouched.insert(window); return } // the user is moving it; settle on mouse-up
+        let writeEpoch = executor.echo.writeEpoch(window)
         if let frame = try? deps.ax.frame(of: window),
-           executor.echo.isEcho(window, observedFrame: frame, now: deps.clock.now()) {
-            return // our own write
+           executor.echo.isEcho(window, observedFrame: frame, now: deps.clock.now())
+            || executor.echo.writeEpoch(window) != writeEpoch {
+            return // our own write (or overlapped one while reading the frame)
         }
         if let id = idByRef[window], lastStates[id] == .floating || floatOverride[id] == true {
             if let frame = try? deps.ax.frame(of: window), frame.width > 0, frame.height > 0 {

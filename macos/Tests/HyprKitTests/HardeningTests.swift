@@ -18,6 +18,7 @@ import Testing
         #expect(plans <= 4, "plans: \(plans)")
         // Proportional split of the unsatisfiable minimums; the windows sit at their minimum.
         #expect(h.frame(a)?.width == 800 && h.frame(b)?.width == 800)
+        #expect(h.c.testUncooperative().isEmpty)
         let settled = h.c.testPlanCount()
         h.settle()
         #expect(h.c.testPlanCount() == settled)
