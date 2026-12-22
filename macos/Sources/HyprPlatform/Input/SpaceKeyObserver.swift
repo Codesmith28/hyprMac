@@ -4,6 +4,8 @@ import Foundation
 /// Listens (never intercepts) for `<switch modifiers>`+1–9 (⌥1–9 by default) so the coordinator
 /// knows a native Space switch was requested.
 public protocol SpaceKeyObserving: AnyObject {
+    /// Whether the listen-only event tap is currently active.
+    var isRunning: Bool { get }
     /// (Re-)starts listening for exactly `modifiers` + a digit. Returns false when the tap
     /// couldn't be created (no Input Monitoring permission).
     @discardableResult
@@ -42,6 +44,8 @@ public final class SpaceKeyObserver: SpaceKeyObserving {
     private var source: CFRunLoopSource?
     fileprivate var onSwitch: ((Int) -> Void)?
     fileprivate var modifiers: CGEventFlags = .maskAlternate
+
+    public var isRunning: Bool { tap != nil }
 
     public init() {}
 

@@ -472,13 +472,14 @@ do_upgrade() {
     if [ "$keep_tcc" = 1 ] && ! is_dry && bundle_signed_with "$APP_DEST" "$sid"; then
         step upgrade_tcc "keeping the Accessibility grant (same signing identity as the installed build)"
     else
-        # Ad-hoc signing: macOS ties the Accessibility grant to the old build's code hash, so the
-        # toggle in System Settings still looks "on" but no longer applies. Reset it so the new
-        # build gets a clean prompt (the manifest's tcc_reset from the first install still covers
-        # uninstall).
+        # Ad-hoc signing: macOS ties Accessibility and Input Monitoring grants to the old build's
+        # code hash, so the toggles in System Settings still look "on" but no longer apply. Reset
+        # them so the new build gets clean entries (the manifest's tcc_reset from the first install
+        # still covers uninstall).
         keep_tcc=0
-        step upgrade_tcc "resetting Accessibility for the new build (re-enable it when asked)"
+        step upgrade_tcc "resetting Accessibility & Input Monitoring for the new build (re-enable them when asked)"
         run "$TCCUTIL" reset Accessibility "$BUNDLE_ID" || warn "tccutil reset failed (continuing)"
+        run "$TCCUTIL" reset ListenEvent "$BUNDLE_ID" || warn "tccutil reset ListenEvent failed (continuing)"
     fi
     if manifest_has "launchagent_loaded" && [ -f "$AGENT_PLIST" ]; then
         step upgrade_agent "reloading the LaunchAgent"

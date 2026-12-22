@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     private let login = LoginItem()
     /// Set when tiling starts after a permission wait: shows a one-time "Tiling started" OSD.
     private var announceStart = false
+    /// Set once the user opens Input Monitoring in this process; macOS caches ListenEvent per process until relaunch.
+    private var requestedInputMonitoring = false
     private lazy var cheatsheet = CheatsheetController(
         entries: { [weak self] in CheatsheetCatalog.entries(for: self?.cheatsheetBindings ?? .defaults) },
         extras: { [weak self] in CheatsheetCatalog.extras(for: self?.cheatsheetBindings ?? .defaults) })
@@ -111,8 +113,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     func menuNeedsUpdate(_ menu: NSMenu) { refreshMenu() }
 
     private func refreshMenu() {
+        let spaceKeysRunning = controller?.isSpaceKeyObserverRunning ?? false
+        if CGPreflightListenEventAccess(), !spaceKeysRunning {
+            controller?.retrySpaceKeyObserver()
+        }
         statusMenu.update(controllerPaused: controller?.isPaused, osdEnabled: osdEnabled, login: login,
-                          snapshot: SystemSnapshot.current(keys: keyBindings))
+                          snapshot: SystemSnapshot.current(keys: keyBindings,
+                                                           spaceKeyObserverRunning: spaceKeysRunning,
+                                                           inputMonitoringRequested: requestedInputMonitoring))
     }
 
     private var configURL: URL { options.configPath.map { URL(fileURLWithPath: $0) } ?? ConfigStore.defaultPath }
@@ -162,7 +170,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     static let logCommand = "log stream --level info --predicate 'subsystem == \"dev.codesmith28.hyprmac\"'"
 
     @objc func grantInputMonitoring() {
+        requestedInputMonitoring = true
         _ = CGRequestListenEventAccess()
+        refreshMenu()
         perform(.inputMonitoring)
     }
 
@@ -170,9 +180,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
         guard let raw = sender.representedObject as? String,
               let action = NotificationAction(rawValue: raw) else { return }
         if action == .inputMonitoring {
+            requestedInputMonitoring = true
             _ = CGRequestListenEventAccess()
+            refreshMenu()
         }
         perform(action)
+    }
+
+    /// Relaunches the app bundle after this process exits (so `SingleInstanceLock` is released first).
+    /// Needed because macOS caches Input Monitoring (`ListenEvent`) for the lifetime of a process.
+    @objc func relaunchApp() {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let bundlePath = Bundle.main.bundleURL.path
+        guard bundlePath.hasSuffix(".app") else {
+            log.error("relaunch unavailable for non-bundle path: \(bundlePath, privacy: .public)")
+            return
+        }
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/sh")
+        proc.arguments = [
+            "-c",
+            "i=0; while kill -0 \"$1\" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; /usr/bin/open \"$2\"",
+            "sh",
+            String(pid),
+            bundlePath,
+        ]
+        do {
+            try proc.run()
+            NSApp.terminate(nil)
+        } catch {
+            log.error("relaunch failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     @objc func revealConfig() {

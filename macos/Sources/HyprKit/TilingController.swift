@@ -5,6 +5,8 @@ import HyprPlatform
 public protocol TilingController: AnyObject {
     var isPaused: Bool { get }
     var osdPopup: Bool { get }
+    /// Whether the Input Monitoring event tap for native Desktop switch keys is active.
+    var isSpaceKeyObserverRunning: Bool { get }
     /// The live shortcuts (from the loaded config).
     var keyBindings: KeyBindings { get }
     var delegate: TilingControllerDelegate? { get set }
@@ -17,6 +19,8 @@ public protocol TilingController: AnyObject {
     /// Flips the focused tile's split between side by side and stacked (`keys.rotate_split`, menu).
     func rotateFocusedSplit()
     func reloadConfig()
+    /// Re-attempts starting the native Desktop switch key observer (e.g. after Input Monitoring becomes available).
+    func retrySpaceKeyObserver()
 }
 
 /// The target floating state when a window's state is toggled.

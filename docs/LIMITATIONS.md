@@ -78,11 +78,11 @@ Such windows are tiled, or float if they're borderless or non-resizable. They do
 ## Accessibility permission resets on reinstall
 By default hyprMac is **ad-hoc signed** (no Developer ID). macOS ties the Accessibility grant to the exact signature, and that changes with every build.
 - A **fresh** `make install` resets the entry and opens the settings pane. Grant it once.
-- **Upgrading** resets the entry again, because the new build no longer matches the old grant. Grant it again when System Settings opens.
+- **Upgrading** resets Accessibility and Input Monitoring again, because the new ad-hoc build no longer matches the old grants. Re-enable them when prompted (and relaunch after granting Input Monitoring).
 - **Opt-in fix:** `make sign-identity` creates a self-signed code-signing certificate, "hyprMac Local Signing", in your **login keychain** (the key is not exportable). While it exists, `make app` and `make install` sign with it. Its signature is the same on every build, so after one more grant the permission survives upgrades. If hyprMac is already installed, run `make update` afterwards.
 - The certificate isn't trusted by macOS and only gives the app a stable identity. macOS may ask for your login password the first time `codesign` uses the key: choose Always Allow.
 - `make sign-identity-remove` deletes it. `make uninstall` removes it only if it was created while hyprMac was installed. One that existed before install stays. Deleting and recreating the certificate changes the identity, so you grant Accessibility once more.
-- **Input Monitoring** powers the "Desktop N doesn't exist" notice. Install doesn't ask for it. Without it, switching and throwing still work. The log says `space key observer unavailable`.
+- **Input Monitoring** powers the Desktop-switch OSD (`⌥1–⌥9`) and the "Desktop N doesn't exist" notice. Install doesn't ask for it, and macOS caches the grant per process so hyprMac must relaunch after you enable it. Without it, switching and throwing still work. The log says `space key observer unavailable`.
 
 ## Hotkeys already taken by another app
 ⌥⇧1–9 are registered with the Carbon hotkey API. macOS only rejects a duplicate **within the same app**. If another app or a macOS shortcut already uses ⌥⇧N, hyprMac's registration still succeeds, and macOS picks whoever gets the key. hyprMac can't detect that clash. If a throw does nothing, look for another app or a System Settings shortcut using ⌥⇧1–9.

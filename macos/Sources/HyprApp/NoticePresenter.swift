@@ -65,6 +65,10 @@ struct NoticePresenter {
 
     /// Confirmations with no notification fallback: silent when OSD popups are off.
     private func showOSD(_ show: (OSDNotifier) -> Void) {
-        if osdEnabled() { show(osd) }
+        guard osdEnabled() else {
+            log.info("osd suppressed because osdEnabled=false")
+            return
+        }
+        show(osd)
     }
 }

@@ -62,6 +62,11 @@ struct MenuLogicTests {
                                               switchShortcutMatches: false)
         #expect(Diagnostics.rows(unpopulatedFalse)[4] ==
                 DiagnosticRow(title: "Set Desktop shortcuts (⌥1–⌥9)", ok: false, action: .keyboardShortcuts))
+
+        let requested = SystemSnapshot(accessibility: true, inputMonitoring: false, stageManagerOff: true,
+                                       switchShortcutMatches: true, inputMonitoringRequested: true)
+        #expect(Diagnostics.rows(requested)[1] ==
+                DiagnosticRow(title: "Input Monitoring (relaunch to apply)", ok: false, action: .inputMonitoring))
     }
 
     @Test func formatDigitRangesCompactsMissingDigits() {
@@ -90,7 +95,10 @@ struct MenuLogicTests {
             9: KeyModifiers.option.cgFlags,
         ])
         let state = StubSystemState(stageManager: true, separateSpaces: false)
-        let snap = SystemSnapshot.current(keys: .defaults, systemState: state, native: native)
+        let snap = SystemSnapshot.current(keys: .defaults, systemState: state, native: native,
+                                          spaceKeyObserverRunning: true, inputMonitoringRequested: true)
+        #expect(snap.inputMonitoring == true)
+        #expect(snap.inputMonitoringRequested == true)
         #expect(snap.stageManagerOff == false)
         #expect(snap.displaysHaveSeparateSpaces == false)
         #expect(snap.switchShortcutMatches == true)

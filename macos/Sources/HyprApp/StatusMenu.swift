@@ -88,6 +88,13 @@ final class StatusMenu {
             statusSubmenu.addItem(item)
         }
         grantInputItem.isHidden = snapshot.inputMonitoring
+        if snapshot.inputMonitoringRequested {
+            grantInputItem.title = "Relaunch hyprMac for Input Monitoring"
+            grantInputItem.action = #selector(AppDelegate.relaunchApp)
+        } else {
+            grantInputItem.title = "Grant Input Monitoring…"
+            grantInputItem.action = #selector(AppDelegate.grantInputMonitoring)
+        }
     }
 
     private func setIcon(_ symbol: String) {

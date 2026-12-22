@@ -50,6 +50,7 @@ public final class FakeSpaceKeyObserver: SpaceKeyObserving {
     /// The modifiers of the last `start` (what the tap filters for).
     public private(set) var modifiers: CGEventFlags = .maskAlternate
     public private(set) var startCount = 0
+    public var isRunning: Bool { onSwitch != nil }
     public init() {}
     @discardableResult
     public func start(modifiers: CGEventFlags, onSwitch: @escaping (Int) -> Void) -> Bool {

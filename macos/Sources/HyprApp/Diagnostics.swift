@@ -12,23 +12,27 @@ struct SystemSnapshot: Equatable {
     var displaysHaveSeparateSpaces: Bool = true
     var missingSwitchDigits: [Int] = []
     var switchModifiers: KeyModifiers = .option
+    var inputMonitoringRequested: Bool = false
 
     /// Live values. Reuses the platform's system-state and native-shortcut readers.
     static func current(keys: KeyBindings,
                         systemState: SystemStateQuery = SystemStateReader(),
-                        native: NativeSwitchShortcuts = SystemNativeSwitchShortcuts()) -> SystemSnapshot {
+                        native: NativeSwitchShortcuts = SystemNativeSwitchShortcuts(),
+                        spaceKeyObserverRunning: Bool = false,
+                        inputMonitoringRequested: Bool = false) -> SystemSnapshot {
         let enabled = native.enabledModifiers()
         let targetFlags = keys.switchModifiers.cgFlags
         let missing = keys.switchModifiers.isEmpty
             ? []
             : (1...9).filter { enabled[$0] != targetFlags }
         return SystemSnapshot(accessibility: AXIsProcessTrusted(),
-                              inputMonitoring: CGPreflightListenEventAccess(),
+                              inputMonitoring: CGPreflightListenEventAccess() || spaceKeyObserverRunning,
                               stageManagerOff: !systemState.isStageManagerEnabled,
                               switchShortcutMatches: enabled.values.contains(targetFlags),
                               displaysHaveSeparateSpaces: systemState.displaysHaveSeparateSpaces,
                               missingSwitchDigits: missing,
-                              switchModifiers: keys.switchModifiers)
+                              switchModifiers: keys.switchModifiers,
+                              inputMonitoringRequested: inputMonitoringRequested)
     }
 }
 
@@ -53,9 +57,12 @@ struct DiagnosticRow: Equatable {
 
 enum Diagnostics {
     static func rows(_ s: SystemSnapshot) -> [DiagnosticRow] {
-        [
+        let inputTitle = !s.inputMonitoring && s.inputMonitoringRequested
+            ? "Input Monitoring (relaunch to apply)"
+            : "Input Monitoring"
+        return [
             DiagnosticRow(title: "Accessibility", ok: s.accessibility, action: .accessibility),
-            DiagnosticRow(title: "Input Monitoring", ok: s.inputMonitoring, action: .inputMonitoring),
+            DiagnosticRow(title: inputTitle, ok: s.inputMonitoring, action: .inputMonitoring),
             DiagnosticRow(title: "Stage Manager off", ok: s.stageManagerOff, action: .stageManager),
             DiagnosticRow(title: "Displays have separate Spaces", ok: s.displaysHaveSeparateSpaces, action: .separateSpaces),
             switchShortcutRow(s),
