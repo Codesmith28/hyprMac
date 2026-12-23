@@ -77,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
         c.delegate = self
         controller = c
         c.start()
+        if options.eventLogPath == nil {
+            SpaceCreator.ensureMinimumDesktops()
+        }
         if settings.paused { c.setPaused(true, reason: "user") }
         services?.stop()
         services = BackgroundServices(controller: c, configPath: configPath)

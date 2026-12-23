@@ -80,7 +80,7 @@ The config is `~/.config/hyprmac/init.lua`. Every key is optional, and with no f
 ```lua
 config = {
     gaps = {
-        inner = 3,   -- points between adjacent windows      (0 – 200)
+        inner = 6,   -- points between adjacent windows      (0 – 200)
         outer = 6,   -- points between windows and the edges (0 – 200)
     },
     split_ratio = 0.5, -- share of a split given to the existing window (0.1 – 0.9)

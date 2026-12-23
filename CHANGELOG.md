@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.3.5] - 2026-12-23
+
+### 🚀 Added
+- ⚙️ **CLI `--config` Flag**: Added `hyprmac --config` to open `~/.config/hyprmac/init.lua` in the macOS default text editor (`open -t`), failing with an error if the file does not exist.
+- 🖥️ **Default Multiple Desktops**: Added `SpaceCreator` (best-effort Mission Control + Dock Accessibility helper) to ensure 5 user desktops exist when hyprMac starts.
+
+### 🔄 Changed
+- 📐 **Default Gaps**: Updated default gaps to `inner = 6, outer = 6` across core defaults, config template, and documentation.
+
+---
+
 ## [0.3.4] - 2026-12-21
 
 ### 🐛 Fixed

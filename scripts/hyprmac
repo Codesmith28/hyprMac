@@ -1,5 +1,5 @@
 #!/bin/sh
-# hyprmac: update, uninstall or reload hyprMac. The installer links it into ~/.local/bin.
+# hyprmac: update, uninstall, reload or edit hyprMac config. The installer links it into ~/.local/bin.
 set -eu
 
 usage() {
@@ -7,6 +7,7 @@ usage() {
 usage: hyprmac --update      install the latest release
        hyprmac --uninstall   remove hyprMac and undo what it changed
        hyprmac --reload      reload ~/.config/hyprmac/init.lua
+       hyprmac --config      open ~/.config/hyprmac/init.lua in the default editor
        hyprmac -h, --help    show this help
 USAGE
 }
@@ -24,6 +25,14 @@ case "${1:-} $#" in
         ;;
     "--reload 1")
         pkill -HUP -x hyprMac || { echo "hyprMac isn't running." >&2; exit 1; }
+        ;;
+    "--config 1")
+        config="$HOME/.config/hyprmac/init.lua"
+        if [ ! -f "$config" ]; then
+            echo "No config file at $config" >&2
+            exit 1
+        fi
+        open -t "$config"
         ;;
     " 0" | "-h 1" | "--help 1")
         usage
