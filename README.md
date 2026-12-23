@@ -31,10 +31,13 @@ Hacking on it? `make dev` does a debug build, installs and reloads in a few seco
 Every change the installer makes is recorded and can be undone. See [what install changes](docs/USAGE.md#install-and-uninstall). Add `DRY_RUN=1` to only print what would happen. Upgrading an older install keeps its original backups; if it predates the ⌥1–⌥9 shortcut and special-character setup, the installer prints a note to reinstall cleanly (`make uninstall && make install`).
 
 ## The `hyprmac` command
-```sh
-hyprmac --update      # install the latest release
-hyprmac --uninstall   # remove hyprMac and undo what the install changed
-hyprmac --reload      # reload ~/.config/hyprmac/init.lua
+```
+hyprmac --help
+usage: hyprmac --update      install the latest release
+       hyprmac --uninstall   remove hyprMac and undo what it changed
+       hyprmac --reload      reload ~/.config/hyprmac/init.lua
+       hyprmac --config      open ~/.config/hyprmac/init.lua in the default editor
+       hyprmac -h, --help    show this help
 ```
 
 It lives in `~/.local/bin`. If that isn't on your `PATH`, the installer tells you.
