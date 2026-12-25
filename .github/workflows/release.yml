@@ -10,7 +10,8 @@ name: Release
 #     without touching it, which is how you recover when the macOS runner is never acquired
 #     (the job then fails before the first step) or when a release was deleted. Re-running a
 #     finished run also works but only for its failed jobs; the dispatch path always rebuilds.
-# Tests are not repeated here: CI already ran them on the PR and on the merge commit on main.
+# The build job runs the core and Swift tests first: a tag can be pushed or dispatched without CI
+# having passed on it.
 # Only the checks and the build that need macOS run on a macOS runner (10x minutes).
 on:
   push:
@@ -126,6 +127,9 @@ jobs:
       - name: Release notes from CHANGELOG.md
         run: scripts/release/notes.sh "$VERSION" --sha256 pending >/dev/null
 
+      - name: make core-test swift-test
+        run: make core-test swift-test
+
       - name: Build (ad-hoc signed)
         env:
           SIGN_ADHOC: "1"
@@ -157,7 +161,7 @@ jobs:
           else
             gh release create "$TAG" \
               "dist/hyprMac-$VERSION.zip" "dist/hyprMac-$VERSION.zip.sha256" \
-              --title "hyprMac $VERSION" --notes-file dist/notes.md $PRE
+              --title "hyprMac $VERSION" --notes-file dist/notes.md --latest=false $PRE
           fi
 
       - name: Mark the newest version as latest

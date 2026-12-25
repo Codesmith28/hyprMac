@@ -4,6 +4,10 @@ import HyprPlatform
 /// What the app shell needs from the tiling machinery. Implemented by `Coordinator`.
 public protocol TilingController: AnyObject {
     var isPaused: Bool { get }
+    /// Why tiling is paused; nil while it runs. `.user` wins when both apply.
+    var pauseReason: PauseReason? { get }
+    /// The focused window as of the last layout pass, for the menu. Never waits for the coordinator.
+    var focusedWindow: FocusedWindowStatus? { get }
     var osdPopup: Bool { get }
     /// Whether the Input Monitoring event tap for native Desktop switch keys is active.
     var isSpaceKeyObserverRunning: Bool { get }
@@ -19,8 +23,35 @@ public protocol TilingController: AnyObject {
     /// Flips the focused tile's split between side by side and stacked (`keys.rotate_split`, menu).
     func rotateFocusedSplit()
     func reloadConfig()
+    /// Forgets every remembered floating / tiled choice and window frame.
+    func forgetSavedWindowStates()
     /// Re-attempts starting the native Desktop switch key observer (e.g. after Input Monitoring becomes available).
     func retrySpaceKeyObserver()
+}
+
+public enum PauseReason: String, Equatable, Sendable {
+    case user
+    case stageManager
+}
+
+/// Why a window floats, for the menu.
+public enum FloatReason: Equatable, Sendable {
+    /// ⌥⇧F, or a choice remembered from an earlier window of the app.
+    case user
+    case small
+    case appRule
+    case titleRule
+    /// It kept moving away from its tile.
+    case fights
+    /// Dialogs, panels, windows that can't be resized.
+    case notTileable
+}
+
+public struct FocusedWindowStatus: Equatable, Sendable {
+    public var app: String?
+    /// nil when the window is tiled.
+    public var floating: FloatReason?
+    public init(app: String?, floating: FloatReason?) { self.app = app; self.floating = floating }
 }
 
 /// The target floating state when a window's state is toggled.
@@ -54,6 +85,9 @@ public enum TilingNotice: Equatable {
     case spaceSwitched(toSpace: Int)
     /// Focused window thrown to Desktop / Workspace N.
     case windowThrown(app: String?, fromSpace: Int?, toSpace: Int)
+    /// The whole Desktop moved from one position to another.
+    case desktopMoved(from: Int, to: Int)
+    case desktopMoveFailed(requested: Int, reason: String)
 }
 
 public protocol TilingControllerDelegate: AnyObject {

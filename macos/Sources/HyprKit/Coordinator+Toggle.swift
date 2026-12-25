@@ -56,7 +56,6 @@ extension Coordinator {
     /// automatic (fight / rule / size) decisions.
     func resolveFloatOverride(id: UInt64, platform: WindowState, frame: CGRect,
                               current: Engine.TileState) -> Engine.TileState {
-        restoreSavedStateIfNeeded(id: id, platform: platform, frame: frame)
         if platform == .tiled || platform == .floating {
             if firstSeenFrame[id] == nil, frame.width > 0, frame.height > 0, Self.sanitized(frame) != .zero {
                 firstSeenFrame[id] = frame

@@ -34,6 +34,11 @@ public final class PlatformEvents {
         app.activationPolicy == .regular && (ownBundleID == nil || app.bundleID != ownBundleID)
     }
 
+    /// An app that wasn't ready, or not yet `.regular`, at launch gets another try.
+    func observeIfNeeded(pid: pid_t) {
+        if let app = apps.application(pid: pid), shouldObserve(app) { hub.observe(pid: pid) }
+    }
+
     /// Call on the main thread.
     public func start() {
         for app in apps.runningApplications() where shouldObserve(app) { hub.observe(pid: app.pid) }
@@ -62,10 +67,10 @@ public final class PlatformEvents {
             if let p = pid(n) { me.deliver(.appHidden(p)) }
         }
         observe(NSWorkspace.didUnhideApplicationNotification) { me, n in
-            if let p = pid(n) { me.deliver(.appShown(p)) }
+            if let p = pid(n) { me.observeIfNeeded(pid: p); me.deliver(.appShown(p)) }
         }
         observe(NSWorkspace.didActivateApplicationNotification) { me, n in
-            if let p = pid(n) { me.deliver(.appActivated(p)) }
+            if let p = pid(n) { me.observeIfNeeded(pid: p); me.deliver(.appActivated(p)) }
         }
         observe(NSWorkspace.activeSpaceDidChangeNotification) { me, _ in
             me.hub.rewatchAll() // windows on the new Space weren't listed at registration

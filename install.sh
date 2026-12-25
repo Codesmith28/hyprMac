@@ -9,6 +9,12 @@
 #   HYPRMAC_ZIP=file.zip  use a local zip (and file.zip.sha256, if there is one) instead of downloading
 set -eu
 
+# Releases are arm64 only. A Rosetta shell reports x86_64 on Apple silicon, so ask the hardware too.
+if [ "$(uname -m)" != arm64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
+    echo "The hyprMac release is built for Apple silicon only; nothing was changed." >&2
+    exit 1
+fi
+
 repo=Codesmith28/hyprMac
 dry=${DRY_RUN:-0}
 tmp=$(mktemp -d)

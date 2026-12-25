@@ -3,8 +3,9 @@ import Foundation
 
 /// Ensures only a single instance of hyprMac runs per user session.
 ///
-/// Combines LaunchServices (`NSRunningApplication`) with an atomic kernel file lock (`flock`)
-/// to protect against simultaneous startup race conditions (e.g. LaunchAgent + Login Items on login).
+/// An atomic kernel file lock (`flock`) decides, so that two simultaneous starts (LaunchAgent +
+/// Login Items) can't both exit. LaunchServices (`NSRunningApplication`) only names the winner,
+/// and stands in when the lock file can't be opened.
 public final class SingleInstanceLock: @unchecked Sendable {
     public enum LockResult: Equatable, Sendable {
         case acquired
@@ -17,6 +18,7 @@ public final class SingleInstanceLock: @unchecked Sendable {
 
     public let lockPath: String
     public let bundleID: String
+    private let otherInstance: (String) -> pid_t?
     private var fileDescriptor: Int32 = -1
     private let lock = NSLock()
 
@@ -29,7 +31,15 @@ public final class SingleInstanceLock: @unchecked Sendable {
         Bundle.main.bundleIdentifier ?? "dev.codesmith28.hyprmac"
     }
 
-    public init(lockPath: String = defaultLockPath, bundleID: String = defaultBundleID) {
+    public static func runningInstance(bundleID: String) -> pid_t? {
+        let me = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .first { $0.processIdentifier != me && !$0.isTerminated }?.processIdentifier
+    }
+
+    public init(lockPath: String = defaultLockPath, bundleID: String = defaultBundleID,
+                otherInstance: @escaping (String) -> pid_t? = SingleInstanceLock.runningInstance) {
+        self.otherInstance = otherInstance
         self.lockPath = lockPath
         self.bundleID = bundleID
     }
@@ -48,14 +58,7 @@ public final class SingleInstanceLock: @unchecked Sendable {
 
         let currentPID = ProcessInfo.processInfo.processIdentifier
 
-        // 1. Check LaunchServices for an already running instance of our bundle.
-        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-            .filter { $0.processIdentifier != currentPID && !$0.isTerminated }
-        if let existing = others.first {
-            return .alreadyRunning(pid: existing.processIdentifier)
-        }
-
-        // 2. Ensure lockfile directory exists.
+        // 1. Ensure lockfile directory exists.
         let dir = (lockPath as NSString).deletingLastPathComponent
         do {
             try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -63,16 +66,15 @@ public final class SingleInstanceLock: @unchecked Sendable {
             return .cannotCreateLockDirectory(error.localizedDescription)
         }
 
-        // 3. Atomic kernel file lock to prevent simultaneous startup race conditions.
+        // 2. Atomic kernel file lock to prevent simultaneous startup race conditions.
         let fd = open(lockPath, O_CREAT | O_RDWR, 0o600)
         guard fd >= 0 else {
-            // If the lockfile cannot be opened, LaunchServices check was already clean.
-            return .acquired
+            return otherInstance(bundleID).map { LockResult.alreadyRunning(pid: $0) } ?? .acquired
         }
 
         if flock(fd, LOCK_EX | LOCK_NB) != 0 {
             close(fd)
-            return .lockHeldByOtherProcess
+            return otherInstance(bundleID).map { LockResult.alreadyRunning(pid: $0) } ?? .lockHeldByOtherProcess
         }
 
         fileDescriptor = fd

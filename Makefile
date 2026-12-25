@@ -55,8 +55,8 @@ $(TEST_BIN): $(TEST_OBJS) $(LIB)
 -include $(CORE_OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
 .PHONY: core core-test test-asan
-core: $(LIB)                                   ## build libhyprcore.a (C++ core + Lua)
-core-test: $(TEST_BIN)                         ## run C++ core + config tests
+core: $(LIB)
+core-test: $(TEST_BIN)
 	$(TEST_BIN) $(TEST_ARGS)
 test-asan:                                     ## run core tests under ASan/UBSan
 	$(MAKE) MODE=asan core-test
@@ -70,5 +70,5 @@ build: core app                                ## build everything (core + hyprM
 test: core-test swift-test scripts-test        ## all tests that need no permissions
 clean:                                         ## remove build products (never touches the system)
 	rm -rf $(BUILD) macos/.build
-help:
-	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | sort | column -t -s $$'\t'
+help:                                          ## list these targets
+	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | sort | column -t -s $$'\t'

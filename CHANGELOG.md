@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.3.6] - 2026-12-25
+
+### 🚀 Added
+- ↕️ **Move a Desktop**: `⌃⌥⇧1–9` (`keys.move_desktop`) moves the current Desktop to that position (macOS 27 or later).
+- 🖥️ **Across Displays**: Focus and move shortcuts continue to the neighbouring display.
+- 🩺 **`hyprmac --doctor`**: Prints a diagnostics report; the menu's **Copy Diagnostics** copies it. `--version` and `--check-config` work too.
+- 📋 **Menu Details**: Shows why tiling is paused and how the focused window is managed, plus **Forget Saved Window States**.
+
+### 🔄 Changed
+- 🚚 **Throwing**: The Dock carries the window, with the titlebar drag as fallback, so windows without a titlebar can be thrown.
+- 🔢 **Desktop Numbers**: Numbered across all displays, like macOS's own shortcuts.
+- 📦 **Updates**: The new copy is checked before the old one is replaced, and an up-to-date install is left alone.
+- 🧰 **Make Targets**: Fewer commands; `make sign-identity REMOVE=1` replaces `sign-identity-remove`.
+- 🖱️ **Desktop Setup**: Desktops are created on a fresh install only, and the helper now looks where macOS 27 keeps Mission Control.
+- 🍎 **Prebuilt App**: Apple silicon only.
+- 🔲 **Menu Bar Icon**: Larger, to match the icons around it.
+
+### 🐛 Fixed
+- ⏸️ **Pause**: Nothing moves while paused, and a failed permission check shows in the menu.
+- 🪟 **Saved States**: Only your own float and tile choices are remembered.
+- 🔍 **Zoom**: Dragging or resizing a zoomed window snaps it back.
+- ⚔️ **False Fights**: Throws, fullscreen exits and size-limited windows no longer get windows floated.
+- 🔄 **Config Reload**: Saving reloads for in-place saves and a symlinked `init.lua` too.
+- ⌨️ **Shortcut Checks**: Duplicate and clashing chords are config errors, and shortcuts macOS refuses are listed by name.
+- 💬 **Failed Throws**: Always say why.
+- 🏁 **Start-up**: The first layout no longer races with the rest of start-up.
+- 👀 **Missed Apps**: Apps that were not ready at launch are picked up when you switch to them.
+- 🛡️ **Config Hangs**: A runaway `init.lua` can no longer freeze the app.
+- 🧹 **Install & Uninstall**: Fixes for shared folders and for Launch at Login turned off.
+
+### 🧹 Maintenance
+- 🧪 **Release Gate**: Tests run before a release is built, with new real-Mac scenarios.
+
+---
+
 ## [0.3.5] - 2026-12-23
 
 ### 🚀 Added

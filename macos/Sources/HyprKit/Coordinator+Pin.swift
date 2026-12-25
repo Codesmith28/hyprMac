@@ -62,7 +62,7 @@ extension Coordinator {
         let now = deps.clock.now()
         guard pins.isFresh(ref, now: now) else { return }
         guard state == .tiled, platform == .tiled else { pins.handled.insert(ref); return } // never moved, ever
-        guard let target = deps.spaces.userSpace(index: n, display: display) else {
+        guard let target = deps.spaces.desktop(n, displays: deps.displays.displays().map(\.id)) else {
             pins.handled.insert(ref)
             logPin(ref, n, "noSuchSpace")
             return
@@ -95,6 +95,7 @@ extension Coordinator {
                     notify(.windowThrown(app: appDisplayName(for: ref), fromSpace: nil, toSpace: n))
                 }
                 scheduleReconcile(after: 0.03)
+                drainPendingThrow()
             }
         }
     }

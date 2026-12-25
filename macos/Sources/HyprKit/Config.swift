@@ -77,6 +77,8 @@ public struct Config: Equatable {
 
         // Defensive programming: prefix is hardcoded in the binary to Option + Shift for native macOS safety.
         keys.prefix = [.option, .shift]
+        // The core leaves it out when its default clashes with a shortcut the config already uses.
+        keys.moveDesktopModifiers = k["move_desktop"].flatMap(KeyModifiers.init(parsing:)) ?? []
         if let cwStr = k["center_window"], let cw = KeySpec(parsing: cwStr) {
             keys.centerWindow = cw
         }
@@ -156,7 +158,10 @@ public final class ConfigStore {
     }
 
     public let path: URL
-    public private(set) var current: Config = .defaults
+    /// Read from the main thread while the coordinator queue reloads.
+    public var current: Config { lock.lock(); defer { lock.unlock() }; return stored }
+    private let lock = NSLock()
+    private var stored: Config = .defaults
 
     public static var defaultPath: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -190,8 +195,8 @@ public final class ConfigStore {
         loaded.rules = extras.rules
         loaded.osdPopup = extras.osdPopup
         loaded.applyV3Options(json: String(cString: json))
-        current = loaded
-        return .loaded(current)
+        lock.lock(); stored = loaded; lock.unlock()
+        return .loaded(loaded)
     }
 
     /// Creates the config file from the bundled example if it doesn't exist. Returns its URL.

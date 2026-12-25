@@ -180,6 +180,23 @@ final class EventBox: @unchecked Sendable {
         #expect(events.hub.observedPids.isEmpty)
     }
 
+    @Test func appThatBecomesRegularLaterIsObservedOnActivation() {
+        let desk = makeDesk()
+        desk.addApp(pid: 200, bundleID: "com.example.late", policy: .accessory)
+        let reg = FakeAXObserverRegistrar(), sched = FakeDelayScheduler()
+        let events = PlatformEvents(queue: DispatchQueue(label: "test.events.late"), registrar: reg,
+                                    scheduler: sched, apps: desk.apps, mouse: FakeMouseMonitor()) { _ in }
+        events.observeIfNeeded(pid: 200)
+        sched.runAll()
+        #expect(events.hub.observedPids.isEmpty)
+        desk.addApp(pid: 200, bundleID: "com.example.late")
+        events.observeIfNeeded(pid: 200)
+        events.observeIfNeeded(pid: 200)
+        sched.runAll()
+        #expect(events.hub.observedPids == [200])
+        #expect(reg.attempts == [200])
+    }
+
     @Test func fakeDesktopEmitsEventsForMutations() {
         let desk = makeDesk(spaces: 2)
         let box = EventBox()

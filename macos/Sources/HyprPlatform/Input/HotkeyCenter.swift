@@ -15,6 +15,10 @@ public protocol ThrowHotkeys: AnyObject {
     var onMoveDirection: ((Direction) -> Void)? { get set }
     /// An unbound-by-default action fired (resize, equalize, rotate, zoom, display move, pause). Set before `start`.
     var onAction: ((KeyAction) -> Void)? { get set }
+    /// `moveDesktopModifiers` + 1–9: move the current Desktop to position N. Set before `start`.
+    var onMoveDesktop: ((Int) -> Void)? { get set }
+    /// Every other shortcut that could not be registered, as shown to the user ("focus_left ⌥⇧H").
+    var failedShortcuts: [String] { get }
     /// True when the toggle-float shortcut could not be registered (taken by another app).
     var toggleFloatFailed: Bool { get }
     /// (Re-)registers the hotkeys for `bindings`, dropping the previous registrations first;
@@ -45,6 +49,8 @@ public final class HotkeyCenter: ThrowHotkeys {
     public var onFocusDirection: ((Direction) -> Void)?
     public var onMoveDirection: ((Direction) -> Void)?
     public var onAction: ((KeyAction) -> Void)?
+    public var onMoveDesktop: ((Int) -> Void)?
+    public private(set) var failedShortcuts: [String] = []
     public private(set) var toggleFloatFailed = false
     public private(set) var currentBindings: KeyBindings?
 
@@ -61,6 +67,9 @@ public final class HotkeyCenter: ThrowHotkeys {
 
     /// Base ID for the unbound-by-default actions (`KeyAction.allCases` order).
     public static let actionBaseID: UInt32 = 250
+
+    /// Base ID for "move this Desktop to position N" (id = base + N).
+    public static let moveDesktopBaseID: UInt32 = 300
 
     public static func hotkeyID(for action: KeyAction) -> UInt32 {
         actionBaseID + UInt32(KeyAction.allCases.firstIndex(of: action) ?? 0)
@@ -97,6 +106,12 @@ public final class HotkeyCenter: ThrowHotkeys {
         for c in namedChords(for: bindings) where !bindings.suppressedIDs.contains(c.id) {
             list.append((c.id, c.spec.keyCode, c.spec.modifiers.carbon))
         }
+        // Empty means unbound: bare digits must never be registered.
+        for n in 1...9 where !bindings.moveDesktopModifiers.isEmpty {
+            if let kc = DigitKeys.keyCode(forDigit: n) {
+                list.append((moveDesktopBaseID + UInt32(n), UInt32(kc), bindings.moveDesktopModifiers.carbon))
+            }
+        }
         return list
     }
 
@@ -125,21 +140,34 @@ public final class HotkeyCenter: ThrowHotkeys {
         }, 1, &spec, me, &handler)
 
         var failed: [Int] = []
+        failedShortcuts = []
         toggleFloatFailed = false
         for (id, code, modifiers) in Self.registrations(for: bindings) {
             var ref: EventHotKeyRef?
             let st = RegisterEventHotKey(code, modifiers, EventHotKeyID(signature: Self.signature, id: id),
                                          GetApplicationEventTarget(), 0, &ref)
             if st == noErr, let ref { refs.append(ref) }
-            else if id == Self.toggleFloatID { toggleFloatFailed = true } else { failed.append(Int(id)) }
+            else if id == Self.toggleFloatID { toggleFloatFailed = true }
+            else if id <= 9 { failed.append(Int(id)) }
+            else { failedShortcuts.append(Self.label(for: id, in: bindings)) }
         }
         if !failed.isEmpty { Log.input.error("hotkeys \(bindings.throwModifiers.symbols)\(failed) failed to register") }
+        if !failedShortcuts.isEmpty { Log.input.error("hotkeys failed to register: \(self.failedShortcuts)") }
         if toggleFloatFailed { Log.input.error("hotkey \(bindings.toggleFloat.display) failed to register") }
         return failed
     }
 
+    /// "focus_left ⌥⇧H", for a registration other than a throw digit.
+    static func label(for id: UInt32, in bindings: KeyBindings) -> String {
+        if id > moveDesktopBaseID, id <= moveDesktopBaseID + 9 {
+            return "move_desktop \(bindings.moveDesktopModifiers.symbols)\(id - moveDesktopBaseID)"
+        }
+        guard let chord = namedChords(for: bindings).first(where: { $0.id == id }) else { return "hotkey \(id)" }
+        return "\(chord.name) \(chord.spec.display)"
+    }
+
     /// Routes a pressed hotkey id to its callback; digits 1-9 are the throw.
-    private func dispatch(id: UInt32) {
+    func dispatch(id: UInt32) {
         func index(of base: UInt32, count: Int) -> Int? {
             id >= base && id < base + UInt32(count) ? Int(id - base) : nil
         }
@@ -155,6 +183,8 @@ public final class HotkeyCenter: ThrowHotkeys {
             if let direction = currentBindings?.moveKeys[i].direction { onMoveDirection?(direction) }
         } else if let i = index(of: Self.actionBaseID, count: KeyAction.allCases.count) {
             onAction?(KeyAction.allCases[i])
+        } else if let i = index(of: Self.moveDesktopBaseID + 1, count: 9) {
+            onMoveDesktop?(i + 1)
         } else {
             onThrow?(Int(id))
         }

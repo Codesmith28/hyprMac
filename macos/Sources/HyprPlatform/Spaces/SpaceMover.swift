@@ -17,10 +17,11 @@ public enum SpaceMoveResult: Equatable, Sendable {
     case failed(AXBackendError)
 }
 
-/// Throws a window to user Space N with the drag trick: hold the window by its titlebar,
-/// post the native "Switch to Desktop N" shortcut (⌥N by default), wait for the Space change to land and settle, release.
+/// Throws a window to Desktop N. On the window's own display, hold it (by the Dock, or else by its
+/// titlebar), post the native "Switch to Desktop N" shortcut (⌥N by default), wait for the Space change
+/// to land, release. A Desktop of another display is shown there and the window moved onto it.
 ///
-/// `move` blocks for up to `switchTimeout + settle` (~1.5 s); call it on its own queue.
+/// `move` blocks for ~1.5 s, several seconds when the Dock leaves a window behind; call it on its own queue.
 public final class SpaceMover {
     public struct Configuration: Sendable {
         /// Below the window's top edge (6–10 pt band).
@@ -59,6 +60,10 @@ public final class SpaceMover {
         /// What to do if physical Shift is still held (the user is still on ⌥⇧N) before ⌥N.
         public var shiftRelease: ShiftReleasePolicy = .waitUpTo(0.04)
         public var shiftPollInterval: TimeInterval = 0.01
+        /// Pause after the Dock takes hold of a window, before ⌥N.
+        public var carryPressDelay: TimeInterval = 0.03
+        /// Pause around the switch back after a failed carry; a ⌥N during a transition is dropped.
+        public var returnDelay: TimeInterval = 0.4
         public init() {}
     }
 
@@ -84,8 +89,11 @@ public final class SpaceMover {
     private let transitions: SpaceTransitionGuard?
     let windowServer: WindowServerQuery?
     private let nativeShortcuts: NativeSwitchShortcuts?
+    private let carrier: WindowCarrier?
     private let flagsLock = NSLock()
     private var fallbackFlags: CGEventFlags = .maskAlternate
+    /// The Dock once left a window behind: drag by the titlebar until relaunch.
+    private var carrierRejected = false
     public var configuration: Configuration
     /// Shift handling of the most recent throw that reached the key press.
     public private(set) var lastShiftOutcome: ShiftOutcome?
@@ -93,9 +101,10 @@ public final class SpaceMover {
     public init(ax: AXBackend, spaces: SpaceProvider, displays: DisplayProvider, poster: EventPoster,
                 clock: TimeSource = SystemTimeSource(), transitions: SpaceTransitionGuard? = nil,
                 windowServer: WindowServerQuery? = nil, nativeShortcuts: NativeSwitchShortcuts? = nil,
-                configuration: Configuration = Configuration()) {
+                carrier: WindowCarrier? = nil, configuration: Configuration = Configuration()) {
         self.windowServer = windowServer
         self.nativeShortcuts = nativeShortcuts
+        self.carrier = carrier
         self.ax = ax
         self.spaces = spaces
         self.displays = displays
@@ -173,48 +182,137 @@ public final class SpaceMover {
         do { frame = try ax.frame(of: window) } catch let e as AXBackendError { return .failed(e) } catch { return .failed(.other(-1)) }
         guard let display = displays.display(for: frame) else { return .failed(.noValue) }
 
-        // 1. Resolve the target.
-        guard let target = spaces.userSpace(index: n, display: display.id) else {
-            return .noSuchSpace(requested: n, available: spaces.spaceCount(display: display.id))
+        // Own display first: with "separate Spaces" off every display lists the same Desktops.
+        let all = displays.displays().map(\.id)
+        guard let target = spaces.userSpace(index: n, display: display.id) ?? spaces.desktop(n, displays: all),
+              let key = DigitKeys.keyCode(forDigit: n) else {
+            return .noSuchSpace(requested: n, available: spaces.desktopCount(displays: all))
         }
-        if target.id == spaces.activeSpace(display: display.id) { return .alreadyThere }
+        let here = target.display == display.id
+        let showing = spaces.activeSpace(display: target.display) == target.id
+        if here && showing { return .alreadyThere }
         if (try? ax.bool(.fullscreen, of: window)) == true { return .refusedFullscreen }
-        if let g = transitions, !g.canSwitch(now: clock.now()) { return .transitionInFlight }
-        guard let key = DigitKeys.keyCode(forDigit: n) else { return .noSuchSpace(requested: n, available: nil) }
+        if !showing, let g = transitions, !g.canSwitch(now: clock.now()) { return .transitionInFlight }
 
-        // 2. Grab point.
+        if !here {
+            return moveAcross(window, frame: frame, to: target, showing: showing, desktop: n, key: key)
+        }
+        if let carrier, carrier.isAvailable, !isCarrierRejected,
+           let result = carry(window, with: carrier, to: target, desktop: n, key: key) {
+            return result
+        }
+        return drag(window, to: target, desktop: n, key: key)
+    }
+
+    private var isCarrierRejected: Bool {
+        get { flagsLock.lock(); defer { flagsLock.unlock() }; return carrierRejected }
+        set { flagsLock.lock(); carrierRejected = newValue; flagsLock.unlock() }
+    }
+
+    /// Show the Desktop on its display, then move the window there by Accessibility.
+    private func moveAcross(_ window: WindowRef, frame: CGRect, to target: SpaceInfo, showing: Bool,
+                            desktop n: Int, key: CGKeyCode) -> SpaceMoveResult {
+        if !showing {
+            pressSwitch(n, key: key)
+            guard awaitSwitch(to: target.id, on: target.display) else { return .timedOut }
+            clock.sleep(configuration.settle)
+        }
+        guard let area = displays.display(id: target.display)?.visibleFrame else { return .failed(.noValue) }
+        let size = CGSize(width: min(frame.width, area.width), height: min(frame.height, area.height))
+        let origin = CGPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2)
+        do {
+            // size → position → size: a size set on the old display may be clamped to it.
+            if size != frame.size { try ax.setSize(size, of: window) }
+            try ax.setPosition(origin, of: window)
+            if size != frame.size { try ax.setSize(size, of: window) }
+        } catch let e as AXBackendError { return .failed(e) } catch { return .failed(.other(-1)) }
+        let deadline = clock.now() + configuration.switchTimeout
+        while !isWindow(window, on: target) {
+            if clock.now() >= deadline { return .leftBehind }
+            clock.sleep(configuration.pollInterval)
+        }
+        return .moved
+    }
+
+    /// The Dock holds the window while the Desktop switches (idea from y3owk1n/mimi, MIT).
+    /// Nil: the window stayed behind and its Desktop is showing again, so drag it instead.
+    private func carry(_ window: WindowRef, with carrier: WindowCarrier, to target: SpaceInfo,
+                       desktop n: Int, key: CGKeyCode) -> SpaceMoveResult? {
+        let source = spaces.activeSpace(display: target.display)
+        do {
+            carrier.end(0) // releases whatever a crashed run left held
+            carrier.begin(window.windowID)
+            defer { carrier.end(window.windowID) }
+            clock.sleep(configuration.carryPressDelay)
+            pressSwitch(n, key: key)
+            guard awaitSwitch(to: target.id, on: target.display) else { return .timedOut }
+        }
+        clock.sleep(configuration.settle)
+        if isWindow(window, on: target) { return .moved }
+
+        Log.mover.error("the Dock left \(window.description) behind; using the titlebar drag from now on")
+        isCarrierRejected = true
+        guard let back = spaces.spaces(display: target.display).first(where: { $0.id == source })?.index,
+              let backKey = DigitKeys.keyCode(forDigit: back) else { return .leftBehind }
+        for _ in 0..<3 {
+            clock.sleep(configuration.returnDelay)
+            pressSwitch(back, key: backKey)
+            if awaitSwitch(to: source, on: target.display) {
+                clock.sleep(configuration.returnDelay)
+                return nil
+            }
+        }
+        return .leftBehind
+    }
+
+    /// The titlebar drag. Mouse-up and cursor restore always happen.
+    private func drag(_ window: WindowRef, to target: SpaceInfo, desktop n: Int, key: CGKeyCode) -> SpaceMoveResult {
+        let frame: CGRect
+        do { frame = try ax.frame(of: window) } catch let e as AXBackendError { return .failed(e) } catch { return .failed(.other(-1)) }
         guard let grab = findGrabPoint(for: window, frame: frame) else { return .noGrabPoint }
 
-        // 3-7. Drag trick. Mouse-up and cursor restore always happen.
         let saved = poster.cursorLocation()
         holdWindow(window, frame: frame, grab: grab)
         defer { releaseMouse(grab: grab, restoringCursorTo: saved) }
 
         clock.sleep(configuration.pressDelay)
+        pressSwitch(n, key: key)
+        guard awaitSwitch(to: target.id, on: target.display) else { return .timedOut }
+        clock.sleep(configuration.settle)
+        if !isWindow(window, on: target) {
+            Log.mover.error("throw: window \(window.description) failed to travel with space switch")
+            return .leftBehind
+        }
+        return .moved
+    }
+
+    private func pressSwitch(_ n: Int, key: CGKeyCode) {
         let flags = switchFlags(forDesktop: n)
         lastShiftOutcome = waitForShiftRelease(posting: flags)
         poster.post(.keyDown(key, flags))
         poster.post(.keyUp(key, flags))
         transitions?.noteTransition(at: clock.now())
+    }
 
+    private func awaitSwitch(to space: SpaceID, on display: DisplayID) -> Bool {
         let deadline = clock.now() + configuration.switchTimeout
-        while spaces.activeSpace(display: display.id) != target.id {
+        while spaces.activeSpace(display: display) != space {
             if clock.now() >= deadline {
-                Log.mover.error("throw of \(window.description) to space \(n) timed out")
-                return .timedOut
+                Log.mover.error("switch to space \(space) timed out")
+                return false
             }
             clock.sleep(configuration.pollInterval)
         }
         transitions?.noteTransition(at: clock.now())
-        clock.sleep(configuration.settle)
-        if spaces.isNativeSpacesAvailable {
-            let winSpaces = spaces.spaces(of: window.windowID)
-            if !winSpaces.isEmpty && !winSpaces.contains(target.id) {
-                Log.mover.error("throw: window \(window.description) failed to travel with space switch (still on \(winSpaces))")
-                return .leftBehind
-            }
-        }
-        return .moved
+        return true
+    }
+
+    /// By the window's Space; by its display when macOS doesn't say.
+    private func isWindow(_ window: WindowRef, on target: SpaceInfo) -> Bool {
+        let ids = spaces.isNativeSpacesAvailable ? spaces.spaces(of: window.windowID) : []
+        if !ids.isEmpty { return ids.contains(target.id) }
+        guard let frame = try? ax.frame(of: window) else { return true }
+        return displays.display(for: frame)?.id == target.display
     }
 
     /// Mouse-down on `grab`, then a drag that the window follows (waiting for it to take hold when

@@ -48,6 +48,7 @@ struct FixtureOptions {
       --size WxH[@I]           initial content size (default 480x320; @I = only window I, repeatable)
       --titlebar STYLE         standard | transparent (transparent titlebar + full-size content)
                                | tabs (visible tab bar, 3 tabs) | toolbar (unified toolbar with buttons)
+                               | hidden (no visible titlebar; a button fills the window)
 
     stdin commands: open | close I | minimize I | unminimize I | fullscreen I |
                     hide | unhide | focus I | frames | quit       (EOF quits)
@@ -102,7 +103,7 @@ struct FixtureOptions {
             case "--titlebar":
                 let v = try value(a)
                 guard let t = TitlebarStyle(rawValue: v) else {
-                    throw OptionError("\(a) expects standard|transparent|tabs|toolbar, got '\(v)'")
+                    throw OptionError("\(a) expects standard|transparent|tabs|toolbar|hidden, got '\(v)'")
                 }
                 o.titlebar = t
             case "-h", "--help":
@@ -131,7 +132,7 @@ struct FixtureOptions {
 }
 
 enum TitlebarStyle: String {
-    case standard, transparent, tabs, toolbar
+    case standard, transparent, tabs, toolbar, hidden
 }
 
 struct OptionError: Error, CustomStringConvertible {

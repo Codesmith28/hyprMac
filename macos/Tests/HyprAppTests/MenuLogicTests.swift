@@ -23,6 +23,117 @@ struct MenuLogicTests {
         #expect(AppSettings(store: AppStateStore(path: url)).osdPopupOverride == nil)
     }
 
+    private func temporarySettings() -> (AppSettings, URL) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hm-settings-\(UUID().uuidString)")
+        return (AppSettings(store: AppStateStore(path: dir.appendingPathComponent("state.json"))), dir)
+    }
+
+    @Test func onlyTheUsersOwnPauseIsRemembered() {
+        let (s, dir) = temporarySettings()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        s.rememberPause(.user)
+        #expect(s.paused)
+        s.rememberPause(nil) // resumed with the hotkey
+        #expect(!s.paused)
+        s.rememberPause(.stageManager)
+        #expect(!s.paused)
+    }
+
+    @Test func osdToggleGoesBackToFollowingTheConfig() {
+        let (s, dir) = temporarySettings()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        s.toggleOSD(configDefault: true)
+        #expect(s.osdPopupOverride == false)
+        s.toggleOSD(configDefault: true)
+        #expect(s.osdPopupOverride == nil)
+    }
+
+    @Test func pauseRowSaysWhy() {
+        #expect(StatusMenu.pauseText(started: false, reason: nil) == "Waiting for Accessibility")
+        #expect(StatusMenu.pauseText(started: true, reason: .user) == "Paused by you")
+        #expect(StatusMenu.pauseText(started: true, reason: .stageManager) == "Paused: Stage Manager is on")
+        #expect(StatusMenu.pauseText(started: true, reason: nil) == nil)
+    }
+
+    @Test func focusedRowSaysWhetherAndWhyItFloats() {
+        func text(_ app: String?, _ reason: FloatReason?) -> String? {
+            StatusMenu.focusedText(FocusedWindowStatus(app: app, floating: reason))
+        }
+        #expect(StatusMenu.focusedText(nil) == nil)
+        #expect(text("Safari", nil) == "Safari: tiled")
+        #expect(text(nil, nil) == "Window: tiled")
+        #expect(text("Notes", .user) == "Notes: floating (your choice)")
+        #expect(text("Notes", .small) == "Notes: floating (small window)")
+        #expect(text("Notes", .appRule) == "Notes: floating (app rule)")
+        #expect(text("Notes", .titleRule) == "Notes: floating (title rule)")
+        #expect(text("Notes", .fights) == "Notes: floating (kept moving away)")
+        #expect(text("Notes", .notTileable) == "Notes: floating (dialog or fixed size)")
+    }
+
+    @Test func failedMovesAlwaysSayWhy() {
+        final class Spy: NoticePosting {
+            var bodies: [String] = []
+            func post(title: String, body: String, id: String, action: NotificationAction?) { bodies.append(body) }
+        }
+        let spy = Spy()
+        let presenter = NoticePresenter(notifier: spy, osd: OSDNotifier(), osdEnabled: { true })
+        presenter.present(.throwFailed(requested: 2, reason: "throw reason"))
+        presenter.present(.desktopMoveFailed(requested: 3, reason: "move reason"))
+        #expect(spy.bodies == ["throw reason", "move reason"])
+    }
+
+    @Test func desktopsAreCreatedOnlyOnceAndOnlyWithTheMarker() throws {
+        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("hm-marker-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: marker) }
+        var runs = 0
+        func launch() {
+            SpaceCreator.createDesktopsIfRequested(marker: marker) {
+                #expect(!FileManager.default.fileExists(atPath: marker.path)) // deleted first
+                runs += 1
+            }
+        }
+        launch()
+        #expect(runs == 0)
+        try Data().write(to: marker)
+        launch()
+        launch()
+        #expect(runs == 1)
+    }
+
+    @Test func doctorReportLeavesOutLiveStateWhenTheAppIsNotRunning() {
+        var report = DoctorReport(
+            version: "1.2.3", macOS: "Version 27.0", architecture: "arm64", tiling: "Paused by you",
+            snapshot: SystemSnapshot(accessibility: true, inputMonitoring: false, stageManagerOff: true,
+                                     switchShortcutMatches: true),
+            displays: 2, desktops: 7, launchAtLogin: "off", configPath: "/tmp/init.lua", configProblem: nil,
+            dockCarry: true, desktopMoving: false)
+        #expect(report.text == """
+        hyprMac 1.2.3
+        macOS Version 27.0, arm64
+        Tiling: Paused by you
+        ✓ Accessibility
+        ✗ Input Monitoring
+        ✓ Stage Manager off
+        ✓ Displays have separate Spaces
+        ✓ Desktop switch shortcuts (⌥1–⌥9)
+        Displays: 2
+        Desktops: 7
+        Launch at login: off
+        Config: /tmp/init.lua
+        Config loads: yes
+        Dock carry: available
+        Desktop moving: unavailable
+
+        """)
+        report.tiling = nil
+        report.desktops = nil
+        report.configProblem = "init.lua:3: bad"
+        #expect(report.text.contains("Tiling: unknown, the app isn't running\n✓ Stage Manager off\n"))
+        #expect(!report.text.contains("Accessibility"))
+        #expect(report.text.contains("Desktops: unavailable"))
+        #expect(report.text.contains("Config loads: no, init.lua:3: bad"))
+    }
+
     @Test func diagnosticsRows() {
         let partial = SystemSnapshot(accessibility: true, inputMonitoring: false, stageManagerOff: true,
                                      switchShortcutMatches: false, displaysHaveSeparateSpaces: false,

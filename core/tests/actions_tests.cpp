@@ -464,8 +464,21 @@ TEST_CASE("zoom clears when a window joins, and on resize, rotate, equalize and 
     { auto e = zoomed(); Plan p; REQUIRE(e->rotate_split(2, p) == HM_OK); CHECK(e->zoomed_window(S) == 0); }
     { auto e = zoomed(); Plan p; REQUIRE(e->equalize(S, p) == HM_OK); CHECK(e->zoomed_window(S) == 0); }
     { auto e = zoomed(); Plan p; REQUIRE(e->swap(1, 3, p) == HM_OK); CHECK(e->zoomed_window(S) == 0); }
-    { auto e = zoomed(); Plan p; const Rect f = frame(e->layout_of(S), 2);
-      REQUIRE(e->resize(2, {f.x, f.y, f.w + 30, f.h}, p) == HM_OK); CHECK(e->zoomed_window(S) == 0); }
+    { auto e = zoomed(); Plan p; const Rect f = frame(e->layout_of(S), 1);
+      REQUIRE(e->resize(1, {f.x, f.y, f.w + 30, f.h}, p) == HM_OK); CHECK(e->zoomed_window(S) == 0); }
+}
+
+TEST_CASE("resizing the zoomed window leaves the tree alone and snaps it back") {
+    Engine e;
+    open(e, 3);
+    const std::string tree = e.debug_dump(S);
+    Plan p;
+    REQUIRE(e.toggle_zoom(2, p) == HM_OK);
+    const Rect zoom = frame(p, 2);
+    REQUIRE(e.resize(2, {zoom.x, zoom.y, zoom.w, zoom.h - 8}, p) == HM_OK);
+    CHECK(e.zoomed_window(S) == 2);
+    CHECK(frame(p, 2) == zoom);
+    CHECK(e.debug_dump(S) == tree);
 }
 
 TEST_CASE("zoom is per space and clear_zoom clears one or all") {

@@ -198,7 +198,7 @@ import Testing
         let w = desk.addWindow(pid: 100, id: 1, frame: rect(-1800, -100, 800, 600))
         desk.poster.setCursor(CGPoint(x: -100, y: 0))
         let mover = SpaceMover(ax: desk.ax, spaces: desk.spaces, displays: desk.displays, poster: desk.poster, clock: desk.clock)
-        #expect(mover.move(w, toSpace: 2) == .moved)
+        #expect(mover.move(w, toSpace: 4) == .moved) // Desktops 3 and 4 are on display 2
         #expect(desk.space(of: w) == ids[1])
         #expect(desk.spaces.activeSpace(display: 1) == desk.spaces.userSpace(index: 1, display: 1)?.id)
         #expect(desk.cursorPosition == CGPoint(x: -100, y: 0))
@@ -281,6 +281,118 @@ import Testing
         #expect(mover.move(w, toSpace: 2) == .leftBehind)
         // Mouse is still cleanly released
         #expect(desk.posted.suffix(2) == [.leftMouseUp(CGPoint(x: 300, y: 108)), .warpCursor(CGPoint(x: 1000, y: 800))])
+    }
+}
+
+/// Desktop numbers run across displays: display 1 has 1 and 2, display 2 has 3 and 4.
+@Suite struct CrossDisplayThrowTests {
+    let frame = rect(100, 100, 800, 600)
+
+    func setup(frame: CGRect) -> (FakeDesktop, [SpaceID], WindowRef, SpaceMover) {
+        let desk = makeDesk(spaces: 2)
+        let ids = desk.addDisplay(2, frame: rect(1440, 0, 1920, 1080), userSpaces: 2)
+        let w = desk.addWindow(pid: 100, id: 1, frame: frame)
+        let mover = SpaceMover(ax: desk.ax, spaces: desk.spaces, displays: desk.displays, poster: desk.poster,
+                               clock: desk.clock, carrier: desk.carrier)
+        return (desk, ids, w, mover)
+    }
+
+    @Test func showingDesktopNeedsNoShortcut() {
+        let (desk, ids, w, mover) = setup(frame: frame)
+        #expect(mover.move(w, toSpace: 3) == .moved)
+        #expect(desk.posted.isEmpty)
+        #expect(desk.carrierCalls.isEmpty)
+        #expect(desk.space(of: w) == ids[0])
+        #expect(desk.frame(of: w) == rect(2000, 252.5, 800, 600))
+    }
+
+    @Test func hiddenDesktopIsShownFirst() {
+        let (desk, ids, w, mover) = setup(frame: frame)
+        #expect(mover.move(w, toSpace: 4) == .moved)
+        #expect(desk.posted == [.keyDown(21, .maskAlternate), .keyUp(21, .maskAlternate)])
+        #expect(desk.spaces.activeSpace(display: 2) == ids[1])
+        #expect(desk.space(of: w) == ids[1])
+    }
+
+    @Test func oversizedWindowIsShrunkToTheOtherDisplay() {
+        let (desk, _, w, mover) = setup(frame: rect(1500, 0, 2000, 1200))
+        #expect(mover.move(w, toSpace: 1) == .moved)
+        #expect(desk.frame(of: w) == mainVisible)
+    }
+
+    @Test func failedSwitchLeavesTheWindowAlone() {
+        let (desk, _, w, mover) = setup(frame: frame)
+        desk.nativeSwitchEnabled = false
+        #expect(mover.move(w, toSpace: 4) == .timedOut)
+        #expect(desk.frame(of: w) == frame)
+    }
+
+    @Test func missingDesktopReportsTheGlobalCount() {
+        let (_, _, w, mover) = setup(frame: frame)
+        #expect(mover.move(w, toSpace: 5) == .noSuchSpace(requested: 5, available: 4))
+    }
+}
+
+@Suite struct DockCarryTests {
+    let frame = rect(100, 100, 800, 600)
+
+    func setup() -> (FakeDesktop, WindowRef, SpaceMover) {
+        let desk = makeDesk(spaces: 3)
+        let w = desk.addWindow(pid: 100, id: 1, frame: frame)
+        desk.focus(w)
+        desk.poster.setCursor(CGPoint(x: 1000, y: 800))
+        let mover = SpaceMover(ax: desk.ax, spaces: desk.spaces, displays: desk.displays, poster: desk.poster,
+                               clock: desk.clock, carrier: desk.carrier)
+        return (desk, w, mover)
+    }
+
+    func usesMouse(_ desk: FakeDesktop) -> Bool {
+        desk.posted.contains { if case .keyDown = $0 { return false }; if case .keyUp = $0 { return false }; return true }
+    }
+
+    @Test func movesWithoutTouchingTheMouse() {
+        let (desk, w, mover) = setup()
+        #expect(mover.move(w, toSpace: 2) == .moved)
+        #expect(desk.space(of: w) == desk.spaces.userSpace(index: 2, display: 1)?.id)
+        #expect(desk.posted == [.keyDown(19, .maskAlternate), .keyUp(19, .maskAlternate)])
+        #expect(desk.carrierCalls == ["end 0", "begin 1", "end 1"])
+        #expect(desk.cursorPosition == CGPoint(x: 1000, y: 800))
+    }
+
+    @Test func ignoringDockFallsBackToTheDragUntilRelaunch() {
+        let (desk, w, mover) = setup()
+        desk.dockIgnoresCarry = true
+        #expect(mover.move(w, toSpace: 2) == .moved)
+        #expect(desk.space(of: w) == desk.spaces.userSpace(index: 2, display: 1)?.id)
+        let keys = desk.posted.compactMap { e -> CGKeyCode? in if case .keyDown(let k, _) = e { return k }; return nil }
+        #expect(keys == [19, 18, 19]) // carry, back, drag
+        #expect(usesMouse(desk))
+        desk.clock.advance(by: 1)
+        #expect(mover.move(w, toSpace: 1) == .moved)
+        #expect(desk.carrierCalls == ["end 0", "begin 1", "end 1"])
+    }
+
+    @Test func timeoutReleasesTheCarrierAndDoesNotRetry() {
+        let (desk, w, mover) = setup()
+        desk.nativeSwitchEnabled = false
+        #expect(mover.move(w, toSpace: 2) == .timedOut)
+        #expect(desk.carrierCalls == ["end 0", "begin 1", "end 1"])
+        #expect(desk.posted == [.keyDown(19, .maskAlternate), .keyUp(19, .maskAlternate)])
+    }
+
+    @Test func windowWithoutATitlebarMoves() {
+        let (desk, w, mover) = setup()
+        desk.updateQuirks(w) { $0.titlebarRegions = [FakeTitlebarRegion(from: 0, to: 1, role: "AXRadioButton")] }
+        #expect(mover.move(w, toSpace: 2) == .moved)
+        #expect(desk.space(of: w) == desk.spaces.userSpace(index: 2, display: 1)?.id)
+    }
+
+    @Test func missingCarrierUsesTheDrag() {
+        let (desk, w, mover) = setup()
+        desk.carrierAvailable = false
+        #expect(mover.move(w, toSpace: 2) == .moved)
+        #expect(desk.carrierCalls.isEmpty)
+        #expect(usesMouse(desk))
     }
 }
 

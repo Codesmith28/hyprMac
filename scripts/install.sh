@@ -336,6 +336,7 @@ on_error() {
     err "install failed during step '$CURRENT_STEP' (exit $rc)"
     if is_dry; then exit 1; fi
     if [ "$MODE" = upgrade ]; then
+        [ "$SWAPPED" = 1 ] || err "the installed app was not replaced"
         err "upgrade failed; the original install record is untouched. Fix the problem and re-run 'make install', or run 'make uninstall'."
         exit 1
     fi
@@ -450,41 +451,131 @@ print_notes() {
 }
 
 # ------------------------------------------------------------------ upgrade --
+# The new copy is staged here (same volume as the app, so the swap is a rename); the old one waits
+# next to it until the upgrade is over.
+STAGE_DIR=""
+SWAPPED=0
+APP_STOPPED=0
+WAS_RUNNING=0
+LOGIN_OFF=0
+AGENT_MANAGED=0
+
+# launchd refuses to bootstrap a disabled label (Launch at Login off): enable, load, disable again.
+start_agent() {
+    local rc=0
+    [ "$LOGIN_OFF" = 0 ] || run "$LAUNCHCTL" enable "$AGENT_TARGET" || return 1
+    run "$LAUNCHCTL" bootstrap "gui/$UID_VAL" "$AGENT_PLIST" || rc=$?
+    [ "$LOGIN_OFF" = 0 ] || run "$LAUNCHCTL" disable "$AGENT_TARGET" || return 1
+    return "$rc"
+}
+
+restart_app() {
+    if [ "$AGENT_MANAGED" = 1 ]; then start_agent
+    elif [ "$WAS_RUNNING" = 1 ]; then run "$OPEN" "$APP_DEST"; fi
+}
+
+# EXIT trap of an upgrade: until the new copy is in place, any way out puts the old app back.
+upgrade_exit() {
+    trap - ERR EXIT
+    trap '' INT TERM HUP
+    set +e
+    if [ -n "$STAGE_DIR" ] && [ "$SWAPPED" = 0 ]; then
+        if [ -d "$STAGE_DIR/old.app" ]; then
+            rm -rf "$APP_DEST"
+            if ! mv "$STAGE_DIR/old.app" "$APP_DEST"; then
+                err "could not put the old app back; it is in $(tilde "$STAGE_DIR/old.app")"
+                STAGE_DIR=""
+            fi
+        fi
+        if [ "$APP_STOPPED" = 1 ] && ! installed_app_running; then
+            if [ "$AGENT_MANAGED" = 1 ] && "$LAUNCHCTL" print "$AGENT_TARGET" >/dev/null 2>&1; then
+                run "$LAUNCHCTL" bootout "$AGENT_TARGET"
+            fi
+            restart_app || warn "could not restart $APP_NAME; open $(tilde "$APP_DEST")"
+        fi
+    fi
+    if [ -n "$STAGE_DIR" ]; then
+        # An interrupt between enable and disable must not turn Launch at Login back on.
+        if [ "$LOGIN_OFF" = 1 ]; then run "$LAUNCHCTL" disable "$AGENT_TARGET"; fi
+        rm -rf "$STAGE_DIR"
+    fi
+    cleanup_tmp
+}
+
+check_staged() { # bundle
+    [ -x "$1/Contents/MacOS/$APP_NAME" ] || fail "the new copy has no executable"
+    "$PLUTIL" -extract CFBundleShortVersionString raw "$1/Contents/Info.plist" >/dev/null 2>&1 ||
+        fail "the new copy's Info.plist has no readable version"
+    if [ -d "$1/Contents/_CodeSignature" ]; then
+        "$CODESIGN" --verify --deep --strict "$1" || fail "the new copy's code signature does not verify"
+    fi
+}
+
+designated_requirement() { "$CODESIGN" -d -r- "$1" 2>&1 | /usr/bin/sed -n 's/^.*designated => //p'; }
+
+# Same files, or the same designated requirement: macOS keeps applying the existing grants.
+same_code() { # installed new
+    local a b
+    a="$(tree_hash "$1")" && b="$(tree_hash "$2")" && [ "$a" = "$b" ] && return 0
+    a="$(designated_requirement "$1")" && b="$(designated_requirement "$2")" && [ -n "$a" ] && [ "$a" = "$b" ]
+}
+
 do_upgrade() {
     MODE="upgrade"
     title "existing install found: replacing the app bundle only"
     info "recorded original values in $(tilde "$STATE_DIR") are kept as they are"
     load_manifest || { manifest_problem; exit 1; }
+    local override stage="$HOME/Applications/.hyprMac-update"
+    override="$(launchd_override)"
+    if [ "$override" = disabled ]; then LOGIN_OFF=1; fi
+    if manifest_has "launchagent_loaded" && [ -f "$AGENT_PLIST" ]; then AGENT_MANAGED=1; fi
+    if installed_app_running; then WAS_RUNNING=1; fi
+
+    step upgrade_stage "copying the new version next to $(tilde "$APP_DEST")"
+    # A run that was killed in the middle of the swap left the only copy here.
+    if [ ! -e "$APP_DEST" ] && [ -d "$stage/old.app" ]; then run mv "$stage/old.app" "$APP_DEST"; fi
+    run rm -rf "$stage"
+    if ! is_dry; then
+        STAGE_DIR="$stage"
+        trap upgrade_exit EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        trap 'exit 129' HUP
+    fi
+    local new="$stage/$APP_NAME.app" keep_tcc=0 candidate
+    run mkdir -p "$stage"
+    run /usr/bin/ditto "$APP_SRC" "$new"
+    sign_installed_app "$new"
+    candidate="$APP_SRC"
+    if ! is_dry; then
+        check_staged "$new"
+        candidate="$new"
+    fi
+    if [ -d "$APP_DEST" ] && same_code "$APP_DEST" "$candidate"; then keep_tcc=1; fi
+
     step upgrade_app "replacing $(tilde "$APP_DEST")"
+    APP_STOPPED=1
     quit_app
     if ! is_dry && "$LAUNCHCTL" print "$AGENT_TARGET" >/dev/null 2>&1; then
         run "$LAUNCHCTL" bootout "$AGENT_TARGET" || warn "launchctl bootout failed (continuing)"
     fi
-    # With the local signing identity the designated requirement is the same for every build:
-    # when the installed app already carries it, the Accessibility grant stays valid.
-    local sid keep_tcc=0
-    sid="$(sign_identity_hash)"
-    if [ -n "$sid" ] && [ -d "$APP_DEST" ] && bundle_signed_with "$APP_DEST" "$sid"; then keep_tcc=1; fi
-    if [ -e "$APP_DEST" ]; then run rm -rf "$APP_DEST"; fi
-    run /usr/bin/ditto "$APP_SRC" "$APP_DEST"
-    sign_installed_app
+    if [ -e "$APP_DEST" ]; then run mv "$APP_DEST" "$stage/old.app"; fi
+    step upgrade_swap "moving the new version into place"
+    run mv "$new" "$APP_DEST"
+    SWAPPED=1
     run "$LSREGISTER" -f "$APP_DEST"
-    if [ "$keep_tcc" = 1 ] && ! is_dry && bundle_signed_with "$APP_DEST" "$sid"; then
-        step upgrade_tcc "keeping the Accessibility grant (same signing identity as the installed build)"
+    if [ "$keep_tcc" = 1 ]; then
+        step upgrade_tcc "keeping the Accessibility grant (same code or signing identity as the installed build)"
     else
-        # Ad-hoc signing: macOS ties Accessibility and Input Monitoring grants to the old build's
-        # code hash, so the toggles in System Settings still look "on" but no longer apply. Reset
-        # them so the new build gets clean entries (the manifest's tcc_reset from the first install
-        # still covers uninstall).
-        keep_tcc=0
-        step upgrade_tcc "resetting Accessibility & Input Monitoring for the new build (re-enable them when asked)"
+        # An ad-hoc signature is tied to the build's code hash, so for a really new build the
+        # toggles in System Settings still look "on" but no longer apply. Reset them so it gets
+        # clean entries (the manifest's tcc_reset from the first install still covers uninstall).
+        step upgrade_tcc "resetting Accessibility & Input Monitoring: macOS ignores the old grants for this new build (re-enable them when asked)"
         run "$TCCUTIL" reset Accessibility "$BUNDLE_ID" || warn "tccutil reset failed (continuing)"
         run "$TCCUTIL" reset ListenEvent "$BUNDLE_ID" || warn "tccutil reset ListenEvent failed (continuing)"
     fi
-    if manifest_has "launchagent_loaded" && [ -f "$AGENT_PLIST" ]; then
-        step upgrade_agent "reloading the LaunchAgent"
-        run "$LAUNCHCTL" bootstrap "gui/$UID_VAL" "$AGENT_PLIST"
-    fi
+    step upgrade_agent "starting $APP_NAME again"
+    restart_app
     link_cli
     local has_new=1 hk_id
     manifest_has "press_and_hold absent" || manifest_has "press_and_hold untouched" || manifest_has "press_and_hold backed_up" || has_new=0
@@ -499,7 +590,7 @@ do_upgrade() {
     if is_dry; then
         info "dry run: nothing was changed"
     elif [ "$keep_tcc" = 1 ]; then
-        ok "hyprMac upgraded; the Accessibility grant still applies (signed with \"$SIGN_IDENTITY_NAME\")"
+        ok "hyprMac upgraded; the Accessibility grant still applies"
     else
         ok "hyprMac upgraded — re-enable hyprMac under Accessibility (remove any old hyprMac entry first)"
     fi
@@ -837,6 +928,8 @@ EOF
     if ! is_dry && "$LAUNCHCTL" print "$AGENT_TARGET" >/dev/null 2>&1; then
         run "$LAUNCHCTL" bootout "$AGENT_TARGET" || true
     fi
+    # The app creates Desktops only when this exists; written on a fresh install, never on update.
+    run /usr/bin/touch "$CREATE_DESKTOPS_MARKER"
     record "launchagent_loaded"
     run "$LAUNCHCTL" bootstrap "gui/$UID_VAL" "$AGENT_PLIST"
 
@@ -859,6 +952,12 @@ if [ -f "$VERIFY_FAILED" ]; then
 fi
 if [ -f "$JOURNAL" ]; then
     die "an earlier uninstall did not finish; run 'make uninstall' to complete it first"
+fi
+# A manifest without its last entry is a first install that was interrupted: undo it, start over.
+if [ -f "$MANIFEST" ] && load_manifest && ! manifest_has "install_complete"; then
+    warn "an earlier install did not finish; undoing it first"
+    do_uninstall rollback || die "could not undo the unfinished install; fix the problem above and run 'make uninstall'"
+    MANIFEST_LINES=()
 fi
 if [ -f "$MANIFEST" ]; then
     do_upgrade

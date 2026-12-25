@@ -52,7 +52,7 @@ enum Keys {
     /// Switch to user Space `n` and wait for the transition to finish.
     /// Waits for any running transition first: ⌥N during an animation is dropped.
     static func switchToSpace(_ n: Int) -> Bool {
-        let spaces = Spaces.userSpaces
+        let spaces = Spaces.allUserSpaces
         guard n >= 1, n <= min(9, spaces.count) else { return false }
         Spaces.waitSettled()
         if Spaces.activeSpace() == spaces[n - 1] { return true }

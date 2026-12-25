@@ -24,6 +24,18 @@ struct AppSettings {
 
     func osdEnabled(configDefault: Bool) -> Bool { osdPopupOverride ?? configDefault }
 
+    /// Flips the OSD; landing on the config's value goes back to following the config.
+    func toggleOSD(configDefault: Bool) {
+        let enabled = !osdEnabled(configDefault: configDefault)
+        osdPopupOverride = enabled == configDefault ? nil : enabled
+    }
+
+    /// Only the user's own pause is remembered, not a Stage Manager one.
+    func rememberPause(_ reason: PauseReason?) {
+        let value = reason == .user
+        if value != paused { paused = value }
+    }
+
     private func bool(_ key: String) -> Bool? {
         store.savedState(for: key).map { $0.state == .tiled }
     }

@@ -1,10 +1,20 @@
 import HyprKit
 import os
 
+protocol NoticePosting {
+    func post(title: String, body: String, id: String, action: NotificationAction?)
+}
+
+extension NoticePosting {
+    func post(title: String, body: String, id: String) { post(title: title, body: body, id: id, action: nil) }
+}
+
+extension Notifier: NoticePosting {}
+
 /// Decides how each `TilingNotice` reaches the user: an OSD popup when the user has them on,
 /// otherwise (or for anything that needs a click action) a system notification.
 struct NoticePresenter {
-    let notifier: Notifier
+    let notifier: NoticePosting
     let osd: OSDNotifier
     let osdEnabled: () -> Bool
 
@@ -17,11 +27,8 @@ struct NoticePresenter {
                                            : "You have \(count) desktops. Add more in Mission Control.",
                           id: "missing-space")
         case let .throwFailed(n, reason):
-            if osdEnabled() {
-                log.notice("throw to Desktop \(n) failed: \(reason, privacy: .public)")
-                osd.showNotice("Couldn't move to Desktop \(n)")
-                return
-            }
+            // The popup is too short for the reason, so the notification is always posted.
+            if osdEnabled() { osd.showNotice("Couldn't move to Desktop \(n)") }
             notifier.post(title: "Couldn't move window to Desktop \(n)", body: reason, id: "throw")
         case let .configError(msg):
             notifier.post(title: "Configuration error — kept previous settings", body: msg, id: "config", action: .config)
@@ -58,6 +65,11 @@ struct NoticePresenter {
             showOSD { $0.showCentered(app: app) }
         case let .spaceSwitched(toSpace):
             showOSD { $0.showSpaceSwitch(toSpace: toSpace) }
+        case let .desktopMoved(from, to):
+            showOSD { $0.showNotice("Desktop \(from) is now Desktop \(to)", symbol: "rectangle.stack") }
+        case let .desktopMoveFailed(n, reason):
+            if osdEnabled() { osd.showNotice("Couldn't move this Desktop") }
+            notifier.post(title: "Couldn't move this Desktop to position \(n)", body: reason, id: "move-desktop")
         case let .windowThrown(app, fromSpace, toSpace):
             showOSD { $0.showSpaceThrow(app: app, fromSpace: fromSpace, toSpace: toSpace) }
         }

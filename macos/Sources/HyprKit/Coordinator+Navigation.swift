@@ -55,8 +55,12 @@ extension Coordinator {
         guard let currentFrame = lastTargets[id] ?? (try? deps.ax.frame(of: window)) else { return }
         let sid = spaceID(of: id, near: currentFrame)
 
-        guard let targetId = findCandidate(from: id, currentFrame: currentFrame, space: sid, direction: direction),
-              let targetRef = ref(for: targetId) else { return }
+        var found = findCandidate(from: id, currentFrame: currentFrame, space: sid, direction: direction)
+        if found == nil, let current = deps.displays.display(for: currentFrame),
+           let next = display(beyond: direction, from: current) {
+            found = tile(enteredFrom: currentFrame, direction: direction, on: next)
+        }
+        guard let targetId = found, let targetRef = ref(for: targetId) else { return }
 
         _ = try? deps.ax.raise(targetRef)
         activate(pid: targetRef.pid)
@@ -78,15 +82,22 @@ extension Coordinator {
         guard let currentFrame = lastTargets[id] else { return }
         let sid = spaceID(of: id, near: currentFrame)
 
-        guard let targetId = findCandidate(from: id, currentFrame: currentFrame, space: sid, direction: direction) else { return }
-        guard let plan = try? engine.swap(window: id, with: targetId) else { return }
-        activity += 1
-        apply(plan)
+        if let targetId = findCandidate(from: id, currentFrame: currentFrame, space: sid, direction: direction) {
+            guard let plan = try? engine.swap(window: id, with: targetId) else { return }
+            activity += 1
+            apply(plan)
+            EventLog.shared.emit("move_direction", ["window": Int(window.windowID), "target": Int(targetId), "direction": direction.rawValue])
+        } else if let current = deps.displays.display(for: currentFrame),
+                  let next = display(beyond: direction, from: current) {
+            send(window, id: id, state: .tiled, frame: currentFrame, to: next)
+            EventLog.shared.emit("move_direction", ["window": Int(window.windowID), "display": Int(next.id), "direction": direction.rawValue])
+        } else {
+            return
+        }
 
         // Keep focus on the moved window
         _ = try? deps.ax.raise(window)
         activate(pid: window.pid)
-        EventLog.shared.emit("move_direction", ["window": Int(window.windowID), "target": Int(targetId), "direction": direction.rawValue])
     }
 
     func centerFocusedWindowNow() {
@@ -118,7 +129,8 @@ extension Coordinator {
             guard let frame = calculateCenteredFrame(for: window, id: id, isAlreadyFloating: true) else { return }
             firstSeenFrame[id] = frame
             executor.place(window, frame: frame)
-            saveAppState(for: window, .floating, frame: frame)
+            // Centering an automatically floated window is not a choice about the app.
+            if floatOverride[id] == true { saveAppState(for: window, .floating, frame: frame) }
             let app = appDisplayName(for: window)
             EventLog.shared.emit("center_window", ["window": Int(window.windowID), "state": "floating"])
             notify(.windowCentered(app: app))
@@ -175,6 +187,43 @@ extension Coordinator {
         idByRef.first(where: { $0.value == id })?.key
     }
 
+    // MARK: - Crossing displays
+
+    /// The nearest display past `display`'s edge in `direction`, preferring one level with it. No wrap.
+    private func display(beyond direction: Direction, from display: DisplayInfo) -> DisplayInfo? {
+        let a = display.frame
+        return deps.displays.displays().compactMap { other -> (display: DisplayInfo, rank: (Int, CGFloat, CGFloat))? in
+            let b = other.frame
+            let overlapX = min(a.maxX, b.maxX) - max(a.minX, b.minX)
+            let overlapY = min(a.maxY, b.maxY) - max(a.minY, b.minY)
+            let gap: CGFloat, overlap: CGFloat
+            switch direction {
+            case .left: gap = a.minX - b.maxX; overlap = overlapY
+            case .right: gap = b.minX - a.maxX; overlap = overlapY
+            case .up: gap = a.minY - b.maxY; overlap = overlapX
+            case .down: gap = b.minY - a.maxY; overlap = overlapX
+            }
+            guard other.id != display.id, gap >= -1 else { return nil }
+            return (other, (overlap > 0 ? 0 : 1, gap, hypot(b.midX - a.midX, b.midY - a.midY)))
+        }.min { $0.rank < $1.rank }?.display
+    }
+
+    /// The tile on `display`'s active Space nearest the edge crossed going `direction` (the zoomed one, if any).
+    private func tile(enteredFrom frame: CGRect, direction: Direction, on display: DisplayInfo) -> UInt64? {
+        guard let space = engineSpace(of: display) else { return nil }
+        if let zoomed = engine.zoomedWindow(space: space) { return zoomed }
+        func rank(_ r: CGRect) -> (CGFloat, CGFloat) {
+            switch direction {
+            case .left: return (-r.maxX, abs(r.midY - frame.midY))
+            case .right: return (r.minX, abs(r.midY - frame.midY))
+            case .up: return (-r.maxY, abs(r.midX - frame.midX))
+            case .down: return (r.minY, abs(r.midX - frame.midX))
+            }
+        }
+        return lastTargets.filter { lastStates[$0.key] == .tiled && engine.space(of: $0.key) == space }
+            .min { rank($0.value) < rank($1.value) }?.key
+    }
+
     // MARK: - 2D Directional Candidate Matching
 
     func findCandidate(from sourceId: UInt64, currentFrame: CGRect, space: UInt64, direction: Direction) -> UInt64? {
@@ -190,9 +239,8 @@ extension Coordinator {
 
         for (otherId, targetFrame) in lastTargets where otherId != sourceId {
             guard lastStates[otherId] == .tiled else { continue }
-            if space != 0, let otherSpace = engine.space(of: otherId), otherSpace != space {
-                continue
-            }
+            // A window the engine dropped (sent away, newly ignored) keeps a stale target.
+            if space != 0, engine.space(of: otherId) != space { continue }
 
             let valid: Bool
             let primaryDistance: CGFloat

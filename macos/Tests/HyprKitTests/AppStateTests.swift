@@ -200,7 +200,7 @@ import Testing
         #expect(h.frame(w2) == savedFrame)
     }
 
-    @Test func fullscreenTrackingUpdatesAppStateStore() {
+    @Test func fullscreenIsNeverSaved() {
         let url = temporaryStoreURL()
         defer { cleanUp(url: url) }
 
@@ -216,13 +216,13 @@ import Testing
         h.desk.setFullscreen(w, true)
         h.settle()
 
-        #expect(store.savedState(for: "com.example.editor")?.state == .fullscreen)
+        #expect(store.states.isEmpty)
 
         // Exit fullscreen
         h.desk.setFullscreen(w, false)
         h.settle()
 
-        #expect(store.savedState(for: "com.example.editor")?.state == .tiled)
+        #expect(store.states.isEmpty)
     }
 
     @Test func resizingFloatingWindowPersistsNewDimensionsAcrossRelaunch() {

@@ -28,6 +28,7 @@ extension Coordinator {
             deps.hotkeys.onToggleFullscreen = { [weak self] in self?.toggleFocusedFullscreen() }
             deps.hotkeys.onFocusDirection = { [weak self] dir in self?.focus(direction: dir) }
             deps.hotkeys.onMoveDirection = { [weak self] dir in self?.move(direction: dir) }
+            deps.hotkeys.onMoveDesktop = { [weak self] n in self?.moveCurrentDesktop(to: n) }
             let failed = deps.hotkeys.start(bindings: effective) { [weak self] n in self?.throwFocusedWindow(toSpace: n) }
             var unavailable: [String] = []
             if !failed.isEmpty {
@@ -38,6 +39,7 @@ extension Coordinator {
                 logger.error("\(keys.toggleFloat.display) hotkey unavailable")
                 unavailable.append(keys.toggleFloat.display)
             }
+            unavailable.append(contentsOf: deps.hotkeys.failedShortcuts)
             let spaceKeysOK = deps.spaceKeys.start(modifiers: keys.switchModifiers.cgFlags,
                                                    onSwitch: { [weak self] n in self?.spaceKeyPressed(n) })
             updateSpaceKeysRunningMirror(spaceKeysOK)

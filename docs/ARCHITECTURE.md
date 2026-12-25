@@ -27,13 +27,21 @@ The C++ core does the layout math and never touches Accessibility. HyprPlatform 
 - Each display and each native Space has its own tree.
 - Fullscreen, minimized and hidden windows leave a ghost slot in the tree and return to it later.
 
-## Throws (the drag trick)
-1. Mouse-down on an empty titlebar spot.
-2. Post the native ⌥N.
-3. Wait for the Space to change.
-4. Mouse-up, then put the cursor back.
+## Throws
+1. The Dock takes hold of the window (`CoreDockSendDragWindowMessage`).
+2. Post the native ⌥N and wait for the Space to change.
+3. Release the window (always), then confirm its Space.
 
-Focus follows the window. Details and failure cases are in [limitations](LIMITATIONS.md#moving-windows-between-spaces).
+The fallback drags the titlebar: mouse-down on an empty spot, ⌥N, mouse-up, cursor back. A throw to a Desktop on another display moves the window by Accessibility. Focus follows the window. Details and failure cases are in [limitations](LIMITATIONS.md#moving-windows-between-spaces).
+
+## Moving a Desktop
+⌃⌥⇧N asks SkyLight to reorder the current Space (macOS 27+), then reads the order back. Trees are keyed by Space id, so layouts follow their Desktop.
+
+## Private calls
+Two private functions change state: the two above. Both work with SIP on, both may break in a macOS update, and both are checked afterwards. The other private calls only read.
+
+## Desktop numbers
+Numbers are global across displays. This is from how macOS behaves and is not verified on a multi-display Mac.
 
 ## Coordinates
 Everything in the core is in top-left-origin points, the convention Accessibility uses. HyprPlatform converts from NSScreen's bottom-left frames with `y_top = primaryScreenHeight - (frame.origin.y + frame.height)`.

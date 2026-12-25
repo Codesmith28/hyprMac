@@ -43,6 +43,18 @@ import Testing
         lock2.release()
     }
 
+    /// Two simultaneous starts see each other in LaunchServices: the file lock decides.
+    @Test func freeLockWinsOverLaunchServices() {
+        let path = tempLockPath()
+        defer { try? FileManager.default.removeItem(atPath: (path as NSString).deletingLastPathComponent) }
+
+        let first = SingleInstanceLock(lockPath: path, bundleID: "test", otherInstance: { _ in 42 })
+        let second = SingleInstanceLock(lockPath: path, bundleID: "test", otherInstance: { _ in 42 })
+        #expect(first.acquire() == .acquired)
+        #expect(second.acquire() == .alreadyRunning(pid: 42))
+        first.release()
+    }
+
     @Test func deinitReleasesFileLock() {
         let path = tempLockPath()
         defer { try? FileManager.default.removeItem(atPath: (path as NSString).deletingLastPathComponent) }

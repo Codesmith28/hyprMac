@@ -25,6 +25,15 @@ extension Coordinator {
         return small
     }
 
+    /// Which rule floats a window the reconcile decided is floating, in the order they apply.
+    func floatReason(id: UInt64, platform: WindowState, ruleFloat: Bool) -> FloatReason {
+        if platform == .floating { return .notTileable }
+        if floatOverride[id] == true { return .user }
+        if fights.isUncooperative(id) { return .fights }
+        if floatDecided[id] == true { return .small }
+        return ruleFloat ? .appRule : .titleRule
+    }
+
     /// `rules.float_title`: decided once per window from the first non-empty title it shows (titles of
     /// tabbed apps change constantly, so later titles never flip the decision). The ⌥⇧F override wins.
     func floatsByTitle(id: UInt64, title: String?) -> Bool {

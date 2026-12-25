@@ -30,12 +30,6 @@ import Testing
         c.floatMinHeight = 0
         #expect(!FloatPolicy.shouldFloat(firstSeenSize: CGSize(width: 1, height: 1), config: c))
     }
-
-    @Test func overrideWins() {
-        let small = CGSize(width: 100, height: 100), big = CGSize(width: 900, height: 700)
-        #expect(!FloatPolicy.shouldFloat(firstSeenSize: small, config: cfg, override: .tiled))
-        #expect(FloatPolicy.shouldFloat(firstSeenSize: big, config: cfg, override: .floating))
-    }
 }
 
 /// Kit integration with the real engine: small windows float and keep their own frame.

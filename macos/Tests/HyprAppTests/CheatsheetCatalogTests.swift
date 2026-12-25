@@ -16,6 +16,8 @@ struct CheatsheetCatalogTests {
     @Test func defaultsRenderAsKeycaps() {
         #expect(entry(.switchDesktop)?.keys == [["⌥", "1–9"]])
         #expect(entry(.throwWindow)?.keys == [["⌥", "⇧", "1–9"]])
+        #expect(entry(.moveDesktop)?.keys == [["⌃", "⌥", "⇧", "1–9"]])
+        #expect(entry(.moveDesktop)?.detail == "Move this Desktop to position N")
         #expect(entry(.toggleFloat)?.keys == [["⌥", "⇧", "F"]])
         #expect(entry(.fullscreen)?.keys == [["⌥", "⇧", "⌘", "F"]])
         #expect(entry(.fullscreen)?.title == "Fullscreen")
@@ -39,6 +41,8 @@ struct CheatsheetCatalogTests {
         var keys = KeyBindings.defaults
         keys.switchModifiers = []
         keys.focusKeys = []
+        keys.moveDesktopModifiers = []
+        #expect(entry(.moveDesktop, keys) == nil)
         #expect(entry(.switchDesktop, keys) == nil)
         #expect(entry(.focus, keys) == nil)
         #expect(entry(.swap, keys) != nil)

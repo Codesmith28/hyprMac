@@ -756,8 +756,6 @@ t_make_dry_run() {
     contains "make uninstall DRY_RUN=1" "$out" "scripts/uninstall.sh --dry-run"
     out="$(env -u DRY_RUN make -s -C "$ROOT" -n uninstall)"
     not_contains "make uninstall" "$out" "--dry-run"
-    out="$(env -u DRY_RUN make -s -C "$ROOT" -n preflight)"
-    contains "make preflight" "$out" "scripts/install.sh --preflight"
 }
 
 t_preflight() {
@@ -977,7 +975,7 @@ t_install_without_identity_is_unchanged() {
     check "upgrade resets Accessibility as before" grep -q "^tccutil reset Accessibility $BID" "$FAKE_STATE/calls.log"
     check "upgrade resets Input Monitoring on ad-hoc build" grep -q "^tccutil reset ListenEvent $BID" "$FAKE_STATE/calls.log"
     check "upgrade opens System Settings" grep -q "^open x-apple.systempreferences" "$FAKE_STATE/calls.log"
-    eq "no codesign calls" 0 "$(calls '^codesign')"
+    eq "nothing signed" 0 "$(calls '^codesign --force')"
     contains "re-enable message" "$OUT" "re-enable hyprMac under Accessibility"
     uninst; expect_rc "uninstall" 0
     same_fp "ad-hoc roundtrip" "$fp"
@@ -1039,7 +1037,7 @@ t_upgrade_resigns_unsigned_build_and_tolerates_failure() {
     make_fake_app "$APP_SRC" 2            # build made before the identity existed: unsigned
     inst; expect_rc "upgrade" 0
     eq "installed copy re-signed" "$h" "$(fake_sig "$HOME/Applications/hyprMac.app")"
-    check "codesign on the installed path" grep -q "^codesign --force --sign $h --options runtime --identifier $BID $HOME/Applications/hyprMac.app" "$FAKE_STATE/calls.log"
+    check "codesign on the staged copy" grep -q "^codesign --force --sign $h --options runtime --identifier $BID $HOME/Applications/.hyprMac-update/hyprMac.app" "$FAKE_STATE/calls.log"
     # codesign failing keeps the install working (ad-hoc/unsigned copy stays).
     make_fake_app "$APP_SRC" 3
     FAKE_SIGN_IDENTITY_FAILS=1 inst; expect_rc "upgrade with failing identity signing" 0
@@ -1094,8 +1092,8 @@ t_sign_identity_dry_run_and_make() {
     check "still there" test "$(id_hash)" != absent
     out="$(env -u DRY_RUN make -s -C "$ROOT" -n sign-identity DRY_RUN=1)"
     contains "make sign-identity DRY_RUN=1" "$out" "scripts/sign_identity.sh create --dry-run"
-    out="$(env -u DRY_RUN make -s -C "$ROOT" -n sign-identity-remove)"
-    contains "make sign-identity-remove" "$out" "scripts/sign_identity.sh remove"
+    out="$(env -u DRY_RUN make -s -C "$ROOT" -n sign-identity REMOVE=1)"
+    contains "make sign-identity REMOVE=1" "$out" "scripts/sign_identity.sh remove"
     out="$(env -u DRY_RUN make -s -C "$ROOT" -n app)"
     contains "make app signs through the script" "$out" "scripts/sign_identity.sh sign build/hyprMac.app"
     not_contains "make app does not sign the bundle with codesign directly" "$out" "--identifier dev.codesmith28.hyprmac build/hyprMac.app"
@@ -1143,7 +1141,7 @@ t_hyprmac_cli() {
     local cli="$SCRIPTS/hyprmac" out
     out="$("$cli" 2>&1)"; RC=$?
     expect_rc "no args" 0
-    eq "usage is 4 lines" 4 "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+    eq "usage lines" 9 "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
     for a in -h --help; do out="$("$cli" $a 2>&1)"; RC=$?; expect_rc "$a" 0; contains "$a usage" "$out" "usage: hyprmac"; done
     for a in --bogus "--reload now" -x; do out="$("$cli" $a 2>&1)"; RC=$?; expect_rc "$a" 2; contains "$a usage" "$out" "usage: hyprmac"; done
     # --reload sends SIGHUP to the (fake) running app, and complains when there is none.
@@ -1154,12 +1152,170 @@ t_hyprmac_cli() {
     out="$(PATH="$S/bin:$PATH" "$cli" --reload 2>&1)"; RC=$?
     expect_rc "reload" 0
     check "SIGHUP sent" grep -q "^pkill -HUP -x hyprMac" "$FAKE_STATE/calls.log"
-    # --update pipes the installer from GitHub into sh (curl is faked here).
-    printf '#!/bin/sh\necho "$*" >"%s/curl.args"\n' "$S" >"$S/bin/curl"
+}
+
+# curl for `hyprmac --update`: releases/latest is version $1; install.sh only records that it ran.
+fake_curl() {
+    cat >"$S/bin/curl" <<CURL
+#!/bin/sh
+echo "\$*" >>"$S/curl.args"
+case "\$*" in
+    *releases/latest*) printf 'https://github.com/Codesmith28/hyprMac/releases/tag/v$1' ;;
+    *) echo 'touch "$S/installer-ran"' ;;
+esac
+CURL
     chmod +x "$S/bin/curl"
+}
+app_version() { /usr/bin/plutil -extract CFBundleShortVersionString raw "$ROOT/macos/Resources/Info.plist"; }
+
+t_hyprmac_update() {
+    local cli="$APP_SRC/Contents/Resources/scripts/hyprmac" out fp="$S/fp.before"
+    sys_fp >"$fp"
+    fake_curl "$(app_version)"
     out="$(PATH="$S/bin:$PATH" "$cli" --update 2>&1)"; RC=$?
-    expect_rc "update" 0
+    expect_rc "same version" 0
+    contains "says so" "$out" "already up to date"
+    check "installer not run" test ! -e "$S/installer-ran"
+    check "install.sh not even fetched" test -z "$(grep install.sh "$S/curl.args")"
+    same_fp "same version" "$fp"
+    fake_curl 999.0.0
+    out="$(PATH="$S/bin:$PATH" "$cli" --update 2>&1)"; RC=$?
+    expect_rc "newer release" 0
     contains "fetches install.sh from main" "$(cat "$S/curl.args")" "Codesmith28/hyprMac/main/install.sh"
+    check "installer run" test -e "$S/installer-ran"
+    printf '#!/bin/sh\nexit 22\n' >"$S/bin/curl"
+    out="$(PATH="$S/bin:$PATH" "$cli" --update 2>&1)"; RC=$?
+    expect_rc "download failure" 1
+}
+
+t_hyprmac_doctor_version_check_config() {
+    local cli="$APP_SRC/Contents/Resources/scripts/hyprmac" out
+    printf '#!/bin/sh\necho "bin $*"\n' >"$APP_SRC/Contents/MacOS/hyprMac"
+    printf '#!/bin/sh\necho "%s"\n' "$S/tmp/" >"$S/bin/getconf"
+    chmod +x "$S/bin/getconf"
+    out="$("$cli" --version 2>&1)"; RC=$?
+    expect_rc "--version" 0
+    eq "--version" "hyprMac $(app_version)" "$out"
+    eq "--check-config" "bin --check-config" "$("$cli" --check-config 2>&1)"
+    eq "--check-config file" "bin --check-config /x y.lua" "$("$cli" --check-config "/x y.lua" 2>&1)"
+    eq "doctor without the app" "bin --doctor" "$(PATH="$S/bin:$PATH" "$cli" --doctor 2>&1)"
+    echo manual >"$FAKE_STATE/running"
+    echo "live report" >"$FAKE_STATE/doctor-report"
+    out="$(PATH="$S/bin:$PATH" "$cli" --doctor 2>&1)"; RC=$?
+    expect_rc "doctor" 0
+    eq "doctor prints the app's report" "live report" "$out"
+    check "report deleted" test ! -e "$S/tmp/hyprmac-doctor.txt"
+    rm "$FAKE_STATE/doctor-report"
+    out="$(PATH="$S/bin:$PATH" "$cli" --doctor 2>&1)"; RC=$?
+    expect_rc "doctor without an answer" 1
+}
+
+t_upgrade_failure_keeps_old_app() {
+    local dest="$HOME/Applications/hyprMac.app" case_name
+    inst; expect_rc "install" 0
+    for case_name in info signature stage app swap; do
+        make_fake_app "$APP_SRC" 2
+        : >"$FAKE_STATE/calls.log"
+        case "$case_name" in
+            info) echo junk >"$APP_SRC/Contents/Info.plist"; inst ;;
+            signature) mkdir "$APP_SRC/Contents/_CodeSignature"; FAKE_FAIL="codesign --verify" inst ;;
+            *) HYPR_FAIL_AT="upgrade_$case_name" inst ;;
+        esac
+        expect_rc "[$case_name] upgrade" 1
+        eq "[$case_name] old app kept" 1 "$(cat "$dest/Contents/Resources/version")"
+        check "[$case_name] app running" test -e "$FAKE_STATE/running"
+        check "[$case_name] agent loaded" grep -qx "$BID" "$FAKE_STATE/launchd.loaded"
+        check "[$case_name] stage removed" test ! -e "$HOME/Applications/.hyprMac-update"
+        eq "[$case_name] grants kept" 0 "$(calls '^tccutil reset')"
+        case "$case_name" in
+            info | signature | stage | app) eq "[$case_name] app never stopped" 0 "$(calls '^launchctl (kill|bootout)')" ;;
+        esac
+    done
+}
+
+t_upgrade_identical_bundle_keeps_grants() {
+    inst; expect_rc "install" 0
+    : >"$FAKE_STATE/calls.log"
+    inst; expect_rc "same bundle again" 0
+    eq "no tccutil reset" 0 "$(calls '^tccutil reset')"
+    eq "System Settings not opened" 0 "$(calls '^open ')"
+    check "app running" test -e "$FAKE_STATE/running"
+    check "stage removed" test ! -e "$HOME/Applications/.hyprMac-update"
+}
+
+t_upgrade_with_launch_at_login_off() {
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install" 0
+    "$LAUNCHCTL" disable "gui/$UID_VAL/$BID"
+    make_fake_app "$APP_SRC" 2
+    inst; expect_rc "upgrade" 0
+    eq "new version" 2 "$(cat "$HOME/Applications/hyprMac.app/Contents/Resources/version")"
+    check "agent loaded" grep -qx "$BID" "$FAKE_STATE/launchd.loaded"
+    check "Launch at Login still off" grep -qx "$BID" "$FAKE_STATE/launchd.disabled"
+    uninst; expect_rc "uninstall" 0
+    same_fp "login off roundtrip" "$fp"
+}
+
+t_shared_folders_with_other_files() {
+    inst; expect_rc "install" 0
+    echo other >"$HOME/.local/bin/uv"
+    echo other >"$HOME/.config/other.toml"
+    echo other >"$HOME/Library/LaunchAgents/com.example.plist"
+    echo '{}' >"$HOME/.config/hyprmac/state.json"
+    uninst; expect_rc "uninstall" 0
+    contains "warns" "$OUT" "now holds other files"
+    not_contains "state.json is not a user edit" "$OUT" "your edited"
+    check "other files kept" test -f "$HOME/.local/bin/uv" -a -f "$HOME/.config/other.toml"
+    check "config removed" test ! -e "$HOME/.config/hyprmac"
+    check "no FAILED marker" test ! -e "$HOME/Library/Application Support/hyprMac-verify"
+    inst; expect_rc "reinstall" 0
+}
+
+t_interrupted_first_install() {
+    local fp="$S/fp.before" m="$HOME/$STATE_DIR_REL/manifest"
+    sys_fp >"$fp"
+    inst; expect_rc "install" 0
+    grep -vx "install_complete ;" "$m" >"$m.tmp"; mv "$m.tmp" "$m"
+    inst; expect_rc "install again" 0
+    contains "says why" "$OUT" "did not finish"
+    not_contains "not treated as an upgrade" "$OUT" "replacing the app bundle only"
+    check "completed" grep -qx "install_complete ;" "$m"
+    uninst; expect_rc "uninstall" 0
+    same_fp "interrupted install roundtrip" "$fp"
+}
+
+t_create_desktops_marker() {
+    local marker="$HOME/Library/Application Support/hyprMac/create-desktops" fp="$S/fp.before"
+    sys_fp >"$fp"
+    inst; expect_rc "install" 0
+    check "written on a fresh install" test -f "$marker"
+    uninst; expect_rc "uninstall" 0
+    contains "verified" "$OUT" "rollback verified"
+    check "removed by uninstall" test ! -e "$marker"
+    HYPR_FAIL_AT="done" inst
+    check "removed by rollback" test ! -e "$marker"
+    same_fp "marker rollback" "$fp"
+    inst; rm "$marker"
+    make_fake_app "$APP_SRC" 2
+    inst; expect_rc "upgrade" 0
+    check "not written on update" test ! -e "$marker"
+}
+
+t_curl_installer_arch() {
+    local fp="$S/fp.before"
+    sys_fp >"$fp"
+    make_zip
+    printf '#!/bin/sh\necho x86_64\n' >"$S/bin/uname"
+    printf '#!/bin/sh\necho 0\n' >"$S/bin/sysctl"
+    chmod +x "$S/bin/uname" "$S/bin/sysctl"
+    PATH="$S/bin:$PATH" curl_install
+    eq "Intel refused" 1 "$RC"
+    contains "says why" "$OUT" "Apple silicon"
+    same_fp "Intel" "$fp"
+    printf '#!/bin/sh\necho 1\n' >"$S/bin/sysctl"
+    DRY_RUN=1 PATH="$S/bin:$PATH" curl_install
+    expect_rc "Rosetta shell on Apple silicon" 0
 }
 
 # ------------------------------- press-and-hold, keybindings, lock, legacy --
@@ -1422,10 +1578,10 @@ tap() { # name function
     )"
     rc=$?
     if [ "$rc" = 0 ]; then
-        echo "ok $N - $1"
+        echo "ok $N/$TOTAL - $1"
         [ -z "$out" ] || printf '%s\n' "$out"
     else
-        echo "not ok $N - $1"
+        echo "not ok $N/$TOTAL - $1"
         printf '%s\n' "$out"
         FAILED=$((FAILED + 1))
         FAILED_NAMES="$FAILED_NAMES
@@ -1433,7 +1589,9 @@ tap() { # name function
     fi
 }
 
+TOTAL="$(sed -n 's/^tap "\([^"]*\)".*/\1/p' "$HERE/run.sh" | grep -cF -- "$FILTER")"
 echo "TAP version 13"
+echo "1..$TOTAL"
 tap "1 clean install then uninstall leaves zero diff" t_clean_roundtrip
 tap "2 install twice (upgrade) then uninstall restores originals" t_upgrade
 tap "3 uninstall without install is a no-op" t_uninstall_without_install
@@ -1455,7 +1613,7 @@ tap "18 quit via SIGTERM (launchd or pkill), SIGKILL after 3 s, never Apple Even
 tap "19 lsregister counts only the installed path; build copies ignored" t_lsregister_build_copies
 tap "20 Stage Manager read-back, visibility note, no WindowManager restart" t_stage_manager_verify
 tap "21 logs and crash reports: new ones removed, pre-existing restored" t_crash_reports
-tap "22 make install/uninstall DRY_RUN=1 pass --dry-run; make preflight" t_make_dry_run
+tap "22 make install/uninstall DRY_RUN=1 pass --dry-run" t_make_dry_run
 tap "23 --preflight is read-only and reports the planned changes" t_preflight
 tap "24 C1 manifest paths are allowlisted; tampered/torn manifests are refused" t_c1_manifest_paths_not_trusted
 tap "25 H1 a failed undo keeps manifest, journal and backups; retry finishes" t_h1_failed_undo_keeps_state
@@ -1484,7 +1642,15 @@ tap "47 DefaultKeyBinding.dict: symlink, unparseable, and all-target-keys-presen
 tap "48 hyprMac.lock: runtime lock removed cleanly; pre-existing lock backed up and restored" t_lock_file_residue
 tap "49 pre-existing launchd_override disabled + launchagent_preloaded restored on uninstall" t_launchd_override_disabled_and_preloaded
 tap "50 legacy manifest (hotkey 125 replaced b64) and legacy snapshot compatibility" t_legacy_manifest_and_snapshot_compat
-echo "1..$N"
+tap "51 a failed upgrade keeps the old app running" t_upgrade_failure_keeps_old_app
+tap "52 upgrading to an identical bundle keeps the grants" t_upgrade_identical_bundle_keeps_grants
+tap "53 upgrade with Launch at Login off works and keeps it off" t_upgrade_with_launch_at_login_off
+tap "54 uninstall keeps shared folders other software filled, and reinstall works" t_shared_folders_with_other_files
+tap "55 an interrupted first install is undone, not upgraded" t_interrupted_first_install
+tap "56 create-desktops marker: fresh install only, removed by uninstall and rollback" t_create_desktops_marker
+tap "57 hyprmac --update: same version is a no-op, failed download exits non-zero" t_hyprmac_update
+tap "58 hyprmac --doctor, --version, --check-config" t_hyprmac_doctor_version_check_config
+tap "59 curl installer refuses Intel, accepts a Rosetta shell" t_curl_installer_arch
 if [ "$FAILED" -gt 0 ]; then
     echo "# FAILED $FAILED of $N:$FAILED_NAMES"
     exit 1

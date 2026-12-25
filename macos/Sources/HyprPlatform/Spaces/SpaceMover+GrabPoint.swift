@@ -30,15 +30,10 @@ extension SpaceMover {
     /// of that same window. Controls (tabs, buttons, fields, etc.) are rejected.
     public static func isAcceptableGrab(_ hit: AXHit?, for window: WindowRef) -> Bool {
         guard let hit, !rejectedRoles.contains(hit.role) else { return false }
-        let belongsToWindow = (hit.window == window) || (hit.isWindowItself && hit.pid == window.pid)
-        guard belongsToWindow else { return false }
+        // Never "same app": another window of it may cover the point.
+        guard hit.window == window else { return false }
         if hit.isWindowItself || hit.role == "AXWindow" { return true }
         return acceptedAreaRoles.contains(hit.role)
-    }
-
-    /// The topmost on-screen layer-0 window containing `point` (window-server truth).
-    public static func topmostWindow(at point: CGPoint, in onscreen: [OnscreenWindow]) -> CGWindowID? {
-        onscreen.first { $0.layer == 0 && $0.isOnscreen && $0.bounds.contains(point) }?.id
     }
 
     /// Checks whether the window server agrees the target window (or its child/accessory surface) is topmost at `point`.

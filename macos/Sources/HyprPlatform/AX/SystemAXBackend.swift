@@ -17,7 +17,7 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
     public static let defaultMessagingTimeout: Float = 0.25
 
     private let lock = NSLock()
-    private var cache: [WindowRef: AXUIElement] = [:]
+    private var cache = WindowElementCache<AXUIElement>()
     private let systemWide = AXUIElementCreateSystemWide()
 
     public init(messagingTimeout: Float = SystemAXBackend.defaultMessagingTimeout) {
@@ -39,7 +39,7 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
     public func setMessagingTimeout(pid: pid_t, seconds: Float) {}
 
     public func forget(pid: pid_t) {
-        lock.lock(); cache = cache.filter { $0.key.pid != pid }; lock.unlock()
+        lock.lock(); cache.forget(pid: pid); lock.unlock()
     }
 
     public func windows(pid: pid_t) throws -> [WindowRef] {
@@ -55,19 +55,22 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
                 list.append(main)
             }
         }
-        var refs: [WindowRef] = []
-        lock.lock()
-        cache = cache.filter { $0.key.pid != pid }
-        for el in list {
-            guard let wid = PrivateAPI.windowID(of: el) else { continue }
-            let ref = WindowRef(pid: pid, windowID: wid)
-            if cache[ref] == nil {
-                cache[ref] = el
-                refs.append(ref)
-            }
+        let listed = list.compactMap { el in
+            PrivateAPI.windowID(of: el).map { (WindowRef(pid: pid, windowID: $0), el) }
         }
-        lock.unlock()
-        return refs
+        lock.lock(); defer { lock.unlock() }
+        return cache.store(listed)
+    }
+
+    /// Runs `body` on the window's element; a dead element leaves the cache.
+    private func withElement<T>(_ window: WindowRef, _ body: (AXUIElement) throws -> T) throws -> T {
+        let el = try element(for: window)
+        do {
+            return try body(el)
+        } catch AXBackendError.invalidUIElement {
+            lock.lock(); cache[window] = nil; lock.unlock()
+            throw AXBackendError.invalidUIElement
+        }
     }
 
     /// Resolves (and caches) the element for a ref.
@@ -89,7 +92,10 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
     /// `AXUIElementIsAttributeSettable` only if the app answered. `cannotComplete` propagates,
     /// so a hung app costs one timeout, not ten.
     public func facts(of window: WindowRef) throws -> WindowFacts {
-        let el = try element(for: window)
+        try withElement(window) { try facts(of: window, element: $0) }
+    }
+
+    private func facts(of window: WindowRef, element el: AXUIElement) throws -> WindowFacts {
         var raw: CFArray?
         let err = AXUIElementCopyMultipleAttributeValues(el, AXDecoding.factAttributes as CFArray,
                                                          AXCopyMultipleAttributeOptions(rawValue: 0), &raw)
@@ -108,28 +114,28 @@ public final class SystemAXBackend: AXBackend, @unchecked Sendable {
     }
 
     public func frame(of window: WindowRef) throws -> CGRect {
-        guard let rect = try rect(of: try element(for: window)) else { throw AXBackendError.noValue }
+        guard let rect = try withElement(window, { try rect(of: $0) }) else { throw AXBackendError.noValue }
         return rect
     }
 
     public func setPosition(_ origin: CGPoint, of window: WindowRef) throws {
         var o = origin
         guard let v = AXValueCreate(.cgPoint, &o) else { throw AXBackendError.noValue }
-        try set(try element(for: window), kAXPositionAttribute, v)
+        try withElement(window) { try set($0, kAXPositionAttribute, v) }
     }
 
     public func setSize(_ size: CGSize, of window: WindowRef) throws {
         var s = size
         guard let v = AXValueCreate(.cgSize, &s) else { throw AXBackendError.noValue }
-        try set(try element(for: window), kAXSizeAttribute, v)
+        try withElement(window) { try set($0, kAXSizeAttribute, v) }
     }
 
     public func bool(_ attribute: AXBoolAttribute, of window: WindowRef) throws -> Bool {
-        AXDecoding.bool(try copy(try element(for: window), attribute.rawValue))
+        AXDecoding.bool(try withElement(window) { try copy($0, attribute.rawValue) })
     }
 
     public func setBool(_ attribute: AXBoolAttribute, _ value: Bool, of window: WindowRef) throws {
-        try set(try element(for: window), attribute.rawValue, value as CFBoolean)
+        try withElement(window) { try set($0, attribute.rawValue, value as CFBoolean) }
     }
 
     public func raise(_ window: WindowRef) throws {

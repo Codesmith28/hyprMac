@@ -37,7 +37,7 @@ struct Extras {
 Extras extras_of_file(const std::string &path) {
     Extras e{HM_OK, {}, {}};
     static char json[65536];
-    char err[512];
+    char err[512] = "";  // only written on failure
     e.status = hm_config_load_extras(path.c_str(), json, sizeof json, err, sizeof err);
     e.json = json;
     e.err = err;
@@ -56,10 +56,10 @@ Extras extras(const std::string &lua) {
 bool has(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 const char *kDefaultJson =
-    R"({"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","rotate_split":"alt+shift+r"},"rules":{"ignore":[],"float":[]},"osd_popup":true})";
+    R"({"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt","rotate_split":"alt+shift+r"},"rules":{"ignore":[],"float":[]},"osd_popup":true})";
 
 const char *kShippedExampleJson =
-    R"({"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","center_window":"alt+shift+c","toggle_fullscreen":"alt+shift+cmd+f","focus_left":"alt+shift+h","focus_down":"alt+shift+j","focus_up":"alt+shift+k","focus_right":"alt+shift+l","move_left":"alt+shift+cmd+h","move_down":"alt+shift+cmd+j","move_up":"alt+shift+cmd+k","move_right":"alt+shift+cmd+l","rotate_split":"alt+shift+r"},"rules":{"ignore":["com.docker.docker","com.mongodb.compass"],"float":["com.apple.systempreferences","com.apple.calculator"]},"osd_popup":true})";
+    R"({"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt","center_window":"alt+shift+c","toggle_fullscreen":"alt+shift+cmd+f","focus_left":"alt+shift+h","focus_down":"alt+shift+j","focus_up":"alt+shift+k","focus_right":"alt+shift+l","move_left":"alt+shift+cmd+h","move_down":"alt+shift+cmd+j","move_up":"alt+shift+cmd+k","move_right":"alt+shift+cmd+l","rotate_split":"alt+shift+r"},"rules":{"ignore":["com.docker.docker","com.mongodb.compass"],"float":["com.apple.systempreferences","com.apple.calculator"]},"osd_popup":true})";
 
 std::string parse_err(const char *text, bool key) {
     hypr::Chord c;
@@ -230,8 +230,8 @@ TEST_CASE("extras: toggle_fullscreen is accepted, canonical, absent by default a
     e = extras("config = { keys = { toggle_fullscreen = 'alt+shift' } }\n");
     CHECK(e.status == HM_ERR_CONFIG);
     CHECK(has(e.err, "<path>: keys.toggle_fullscreen: needs exactly one key"));
-    e = extras("config = { keys = { toggle_fullscreen = 'alt+shift+h' } }\n");  // not a conflict: ⌥⇧H is focus_left
-    CHECK(e.status == HM_OK);
+    e = extras("config = { keys = { toggle_fullscreen = 'alt+shift+h' } }\n");
+    CHECK(e.err == "<path>: keys.toggle_fullscreen: 'alt+shift+h' is already used by the default focus_left shortcut");
 }
 
 TEST_CASE("extras: the new actions validate like the existing ones") {
@@ -276,6 +276,52 @@ TEST_CASE("extras: the new actions validate like the existing ones") {
     CHECK(std::memcmp(&c, &before, sizeof c) == 0);
 }
 
+TEST_CASE("extras: every chord the user sets is checked against the others and the active defaults") {
+    auto err = [](const std::string &keys) { return extras("config = { keys = { " + keys + " } }\n").err; };
+    CHECK(err("focus_left = 'alt+shift+f'") == "<path>: keys.focus_left: 'alt+shift+f' is already used by keys.toggle_float");
+    CHECK(err("focus_left = 'alt+shift+x', move_left = 'alt+shift+x'") ==
+          "<path>: keys.move_left: 'alt+shift+x' is already used by keys.focus_left");
+    CHECK(err("center_window = 'alt+shift+h'") ==
+          "<path>: keys.center_window: 'alt+shift+h' is already used by the default focus_left shortcut");
+    CHECK(err("toggle_float = 'alt+shift+slash'") ==
+          "<path>: keys.toggle_float: 'alt+shift+slash' is already used by the shortcuts cheatsheet");
+    // The arrow bound beside each letter counts too.
+    CHECK(err("focus_left = 'alt+shift+x', move_left = 'alt+shift+z'") ==
+          "<path>: keys.move_left (its arrow key): 'alt+shift+left' is already used by keys.focus_left (its arrow key)");
+    CHECK(err("focus_left = 'alt+shift+left'").empty());  // the arrow itself: bound once
+    CHECK(has(err("center_window = 'alt+1'"), "keys.center_window: conflicts with the Desktop switch shortcut for Desktop 1"));
+    CHECK(has(err("focus_up = 'alt+shift+2'"), "keys.focus_up: conflicts with the throw shortcut for Desktop 2"));
+    CHECK(has(err("move_desktop = 'ctrl+cmd', toggle_float = 'ctrl+cmd+3'"), "keys.toggle_float: conflicts with the move Desktop shortcut for Desktop 3"));
+}
+
+TEST_CASE("extras: move_desktop takes modifiers only and differs from throw and switch") {
+    auto e = extras("config = { keys = { move_desktop = 'ctrl+cmd' } }\n");
+    CHECK(has(e.json, R"("move_desktop":"ctrl+cmd")"));
+    CHECK(extras("config = { keys = { move_desktop = 'alt+shift' } }\n").err ==
+          "<path>: keys.move_desktop: must differ from keys.throw (both are 'alt+shift')");
+    CHECK(extras("config = { keys = { move_desktop = 'alt' } }\n").err ==
+          "<path>: keys.move_desktop: must differ from keys.switch (both are 'alt')");
+    CHECK(has(extras("config = { keys = { move_desktop = 'alt+x' } }\n").err, "keys.move_desktop: 'x' is a key"));
+    CHECK(has(extras("config = { keys = { move_destkop = 'alt' } }\n").err, "did you mean 'move_desktop'?"));
+    // The default gives way to an older config that already uses its modifiers.
+    e = extras("config = { keys = { throw = 'ctrl+alt+shift' } }\n");
+    CHECK(e.err.empty());
+    CHECK(!has(e.json, "move_desktop"));
+    CHECK(extras("config = { keys = { resize_left = 'ctrl+alt+shift+1' } }\n").err.empty());
+}
+
+TEST_CASE("chord grammar: spaces around '+', and Shift alone only with f-keys") {
+    hypr::Chord c;
+    CHECK(hypr::parse_chord(" alt + shift +f ", true, c).empty());
+    CHECK(hypr::format_chord(c) == "alt+shift+f");
+    CHECK_FALSE(parse_err("alt + + f", true).empty());
+    const std::string typing = "Shift alone would swallow typing; add ctrl, alt or cmd";
+    CHECK(parse_err("shift+h", true) == typing);
+    CHECK(parse_err("shift+f", true) == typing);
+    CHECK(parse_err("shift", false) == typing);
+    CHECK(parse_err("shift+f5", true).empty());
+}
+
 TEST_CASE("extras: two new actions on the same shortcut are rejected") {
     auto e = extras("config = { keys = { toggle_zoom = 'alt+shift+z', rotate_split = 'alt+shift+z' } }\n");
     CHECK(e.status == HM_ERR_CONFIG);
@@ -294,11 +340,11 @@ TEST_CASE("extras: defaults equal the hard-coded behaviour") {
 TEST_CASE("extras: custom keys come back canonical") {
     auto e = extras("config = { keys = { throw = 'Ctrl+Alt', toggle_float = 'ALT+shift+Space', switch = 'ctrl' } }\n");
     REQUIRE(e.status == HM_OK);
-    CHECK(e.json == R"({"keys":{"throw":"ctrl+alt","toggle_float":"alt+shift+space","switch":"ctrl","rotate_split":"alt+shift+r"},)"
+    CHECK(e.json == R"({"keys":{"throw":"ctrl+alt","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+space","switch":"ctrl","rotate_split":"alt+shift+r"},)"
                     R"("rules":{"ignore":[],"float":[]},"osd_popup":true})");
     e = extras("config = { keys = { toggle_float = 'ctrl+alt+t' } }\n");  // partial table: others keep defaults
     REQUIRE(e.status == HM_OK);
-    CHECK(has(e.json, R"("throw":"alt+shift","toggle_float":"ctrl+alt+t","switch":"alt")"));
+    CHECK(has(e.json, R"("throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"ctrl+alt+t","switch":"alt")"));
 }
 
 TEST_CASE("extras: grammar errors use the loader style and keep the previous config") {

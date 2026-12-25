@@ -161,7 +161,7 @@ import Testing
         let (h, a, _, _) = setup()
         h.desk.updateQuirks(a) { $0.notReadyCalls = 1 }
         throwFocused(h, 2)
-        #expect(h.recorder.throwFailures == ["Accessibility error: cannotComplete"])
+        #expect(h.recorder.throwFailures == ["The app didn't let hyprMac move its window (Accessibility error: cannotComplete). Try again."])
         #expect(h.desk.space(of: a) == h.s1)
     }
 

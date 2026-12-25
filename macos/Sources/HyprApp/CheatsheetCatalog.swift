@@ -4,7 +4,7 @@ import HyprPlatform
 struct CheatsheetEntry: Equatable, Identifiable {
     /// Which animation illustrates the shortcut.
     enum Illustration: String, CaseIterable {
-        case switchDesktop, throwWindow, focus, swap, reSplit, toggleFloat, fullscreen, center, help
+        case switchDesktop, throwWindow, moveDesktop, focus, swap, reSplit, toggleFloat, fullscreen, center, help
     }
 
     var id: Illustration { illustration }
@@ -31,7 +31,7 @@ struct CheatsheetExtra: Equatable, Identifiable {
 }
 
 /// What the cheatsheet lists, derived from the live key bindings so it never goes stale.
-/// Anything unbound is left out, like in `ShortcutList`.
+/// Anything unbound is left out.
 enum CheatsheetCatalog {
     static func entries(for keys: KeyBindings) -> [CheatsheetEntry] {
         var list: [CheatsheetEntry] = []
@@ -43,6 +43,11 @@ enum CheatsheetCatalog {
             list.append(.init(illustration: .throwWindow, title: "Throw window",
                               detail: "Send the focused window to Desktop N",
                               keys: [caps(keys.throwModifiers) + ["1–9"]]))
+        }
+        if !keys.moveDesktopModifiers.isEmpty {
+            list.append(.init(illustration: .moveDesktop, title: "Move desktop",
+                              detail: "Move this Desktop to position N",
+                              keys: [caps(keys.moveDesktopModifiers) + ["1–9"]]))
         }
         let focus = directional(keys.focusKeys)
         if !focus.isEmpty {

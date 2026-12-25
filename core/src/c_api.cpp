@@ -88,7 +88,7 @@ long hypr::diag::live_plan_buffers() { return g_live_plan_buffers.load(std::memo
 
 extern "C" {
 
-const char *hm_version(void) { return "0.1.0"; }
+const char *hm_version(void) { return "0.3.6"; }
 
 hm_engine *hm_engine_create(const hm_config *cfg) {
     try {
@@ -161,6 +161,10 @@ hm_status hm_engine_relayout(hm_engine *engine, hm_space_id space, hm_plan *out)
 hm_status hm_engine_report_min_size(hm_engine *engine, hm_window_id window, double min_w, double min_h) {
     if (!engine) return HM_ERR_INVALID_ARGUMENT;
     return guarded([&] { return engine->impl.report_min_size(window, min_w, min_h); });
+}
+
+void hm_engine_reset_min_sizes(hm_engine *engine) {
+    if (engine) engine->impl.reset_min_sizes();
 }
 
 hm_status hm_engine_swap(hm_engine *engine, hm_window_id a, hm_window_id b, hm_plan *out) {

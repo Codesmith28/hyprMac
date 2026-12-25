@@ -50,7 +50,7 @@ jobs:
           # No usable base (new branch, force push): assume yes.
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo "scripts=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE" HEAD | grep -qE '^(scripts/|mk/|Makefile|macos/Resources/|config/)'; then
+          elif git diff --name-only "$BASE" HEAD | grep -qE '^(scripts/|mk/|Makefile|macos/Resources/|config/|install\.sh|packaging/)'; then
             echo "scripts=true" >> "$GITHUB_OUTPUT"
           else
             echo "scripts=false" >> "$GITHUB_OUTPUT"

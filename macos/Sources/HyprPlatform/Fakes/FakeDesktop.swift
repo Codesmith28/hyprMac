@@ -79,6 +79,10 @@ public final class FakeDesktop: @unchecked Sendable {
     var transitionEnd: TimeInterval = -.infinity
     var droppedSwitchCount = 0
     var forgottenPidList: [pid_t] = []
+    /// The window the Dock is holding (`carrier`).
+    var carried: CGWindowID?
+    var carrierLog: [String] = []
+    var reorderLog: [Int] = []
     /// Physically held modifiers, released at `heldModifiersReleaseAt` (fake clock), if set.
     var heldModifiers: CGEventFlags = []
     var heldModifiersReleaseAt: TimeInterval?
@@ -92,6 +96,14 @@ public final class FakeDesktop: @unchecked Sendable {
     public var switchLatency: TimeInterval = 0.35
     /// A ⌥N posted while a transition is animating is silently dropped (verified on 27.2).
     public var transitionDuration: TimeInterval = 0.5
+    /// `CoreDockSendDragWindowMessage` is there.
+    public var carrierAvailable = true
+    /// The Dock accepts the message and leaves the window behind.
+    public var dockIgnoresCarry = false
+    /// This macOS can reorder Spaces.
+    public var reorderAvailable = true
+    /// The reorder request is sent and nothing happens.
+    public var reorderIgnored = false
 
     public init(clock: FakeClock = FakeClock(), sleeper: @escaping (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) }) {
         self.clock = clock
@@ -108,6 +120,9 @@ public final class FakeDesktop: @unchecked Sendable {
     public var displays: FakeDisplayProvider { FakeDisplayProvider(self) }
     public var apps: FakeAppProvider { FakeAppProvider(self) }
     public var poster: FakeEventPoster { FakeEventPoster(self) }
+
+    public var carrier: FakeWindowCarrier { FakeWindowCarrier(self) }
+    public var reorderer: FakeDesktopReorderer { FakeDesktopReorderer(self) }
 
     var axTrusted = true
     var axHitTestOverride: ((CGPoint) -> AXHit?)?
@@ -152,12 +167,13 @@ public final class FakeDesktop: @unchecked Sendable {
         locked {
             let vf = visibleFrame ?? CGRect(x: frame.minX, y: frame.minY + 25, width: frame.width, height: frame.height - 25)
             var list: [SpaceInfo] = []
-            for i in 1...max(1, userSpaces) {
-                list.append(SpaceInfo(id: nextSpaceID, display: id, kind: .user, index: i))
+            for _ in 1...max(1, userSpaces) {
+                list.append(SpaceInfo(id: nextSpaceID, display: id, kind: .user, index: nil))
                 nextSpaceID += 1
             }
             displayList.append(Display(info: DisplayInfo(id: id, frame: frame, visibleFrame: vf, isMain: isMain, name: name),
                                        spaces: list, active: list[0].id))
+            reindex()
             return list.map(\.id)
         }
     }
@@ -170,28 +186,27 @@ public final class FakeDesktop: @unchecked Sendable {
             let sid = id ?? nextSpaceID
             nextSpaceID = max(nextSpaceID, sid + 1)
             displayList[d].spaces.append(SpaceInfo(id: sid, display: display, kind: kind, index: nil))
-            reindex(d)
+            reindex()
             return sid
         }
     }
 
     public func removeSpace(_ id: SpaceID) {
         locked {
-            for d in displayList.indices {
-                displayList[d].spaces.removeAll { $0.id == id }
-                reindex(d)
-            }
+            for d in displayList.indices { displayList[d].spaces.removeAll { $0.id == id } }
+            reindex()
         }
     }
 
-    private func reindex(_ d: Int) {
+    /// Desktop numbers run across all displays, in the order they were added.
+    func reindex() {
         var n = 0
-        for i in displayList[d].spaces.indices where displayList[d].spaces[i].kind == .user {
-            n += 1
-            displayList[d].spaces[i].index = n
-        }
-        for i in displayList[d].spaces.indices where displayList[d].spaces[i].kind != .user {
-            displayList[d].spaces[i].index = nil
+        for d in displayList.indices {
+            for i in displayList[d].spaces.indices {
+                let isUser = displayList[d].spaces[i].kind == .user
+                if isUser { n += 1 }
+                displayList[d].spaces[i].index = isUser ? n : nil
+            }
         }
     }
 
@@ -391,6 +406,10 @@ public final class FakeDesktop: @unchecked Sendable {
     public func clearEvents() { locked { emitted.removeAll() } }
     public var posted: [SyntheticEvent] { locked { postedEvents } }
     public var droppedSwitches: Int { locked { droppedSwitchCount } }
+    /// Calls to `carrier`, e.g. "begin 1", "end 1".
+    public var carrierCalls: [String] { locked { carrierLog } }
+    /// Positions requested from `reorderer`.
+    public var reorderRequests: [Int] { locked { reorderLog } }
     /// Pids passed to `ax.forget(pid:)`.
     public var forgottenPids: [pid_t] { locked { forgottenPidList } }
 

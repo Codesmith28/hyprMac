@@ -117,7 +117,8 @@ public struct SpaceInfo: Equatable, Sendable {
     public var id: SpaceID
     public var display: DisplayID
     public var kind: SpaceKind
-    /// 1-based index among the *user* Spaces of the display; `nil` for fullscreen Spaces.
+    /// The Desktop number: 1-based over the *user* Spaces of all displays, as Mission Control and the
+    /// "Switch to Desktop N" shortcuts count them; `nil` for fullscreen Spaces.
     public var index: Int?
     public init(id: SpaceID, display: DisplayID, kind: SpaceKind, index: Int?) {
         self.id = id

@@ -61,6 +61,11 @@ hm_status Engine::resize(WindowId w, const Rect &desired, Plan &out) {
     constexpr double kEdgeEps = 0.5;
     const std::optional<Rect> cur = find_frame(layout(*space), w);
     if (!cur) return HM_ERR_UNKNOWN_WINDOW;
+    // A zoomed window's edges are the screen's, not its tile's: leave the tree alone and snap it back.
+    if (zoomed_window(space->id) == w) {
+        make_plan(*space, out);
+        return HM_OK;
+    }
     space->zoomed = 0;
 
     struct Task {

@@ -8,11 +8,12 @@ hyprMac lives in the menu bar (the 2×2 grid icon). It has no Dock icon. After `
 |---|---|
 | ⌥1 … ⌥9 | Switch to Desktop N. macOS does this. hyprMac only listens, to warn you when Desktop N doesn't exist. |
 | ⌥⇧1 … ⌥⇧9 | Move the focused window to Desktop N. You follow it, and it keeps focus. |
+| ⌃⌥⇧1 … ⌃⌥⇧9 | Move the current Desktop to position N (`move_desktop`, macOS 27 or later). On Desktop 2 of 1 2 3 4 5, pressing 4 gives 1 3 4 2 5, and macOS renumbers them. A Desktop can't move to another display. |
 | ⌥⇧F | Float or tile the focused window. Floating restores the size hyprMac first saw, centred. The choice sticks until you toggle again or close the window. Fullscreen windows are ignored. |
 | ⌥⇧C | Center the focused window. If tiled, floats and centers it at its original size. |
 | ⌥⇧⌘F | Toggle fullscreen. The window goes back to its tile afterwards. |
-| ⌥⇧H / J / K / L or ⌥⇧← / ↓ / ↑ / → | Move focus in the BSP tree (left, down, up, right). |
-| ⌥⇧⌘H / J / K / L or ⌥⇧⌘← / ↓ / ↑ / → | Move/swap the focused window in the BSP tree (left, down, up, right). Focus follows the moved window. |
+| ⌥⇧H / J / K / L or ⌥⇧← / ↓ / ↑ / → | Move focus in the BSP tree (left, down, up, right). With nothing that way, focus goes to the neighbouring display (no wrapping). |
+| ⌥⇧⌘H / J / K / L or ⌥⇧⌘← / ↓ / ↑ / → | Move/swap the focused window in the BSP tree (left, down, up, right). Focus follows the moved window. At the edge of a display, the window moves to the neighbouring one. |
 | ⌥⇧R | Flip the focused tile's split between side by side and stacked (`rotate_split`, also in the menu). Rebind it under `keys`; it can't be turned off. |
 | ⌥⇧/ | Open the shortcuts cheatsheet. Press it again, or Esc, to close. Works even while tiling is paused. Not configurable. |
 | *unbound* `resize_left` / `down` / `up` / `right` | Move the nearest split boundary that way by `resize_step` percent. |
@@ -22,6 +23,8 @@ hyprMac lives in the menu bar (the 2×2 grid icon). It has no Dock icon. After `
 | *unbound* `toggle_pause` | Pause or resume tiling, like the menu item. |
 
 These are the built-in defaults. The rows marked *unbound* have no shortcut until you set one under `keys`; `config/init.lua.example` has suggested ⌥⇧ bindings. You can change them under [keys](#keys-and-app-rules). The example config lists the H/J/K/L keys explicitly. Each arrow key stays bound next to its letter key, with the same modifiers. The menu's **Keyboard Shortcuts…** (or ⌥⇧/) opens an animated cheatsheet of your active shortcuts. Its **More** section lists every opt-in action too: bound ones show their keys, and unbound ones are listed with the `keys.` entry that binds them, and the mouse gestures (drag an edge to resize, drop a titlebar to swap, ⇧-drop to re-split) are there as well.
+
+Desktop numbers run across all displays, as in Mission Control. A fresh install creates Desktops until the main display has 5; hyprMac never adds any after that.
 
 New windows split the focused window along its longer side and take the second half. Close, minimize, hide or fullscreen a window and the rest reflow. When it comes back, it gets its old tile.
 
@@ -43,16 +46,18 @@ The log line is `{"event":"user_resize",...}`.
 
 | Item | What it does |
 |---|---|
-| **Pause Tiling** / **Resume Tiling** | Stops or restarts tiling. While paused, windows stay where they are, and the icon is dimmed and changes to a pause symbol. Remembered across launches. |
+| *Status lines* | Why tiling is paused, and how the focused window is managed (tiled, or floating and why). |
+| **Forget Saved Window States** | Forgets the float and tile choices (and frames) you made per app with ⌥⇧F, ⌥⇧C or by moving a floating window. Nothing else is remembered. |
+| **Pause Tiling** / **Resume Tiling** | Stops or restarts tiling. While paused, windows stay where you put them, and the icon is dimmed and changes to a pause symbol. Remembered across launches. |
 | **Flip Split of Focused Window** | Flips the focused tile's split between side by side and stacked, same as ⌥⇧R (`rotate_split`). |
-| **Retile All Windows** | Lays out every Space again. Also gives back windows that were floated for fighting their tile. |
+| **Retile All Windows** | Lays out every Space again. Also gives back windows that were floated for fighting their tile, and forgets the minimum sizes it learned. |
 | **OSD Popups** | Checkmark toggle for the small on-screen popups. Remembered in `~/.config/hyprmac/state.json`; until you use it, `osd_popup` in the config decides. |
 | **Launch at Login** | Checkmark toggle. Enabled only when `make install` created the login item. Uses `launchctl enable/disable`. |
 | **Open Configuration…** | Opens `~/.config/hyprmac/init.lua`, creating it from the example if needed. |
 | **Reveal Configuration in Finder** | Shows the config file in Finder. |
 | **Reload Configuration** | Re-reads the config and re-lays out. |
 | **Keyboard Shortcuts…** | Opens the cheatsheet (also ⌥⇧/): your current shortcuts with a short animation each, including any you changed under `keys`. Esc closes it. |
-| **Copy Log Command** | Copies a `log stream` command that shows hyprMac's log. |
+| **Copy Diagnostics** | Copies the `hyprmac --doctor` report and a `log stream` command for hyprMac's log. |
 | **Status** | ✓/✗ for Accessibility, Input Monitoring, Stage Manager off, Displays have separate Spaces, and `keys.switch` matching macOS Desktop shortcuts (plus **Disable special characters…**). Clicking a row opens its System Settings pane. |
 | **Grant Input Monitoring…** | Shown only while Input Monitoring is missing. Requests access and opens the pane; after clicking it, changes to **Relaunch hyprMac for Input Monitoring** so macOS picks up the new grant. |
 | **Quit hyprMac** | Quits. Windows stay put. With the login item installed, hyprMac starts again at your next login. |
@@ -64,8 +69,9 @@ hyprMac asks to show notifications the first time it runs. If you say no, the sa
 
 | Notification | What it means |
 |---|---|
-| **Desktop N doesn't exist** | You pressed ⌥N or ⌥⇧N for a Desktop you don't have. Add one in Mission Control. |
-| **Couldn't move window to Desktop N** | The throw failed. The body says why: no titlebar spot to grab, fullscreen window, macOS didn't switch in time, or an Accessibility error. See [limitations](LIMITATIONS.md#moving-windows-between-spaces). |
+| **Desktop N doesn't exist** | You pressed ⌥N, ⌥⇧N or ⌃⌥⇧N for a Desktop you don't have. Add one in Mission Control. |
+| **Couldn't move window to Desktop N** | The throw failed. The body says why: no titlebar spot to grab (fallback drag only), fullscreen window, macOS didn't switch in time, or an Accessibility error. See [limitations](LIMITATIONS.md#moving-windows-between-spaces). |
+| **Desktop moved / couldn't move** | The result of ⌃⌥⇧N. It can't move to another display's position, move a fullscreen Space, or work before macOS 27. |
 | **Configuration error — kept previous settings** | `init.lua` didn't load. The body has `file:line: message`. |
 | **Tiling paused: Stage Manager is on** | Turn Stage Manager off. Tiling resumes by itself. Right after install this shows until you toggle Stage Manager once or log out. |
 | **Some shortcuts are unavailable** | Another app already owns one of your configured shortcuts. Change it under `keys`. |
@@ -88,7 +94,7 @@ config = {
     float = { min_width = 400, min_height = 300 }, -- smaller windows float (0 – 2000, 0 = off)
     osd_popup = true,  -- brief on-screen popup on window and Desktop actions
     keys = {           -- shortcuts (defaults shown)
-        throw = "alt+shift", toggle_float = "alt+shift+f", switch = "alt",
+        throw = "alt+shift", move_desktop = "ctrl+alt+shift", toggle_float = "alt+shift+f", switch = "alt",
         center_window = "alt+shift+c",
         toggle_fullscreen = "alt+shift+cmd+f",
         focus_left = "alt+shift+h", focus_down = "alt+shift+j", focus_up = "alt+shift+k", focus_right = "alt+shift+l",
@@ -109,7 +115,7 @@ The schema is strict. Unknown keys and wrong types are errors. The Lua sandbox h
 
 Saving the file reloads it automatically (about 0.3 s after the last write). You can also use the menu's **Reload Configuration** or `hyprmac --reload` (same as `pkill -HUP -x hyprMac`). A plain `pkill -x hyprMac` quits. A file with an error keeps the previous settings and shows the usual notification.
 
-To check a file without running the app: `hyprMac --check-config [path]` prints `OK` or `file:line: message` and exits 0 or 1. Without a path it checks `--config`, then `~/.config/hyprmac/init.lua`. It never starts the app or touches your shortcuts.
+To check a file without running the app: `hyprmac --check-config [path]` prints `OK` or `file:line: message` and exits 0 or 1. Without a path it checks `--config`, then `~/.config/hyprmac/init.lua`. It never starts the app or touches your shortcuts.
 
 ### Keys and app rules
 
@@ -118,6 +124,7 @@ config = {
     osd_popup = true,                     -- brief on-screen popup on window and Desktop actions
     keys = {
         throw        = "alt+shift",       -- modifiers + 1–9: move the focused window to Desktop N
+        move_desktop = "ctrl+alt+shift",  -- modifiers + 1–9: move this Desktop to position N
         toggle_float = "alt+shift+f",     -- modifiers + one key: float / tile the focused window
         switch       = "alt",             -- modifiers hyprMac watches for with 1–9 (see below)
         center_window = "alt+shift+c",    -- center the focused window
@@ -139,7 +146,7 @@ config = {
 ```
 
 - **Names** are joined with `+` and are not case-sensitive. Modifiers: `alt` (`opt`, `option`), `shift`, `ctrl` (`control`), `cmd` (`command`). Keys: `a`–`z`, `0`–`9`, `f1`–`f12`, `space`, `tab`, `return`, `escape`, `grave`, `minus`, `equal`, `comma`, `period`, `slash`.
-- `throw` and `switch` are modifiers only. `toggle_float`, `center_window`, `toggle_fullscreen`, `focus_*` and `move_*` need at least one modifier and exactly one key. Setting any `focus_*` (or `move_*`) key replaces that group's default letter keys. The arrow key for that direction stays bound, with the same modifiers. `throw` must differ from `switch`, and `toggle_float` can't be a throw shortcut like `alt+shift+3`.
+- `throw`, `switch` and `move_desktop` are modifiers only. `move_desktop` can't equal `throw` or `switch`. Two shortcuts can't share a chord. `toggle_float`, `center_window`, `toggle_fullscreen`, `focus_*` and `move_*` need at least one modifier and exactly one key. Setting any `focus_*` (or `move_*`) key replaces that group's default letter keys. The arrow key for that direction stays bound, with the same modifiers. `throw` must differ from `switch`, and no other shortcut can be a throw or Desktop-move digit chord like `alt+shift+3`.
 - **`switch` doesn't switch Desktops.** macOS does that, with the shortcuts under Mission Control. `switch` only tells hyprMac which keys to watch for the missing-Desktop notice. A throw reads the modifiers from macOS's own shortcut (`com.apple.symbolichotkeys`, read only) and uses `switch` only if that can't be read.
 - **More actions** (`resize_left`, `resize_down`, `resize_up`, `resize_right`, `equalize`, `rotate_split`, `toggle_zoom`, `move_display_next`, `move_display_prev`, `toggle_pause`) take modifiers plus one key like `toggle_float`, and can't reuse another configured or default shortcut or a Desktop digit chord.
 - **macOS conflicts.** On every load, each shortcut except the throw prefix is compared with the enabled shortcuts in System Settings. A match isn't registered, and a notice says which (for example `⌥⇧F conflicts with a macOS shortcut (Spotlight)`). Nothing in System Settings is changed.
@@ -167,7 +174,7 @@ config = {
 - **`smart_gaps`**: a Space with exactly one tiled window gets zero inner and zero outer gap, so the window fills the usable area. Floating windows don't count.
 - **`displays`** overrides the gaps for the display with that name (`NSScreen.localizedName`, as shown in System Settings ▸ Displays). Either side may be left out to keep the global gap. Names that match no connected display are ignored and listed in the log.
 - **`focus_follows_mouse`**: resting the pointer on a tiled or floating window for about 120 ms focuses it. It never moves the cursor, never refocuses the focused window, and ignores mouse movement for 0.4 s after hyprMac itself moves the cursor (directional focus, throws), so the two don't fight. The menu bar, Dock and ignored apps never take focus.
-- **`rules.desktop`** (EXPERIMENTAL, empty by default): the first time a new window of the app shows up on another Desktop, hyprMac throws it to Desktop N (1–9) with the same drag trick as ⌥⇧N. That switches Desktops under you. Windows that were already open when hyprMac started, floating or fullscreen windows, ignored apps and windows already on Desktop N are left alone. Each window is tried once. If the throw fails (`noGrabPoint`, `timedOut`), it is logged and not retried.
+- **`rules.desktop`** (EXPERIMENTAL, empty by default): the first time a new window of the app shows up on another Desktop, hyprMac throws it to Desktop N (1–9) the same way as ⌥⇧N. That switches Desktops under you. Windows that were already open when hyprMac started, floating or fullscreen windows, ignored apps and windows already on Desktop N are left alone. Each window is tried once. If the throw fails (`noGrabPoint`, `timedOut`), it is logged and not retried.
 
 If the config has an error, nothing changes. hyprMac keeps the last good settings and tells you what's wrong. A missing file means the defaults.
 
@@ -176,9 +183,15 @@ The installer links `hyprmac` into `~/.local/bin`. If that folder isn't on your 
 
 | Command | What it does |
 |---|---|
-| `hyprmac --update` | Installs the latest release, same as the curl one-liner. |
+| `hyprmac --update` | Installs the latest release. Says "already up to date" and touches nothing if you have it. |
 | `hyprmac --uninstall` | Removes hyprMac and undoes what the install changed, including the link. |
 | `hyprmac --reload` | Reloads `~/.config/hyprmac/init.lua` (sends `SIGHUP`). |
+| `hyprmac --config` | Opens the config file in the default editor. |
+| `hyprmac --check-config [path]` | Checks a config file. |
+| `hyprmac --doctor` | Prints a diagnostics report: version, permissions, pause reason, displays, Desktops, config. |
+| `hyprmac --version` | Prints the version. |
+
+An update copies the new app next to the old one and checks it before quitting anything. If something fails, the old app is put back and restarted.
 
 ## Install and uninstall
 `make install` (from source) and the curl installer run the same script. It saves every change, and the original value, in a manifest under `~/Library/Application Support/hyprMac/install/`. Uninstall replays that in reverse. Then it takes a fresh snapshot and compares it with the one from before install. Any difference is printed, and uninstall exits with 1.
@@ -190,13 +203,14 @@ The installer links `hyprmac` into `~/.local/bin`. If that folder isn't on your 
 - **Command.** Links `~/.local/bin/hyprmac` to the installed app. A file already there is left alone. Uninstall removes the link, and the folders install created.
 - **Config.** Creates `~/.config/hyprmac/init.lua` if that folder doesn't exist. Uninstall removes it only if install created it. Keep it with `KEEP_CONFIG=1 make uninstall`.
 - **Login item.** Writes `~/Library/LaunchAgents/dev.codesmith28.hyprmac.plist`. Uninstall preserves and restores any pre-install `launchd` override (disabled state) and preloaded LaunchAgent state.
-- **Accessibility.** Resets hyprMac's entry, so the new signature starts clean. Optional: `make sign-identity` makes a local signing certificate so the grant survives upgrades.
+- **Desktops.** A fresh install leaves a marker, and hyprMac creates Desktops once, up to 5. Updates don't.
+- **Accessibility.** A fresh install or a new ad-hoc build resets hyprMac's entry, so the new signature starts clean; an identical build or unchanged signature keeps the grants. Optional: `make sign-identity` makes a local signing certificate so the grant survives upgrades.
 - **App data.** Backs up existing preferences, caches and notification settings. Uninstall removes hyprMac's data (including `~/Library/Application Support/hyprMac/hyprMac.lock`) and restores the backups.
 
 Notes:
 - If any install step fails, everything done so far is rolled back.
 - Installing again upgrades. It replaces the app and reloads the agent, and keeps the original manifest and backups intact. If the earlier install predated the ⌥1–⌥9 shortcut and special-character steps, the installer prints a note to reinstall cleanly (`make uninstall && make install`) to apply them.
-- `make preflight` shows what install would change. `DRY_RUN=1` on install or uninstall prints the commands without running them (with the curl installer: `curl ... | DRY_RUN=1 sh`).
+- `DRY_RUN=1` on install or uninstall prints the commands without running them (with the curl installer: `curl ... | DRY_RUN=1 sh`).
 - `make verify-rollback` compares the current state with the pre-install snapshot. Blind spots are listed in [limitations](LIMITATIONS.md#what-verify-rollback-cannot-see).
 - You can uninstall without the repo: `hyprmac --uninstall`, or `~/Applications/hyprMac.app/Contents/Resources/scripts/uninstall.sh`.
 
@@ -228,6 +242,8 @@ macOS does the switching, so check there:
 4. macOS ignores presses made while a Desktop switch is still animating. Wait, then press again.
 
 ### ⌥⇧N doesn't move the window
+The Dock carries the window, so no titlebar is needed. The titlebar rules below apply only when hyprMac has fallen back to dragging.
+
 - The throw presses ⌥N for you, so fix ⌥N first.
 - The window needs a plain titlebar spot to hold. Windows whose titlebar is all tabs or toolbar, windows with custom chrome, and windows with no titlebar can't be thrown. You'll get "no titlebar area to grab", and nothing moves. Use Mission Control for those.
 - Fullscreen windows can't be thrown.

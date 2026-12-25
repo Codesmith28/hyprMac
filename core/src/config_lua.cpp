@@ -5,7 +5,9 @@
 //   * only base, string, math and table libraries;
 //   * dofile/loadfile/load/require/collectgarbage removed, print is a no-op;
 //   * a LUA_MASKCOUNT hook aborts after ~kInstrLimit VM instructions, and
-//     pcall/xpcall are wrapped so the abort cannot be swallowed by the script.
+//     pcall is wrapped so the abort cannot be swallowed by the script (xpcall is removed);
+//   * table.move is removed, and the string pattern, string.rep and table functions that can loop
+//     in C are wrapped (see lua_sandbox.cpp).
 //
 // After the chunk runs, the global `config` table is checked against a strict
 // schema (unknown keys and wrong types are errors) using raw accesses only, so
@@ -103,19 +105,27 @@ struct KeyText {
 
 // Grammar + cross-field validation of config.keys. Messages carry their "keys.<name>:" prefix.
 std::string parse_keys(const std::vector<KeyText> &texts, hypr::Keys *out) {
+    bool move_desktop_set = false;
     for (const KeyText &kt : texts) {
         if (!kt.text.has_value()) continue;
         hypr::Chord c;
         std::string e = hypr::parse_chord(*kt.text, !kt.binding->modifiers_only, c);
         if (!e.empty()) return std::string("keys.") + kt.binding->name + ": " + e;
         out->*(kt.binding->chord) = c;
+        move_desktop_set |= kt.binding->chord == &hypr::Keys::move_desktop;
     }
     if (out->prefix.mods != 0) {
         if (out->prefix.mods != (hypr::kModAlt | hypr::kModShift)) {
             return "keys.prefix: prefix is hardcoded to Option+Shift ('opt shift' / 'alt+shift') for native macOS safety and cannot be changed";
         }
     }
-    return hypr::validate_keys(*out);
+    std::string e = hypr::validate_keys(*out);
+    // A config older than move_desktop may already use its default modifiers: leave it unbound then.
+    if (!e.empty() && !move_desktop_set) {
+        out->move_desktop.mods = 0;
+        e = hypr::validate_keys(*out);
+    }
+    return e;
 }
 
 // Checks every title pattern. On failure `needle` is the offending pattern (for the line lookup).

@@ -5,7 +5,7 @@ The tiler's input is the live desktop and its output is other apps' windows, so 
 ```
                   real Mac, needs Accessibility, minutes
             ┌───────────────────────────────────────────┐
-            │ E2E: hyprmac-e2e + fixture app, 23 scenes │
+            │ E2E: hyprmac-e2e + fixture app            │
             ├───────────────────────────────────────────┤
             │ install scripts in a fake HOME            │
             ├───────────────────────────────────────────┤
@@ -61,7 +61,7 @@ The scenarios cover a clean install and uninstall with zero snapshot diff, upgra
 
 ## 5. End-to-end on a real Mac
 Two extra executables are built with the app:
-- **`hyprmac-fixture`** is a small scriptable AppKit app. Flags control its windows: count, minimum size, non-resizable, native tabs, sheets, panels, dialogs, snapping back, slow resizes, late opening, hanging, fullscreen and titlebar style (`--titlebar standard|transparent|tabs|toolbar`). It reads commands on stdin (`open`, `close i`, `minimize i`, `fullscreen i`, `hide`, `focus i`, `quit`) and reports each action as JSON lines.
+- **`hyprmac-fixture`** is a small scriptable AppKit app. Flags control its windows: count, minimum size, non-resizable, native tabs, sheets, panels, dialogs, snapping back, slow resizes, late opening, hanging, fullscreen and titlebar style (`--titlebar standard|transparent|tabs|toolbar|hidden`). It reads commands on stdin (`open`, `close i`, `minimize i`, `fullscreen i`, `hide`, `focus i`, `quit`) and reports each action as JSON lines.
 - **`hyprmac-e2e`** launches the real `hyprMac.app` and a fixture for each scenario. It reads the real frames through Accessibility, checks them against `CGWindowList`, and compares them with a **geometry oracle**: an independent Swift dwindle implementation that shares no code with the C++ engine. Frames must match within ±1 pt after 300 ms of stillness.
 
 ### Event log contract
@@ -74,6 +74,7 @@ The harness launches `hyprMac.app/Contents/MacOS/hyprMac --config <file> --event
 | `paused` | with `reason` `stage_manager`, `accessibility` or `user` |
 | `plan_applied` | each layout written (`space`, `revision`, `count`) |
 | `missing_space` | ⌥N for a Desktop that doesn't exist |
+| `focus_direction`, `move_direction`, `center_window`, `toggle_float`, `toggle_fullscreen`, `rotate_split`, `resize_step`, `toggle_zoom`, `move_display` | the matching action ran |
 | `throw` | each ⌥⇧N attempt, with `result` (`moved`, `alreadyThere`, `noSuchSpace`, `refusedFullscreen`, `noGrabPoint`, `timedOut`, `transitionInFlight`, `failed`, `noFocusedWindow`) |
 | `separate_spaces_off` | 2+ displays while "Displays have separate Spaces" is off (once per run) |
 | `floated` | with `reason` `fights` or `small` |
@@ -99,6 +100,14 @@ missing-space-notice
 display-cache                              needs 2+ displays (manual)
 config-reload bad-config-survives
 custom-keys                                toggle_float = ctrl+alt+t
+focus-left-right move-swap center-window
+fullscreen-hotkey rotate-split
+pause-hotkey                               a dragged window stays put while paused
+resize-zoom                                bound resize and zoom keys
+throw-and-back
+throw-no-titlebar                          nothing to grab: the Dock carry
+move-desktop                               needs macOS 27, 3+ Desktops, 1 display
+focus-across-displays                      needs 2+ displays
 ```
 
 Each scenario's config ignores the frontmost app at start, so the terminal running the tests is never tiled. Every Space-switching scenario returns to its starting Desktop in a `defer`, and the whole run does too.
@@ -135,9 +144,21 @@ The full run moves real windows and posts real keystrokes, so leave the Mac alon
 7. **Afterwards**, the harness returns to your starting Desktop and re-activates the app that was in front. Start the installed hyprMac again if you want it back.
 
 Known caveats:
-- Some scenarios check behaviour that isn't fixed yet, and they fail until it is. The failure message says what's missing:
-  - `throw-rapid`: a ⌥⇧N pressed mid-throw is dropped without any event.
-  - `throw-no-space`: the notice shows, but no `missing_space` event is logged.
-  - `hung-app-isolation`: hung apps only stop stalling discovery once the process-wide Accessibility timeout fix lands.
+- `hung-app-isolation` is sometimes a few tens of ms over its 500 ms limit.
 - `minimize-restore` is skipped if macOS won't minimize the fixture. That happened with Stage Manager on.
 - `tile-8`'s smallest tile is about 85 × 50 pt on a 1512 × 982 screen, close to AppKit's minimum window size. The scenario prints a note when that matters.
+
+## v0.3.6 manual checklist
+Only a real Mac can check these. Run `make test` and `make test-e2e E2E_ARGS="--keep-going"` first.
+
+1. Throw with ⌥⇧2: an ordinary window, Zen Browser (no titlebar), Chrome. The cursor doesn't move.
+2. ⌃⌥⇧N on a middle Desktop of 5, both directions. Windows and layouts follow. Check the numbers in Mission Control.
+3. With two displays: the Desktop numbers, ⌥⇧N to the other display, focus and move across displays.
+4. Fresh install: Desktops are created once (macOS 27 and, if you can, older). Update: none are added.
+5. `hyprmac --update` when current, and from 0.3.5: the app restarts and permissions behave as described.
+6. Turn Accessibility off while running: the menu says so. Turn it on: tiling resumes.
+7. Pause, drag windows, turn Stage Manager on and off: nothing moves while paused.
+8. `hyprmac --doctor` with the app running and quit; **Copy Diagnostics**.
+9. Save `init.lua` from your editor, and through a symlink: it reloads.
+10. Zoom a tile and drag it: it snaps back. Leave fullscreen: nothing gets floated.
+11. Uninstall, then `make verify-rollback`.

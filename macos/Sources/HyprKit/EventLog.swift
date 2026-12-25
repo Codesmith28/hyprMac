@@ -36,6 +36,10 @@ public struct AppOptions: Equatable {
     /// `--check-config [path]`: validate a config, print the result and exit.
     public var checkConfig = false
     public var checkConfigPath: String?
+    /// `--version`
+    public var showVersion = false
+    /// `--doctor`
+    public var doctor = false
 
     public init(arguments: [String]) {
         let args = Array(arguments.dropFirst())
@@ -43,6 +47,8 @@ public struct AppOptions: Equatable {
         func next() -> String? { i += 1; return i < args.count ? args[i] : nil }
         while i < args.count {
             switch args[i] {
+            case "--version": showVersion = true
+            case "--doctor": doctor = true
             case "--config": configPath = next()
             case "--event-log": eventLogPath = next()
             case "--check-config":

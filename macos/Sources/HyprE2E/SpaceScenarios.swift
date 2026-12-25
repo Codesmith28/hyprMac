@@ -231,7 +231,7 @@ extension Context {
     /// Make user Space 1 active (waiting out any transition first) and return the user Spaces.
     @discardableResult
     func onSpace1() throws -> [UInt64] {
-        let spaces = Spaces.userSpaces
+        let spaces = Spaces.displays().first?.userSpaces ?? [] // Desktop 1 is on the first display
         guard !spaces.isEmpty else { throw SkipScenario(reason: "could not read the user Spaces") }
         if Spaces.waitSettled() != spaces[0] {
             guard Keys.switchToSpace(1) else { throw HarnessError("could not switch to Space 1 before the test") }

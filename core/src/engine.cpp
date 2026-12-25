@@ -162,10 +162,6 @@ Space *Engine::tiled_space(WindowId w) {
     return sid ? model_.find_space(sid) : nullptr;
 }
 
-void Engine::drop_if_untracked(WindowId w) {
-    if (model_.space_of(w) == 0) mins_.erase(w);
-}
-
 WindowId Engine::choose_target(const Space &space, const Snapshot &s,
                                const std::unordered_set<WindowId> &pending) const {
     const LayoutTree &t = space.tree;
@@ -214,7 +210,6 @@ void Engine::remove_absent_windows(Space &space, const Snapshot &s) {
     for (WindowId w : space.tree.windows()) {
         if (present.count(w)) continue;
         model_.remove(w, false);
-        drop_if_untracked(w);
     }
 }
 
@@ -300,8 +295,6 @@ hm_status Engine::reconcile(const Snapshot &s, Plan &out) {
         if (!restores.empty() || !inserts.empty() || focus_moved) space.zoomed = 0;
     }
 
-    for (const WindowInfo &w : snap.windows) drop_if_untracked(w.id);
-
     make_plan(space, out);
     return HM_OK;
 }
@@ -318,6 +311,10 @@ hm_status Engine::report_min_size(WindowId w, double min_w, double min_h) {
     if (model_.space_of(w) == 0) return HM_ERR_UNKNOWN_WINDOW;
     merge_min(mins_[w].reported, min_w, min_h);
     return HM_OK;
+}
+
+void Engine::reset_min_sizes() {
+    for (auto &entry : mins_) entry.second.reported = {};
 }
 
 hm_status Engine::swap(WindowId a, WindowId b, Plan &out) {
@@ -430,7 +427,7 @@ void Engine::forget_window(WindowId w) {
 }
 
 void Engine::forget_space(SpaceId id) {
-    for (WindowId w : model_.forget_space(id)) drop_if_untracked(w);
+    model_.forget_space(id);
 }
 
 std::size_t Engine::tiled_count(SpaceId id) const {

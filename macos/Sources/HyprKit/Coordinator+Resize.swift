@@ -26,10 +26,13 @@ extension Coordinator {
             guard let id = idByRef[window], let frame = try? deps.ax.frame(of: window) else { continue }
             if floatOverride[id] == true || lastStates[id] == .floating {
                 firstSeenFrame[id] = frame
-                saveAppState(for: window, .floating, frame: frame)
+                if floatOverride[id] == true { saveAppState(for: window, .floating, frame: frame) }
                 continue
             }
-            guard lastStates[id] == .tiled, let target = lastTargets[id] else { continue }
+            guard !paused, lastStates[id] == .tiled, let target = lastTargets[id] else { continue }
+            // The zoomed frame is not a tile: adopting a drag of it would wreck the splits underneath.
+            // The reconcile snaps it back.
+            if let space = engine.space(of: id), engine.zoomedWindow(space: space) == id { continue }
             let sizeChanged = abs(frame.width - target.width) > Self.resizeTolerance
                 || abs(frame.height - target.height) > Self.resizeTolerance
             if sizeChanged {
@@ -46,7 +49,6 @@ extension Coordinator {
         guard let plan = try? engine.resize(window: id, desired: frame) else { return false }
         activity += 1
         apply(plan)
-        saveAppState(for: window, .tiled, frame: frame)
         EventLog.shared.emit("user_resize", ["window": Int(window.windowID),
                                              "w": Int(frame.width.rounded()), "h": Int(frame.height.rounded())])
         return true

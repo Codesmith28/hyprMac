@@ -46,9 +46,12 @@ enum Spaces {
 
     static var userSpaces: [UInt64] { activeDisplay()?.userSpaces ?? [] }
 
-    /// 1-based index of a user Space (the N of "Switch to Desktop N").
+    /// Every display's user Spaces in order: Desktop numbers are global.
+    static var allUserSpaces: [UInt64] { displays().flatMap(\.userSpaces) }
+
+    /// 1-based number of a user Space (the N of "Switch to Desktop N").
     static func index(of space: UInt64) -> Int? {
-        userSpaces.firstIndex(of: space).map { $0 + 1 }
+        allUserSpaces.firstIndex(of: space).map { $0 + 1 }
     }
 
     /// Poll until the active Space has not changed for `stable` seconds

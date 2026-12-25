@@ -5,17 +5,21 @@ import Foundation
 
 /// The ONLY file that touches private symbols.
 ///
-/// Every symbol is resolved lazily with `dlsym` and is optional. Only **read-only** functions
-/// are bound here: nothing in this file can mutate Spaces or windows.
+/// Every symbol is resolved lazily and is optional. All are read-only except two: the Dock's
+/// window drag (`DockWindowCarrier`) and the Space reorder (`SkyLightDesktopReorderer`).
+/// Both work with System Integrity Protection on; callers check the result of each.
 public enum PrivateAPI {
     public typealias ConnectionID = Int32
 
     private typealias GetWindowFn = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
     private typealias MainConnectionFn = @convention(c) () -> ConnectionID
-    private typealias GetActiveSpaceFn = @convention(c) (ConnectionID) -> UInt64
     private typealias CopyManagedDisplaySpacesFn = @convention(c) (ConnectionID) -> Unmanaged<CFArray>?
     private typealias CopySpacesForWindowsFn = @convention(c) (ConnectionID, Int32, CFArray) -> Unmanaged<CFArray>?
-    private typealias ManagedDisplayGetCurrentSpaceFn = @convention(c) (ConnectionID, CFString) -> UInt64
+    fileprivate typealias DockDragFn = @convention(c) (Int32, UInt32) -> Void
+    private typealias AllocFn = @convention(c) (AnyClass, Selector) -> UnsafeMutableRawPointer?
+    private typealias ReorderInitFn = @convention(c) (UnsafeMutableRawPointer, Selector, UInt64, CFString, UInt32)
+        -> UnsafeMutableRawPointer?
+    private typealias InvokeFn = @convention(c) (UnsafeMutableRawPointer, Selector) -> Void
 
     private static let skyLight: UnsafeMutableRawPointer? =
         dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
@@ -32,31 +36,25 @@ public enum PrivateAPI {
         symbol("_AXUIElementGetWindow").map { unsafeBitCast($0, to: GetWindowFn.self) }
     private static let mainConnection: MainConnectionFn? =
         symbol("CGSMainConnectionID", "SLSMainConnectionID").map { unsafeBitCast($0, to: MainConnectionFn.self) }
-    private static let getActiveSpace: GetActiveSpaceFn? =
-        symbol("CGSGetActiveSpace", "SLSGetActiveSpace").map { unsafeBitCast($0, to: GetActiveSpaceFn.self) }
     private static let copyManagedDisplaySpaces: CopyManagedDisplaySpacesFn? =
         symbol("CGSCopyManagedDisplaySpaces", "SLSCopyManagedDisplaySpaces")
             .map { unsafeBitCast($0, to: CopyManagedDisplaySpacesFn.self) }
     private static let copySpacesForWindows: CopySpacesForWindowsFn? =
         symbol("CGSCopySpacesForWindows", "SLSCopySpacesForWindows")
             .map { unsafeBitCast($0, to: CopySpacesForWindowsFn.self) }
-    private static let managedDisplayGetCurrentSpace: ManagedDisplayGetCurrentSpaceFn? =
-        symbol("CGSManagedDisplayGetCurrentSpace", "SLSManagedDisplayGetCurrentSpace")
-            .map { unsafeBitCast($0, to: ManagedDisplayGetCurrentSpaceFn.self) }
+    fileprivate static let dockDrag: DockDragFn? =
+        symbol("CoreDockSendDragWindowMessage").map { unsafeBitCast($0, to: DockDragFn.self) }
 
     private static let connection: ConnectionID? = mainConnection?()
 
     // MARK: availability
 
-    /// `_AXUIElementGetWindow` resolved.
-    public static var isWindowIDAvailable: Bool { getWindow != nil }
     /// All SkyLight read-only symbols needed for native Spaces resolved.
     public static var isSpacesAvailable: Bool {
-        connection != nil && getActiveSpace != nil && copyManagedDisplaySpaces != nil && copySpacesForWindows != nil
+        connection != nil && copyManagedDisplaySpaces != nil && copySpacesForWindows != nil
     }
-    public static var isManagedDisplayCurrentSpaceAvailable: Bool { managedDisplayGetCurrentSpace != nil }
 
-    // MARK: calls (all read-only)
+    // MARK: calls (read-only)
 
     /// `_AXUIElementGetWindow`.
     public static func windowID(of element: AXUIElement) -> CGWindowID? {
@@ -64,13 +62,6 @@ public enum PrivateAPI {
         var wid: CGWindowID = 0
         guard fn(element, &wid) == .success, wid != 0 else { return nil }
         return wid
-    }
-
-    /// `CGSGetActiveSpace` (the Space of the display with keyboard focus).
-    public static func activeSpace() -> SpaceID? {
-        guard let cid = connection, let fn = getActiveSpace else { return nil }
-        let s = fn(cid)
-        return s == 0 ? nil : s
     }
 
     /// `CGSCopyManagedDisplaySpaces`, bridged to Foundation.
@@ -88,10 +79,57 @@ public enum PrivateAPI {
         return arr.map { $0.uint64Value }
     }
 
-    /// `CGSManagedDisplayGetCurrentSpace` for a display identifier (UUID string or "Main").
-    public static func currentSpace(displayIdentifier: String) -> SpaceID? {
-        guard let cid = connection, let fn = managedDisplayGetCurrentSpace else { return nil }
-        let s = fn(cid, displayIdentifier as CFString)
-        return s == 0 ? nil : s
+    // MARK: Space reorder (changes state)
+
+    private static let startReorder = sel_getUid("initWithSpaceID:displayIdentifier:index:")
+    private static let runReorder = sel_getUid("invokeFallback")
+
+    /// macOS 27's bridged operation, only if both method signatures are the ones we call
+    /// (from gechr/WhichSpace, MIT).
+    fileprivate static let reorderClass: AnyClass? = {
+        func encoding(_ method: Method) -> String? { method_getTypeEncoding(method).map { String(cString: $0) } }
+        guard #available(macOS 27, *), skyLight != nil, // loads the framework that has the class
+              let cls = NSClassFromString("SLSBridgedMoveManagedSpaceToDisplayIndexOperation"),
+              let start = class_getInstanceMethod(cls, startReorder),
+              let run = class_getInstanceMethod(cls, runReorder),
+              encoding(start) == "@36@0:8Q16@24I32", encoding(run) == "v16@0:8" else { return nil }
+        return cls
+    }()
+
+    fileprivate static func reorder(space: SpaceID, displayIdentifier: String, index: UInt32) -> Bool {
+        let alloc = sel_getUid("alloc")
+        guard let cls = reorderClass, let meta = object_getClass(cls),
+              let allocIMP = class_getMethodImplementation(meta, alloc),
+              let startIMP = class_getMethodImplementation(cls, startReorder),
+              let runIMP = class_getMethodImplementation(cls, runReorder),
+              let allocated = unsafeBitCast(allocIMP, to: AllocFn.self)(cls, alloc),
+              // init consumes alloc's +1 (releasing it on failure) and returns +1.
+              let operation = unsafeBitCast(startIMP, to: ReorderInitFn.self)(
+                  allocated, startReorder, space, displayIdentifier as CFString, index) else { return false }
+        unsafeBitCast(runIMP, to: InvokeFn.self)(operation, runReorder)
+        Unmanaged<AnyObject>.fromOpaque(operation).release()
+        return true
+    }
+}
+
+/// `CoreDockSendDragWindowMessage`: 1 starts holding a window, 2 releases it.
+public final class DockWindowCarrier: WindowCarrier {
+    public init() {}
+    public var isAvailable: Bool { PrivateAPI.dockDrag != nil }
+    public func begin(_ window: CGWindowID) { PrivateAPI.dockDrag?(1, window) }
+    public func end(_ window: CGWindowID) { PrivateAPI.dockDrag?(2, window) }
+}
+
+public final class SkyLightDesktopReorderer: DesktopReordering {
+    public init() {}
+    public var isAvailable: Bool { PrivateAPI.reorderClass != nil }
+
+    public func move(space: SpaceID, display: DisplayID, to position: Int) -> Bool {
+        // The operation takes the display's identifier string, as listed with the Space.
+        let entry = PrivateAPI.managedDisplaySpaces()?.first { entry in
+            (entry["Spaces"] as? [[String: Any]] ?? []).contains { ManagedSpacesParser.spaceID($0) == space }
+        }
+        guard position >= 0, let identifier = entry?["Display Identifier"] as? String else { return false }
+        return PrivateAPI.reorder(space: space, displayIdentifier: identifier, index: UInt32(position))
     }
 }

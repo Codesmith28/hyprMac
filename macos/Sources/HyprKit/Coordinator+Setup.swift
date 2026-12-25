@@ -19,6 +19,10 @@ extension Coordinator {
         public var nativeShortcuts: NativeSwitchShortcuts?
         /// Cursor-position source for `focus_follows_mouse`; nil = feature unavailable.
         public var mouseMonitor: MouseMoveMonitoring?
+        /// Has the Dock carry a thrown window; nil = titlebar drag only.
+        public var carrier: WindowCarrier?
+        /// Reorders Desktops; nil = feature unavailable.
+        public var reorderer: DesktopReordering?
         public var clock: TimeSource
         /// Builds the platform event source; nil means "no live events" (tests drive `handle`).
         public var makeEvents: ((DispatchQueue, @escaping (PlatformEvent) -> Void) -> PlatformEvents)?
@@ -31,6 +35,7 @@ extension Coordinator {
                     displays: DisplayProvider, apps: AppProvider, systemState: SystemStateQuery,
                     poster: EventPoster, hotkeys: ThrowHotkeys, spaceKeys: SpaceKeyObserving,
                     nativeShortcuts: NativeSwitchShortcuts? = nil, mouseMonitor: MouseMoveMonitoring? = nil,
+                    carrier: WindowCarrier? = nil, reorderer: DesktopReordering? = nil,
                     clock: TimeSource,
                     makeEvents: ((DispatchQueue, @escaping (PlatformEvent) -> Void) -> PlatformEvents)?,
                     onMain: @escaping (@escaping () -> Void) -> Void) {
@@ -38,6 +43,7 @@ extension Coordinator {
             self.displays = displays; self.apps = apps; self.systemState = systemState
             self.poster = poster; self.hotkeys = hotkeys; self.spaceKeys = spaceKeys
             self.nativeShortcuts = nativeShortcuts; self.mouseMonitor = mouseMonitor
+            self.carrier = carrier; self.reorderer = reorderer
             self.clock = clock; self.makeEvents = makeEvents; self.onMain = onMain
         }
     }
@@ -68,6 +74,7 @@ extension Coordinator {
             systemState: SystemStateReader(), poster: SystemEventPoster(), hotkeys: HotkeyCenter(),
             spaceKeys: SpaceKeyObserver(), nativeShortcuts: SystemNativeSwitchShortcuts(),
             mouseMonitor: SystemMouseMoveMonitor(),
+            carrier: DockWindowCarrier(), reorderer: SkyLightDesktopReorderer(),
             clock: SystemTimeSource(),
             makeEvents: { queue, handler in PlatformEvents(queue: queue, handler: handler) },
             onMain: { block in DispatchQueue.main.async(execute: block) })

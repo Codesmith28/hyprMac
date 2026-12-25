@@ -109,3 +109,27 @@ public enum AXDecoding {
         return nil
     }
 }
+
+/// Window elements by ref. Listing an app never evicts: `kAXWindows` omits windows on other
+/// Spaces, which must stay writable. Entries leave when the app quits or the element is dead.
+struct WindowElementCache<Element> {
+    private var elements: [WindowRef: Element] = [:]
+
+    subscript(ref: WindowRef) -> Element? {
+        get { elements[ref] }
+        set { elements[ref] = newValue }
+    }
+
+    /// Stores (or refreshes) the listed elements and returns their refs, without duplicates.
+    mutating func store(_ listed: [(WindowRef, Element)]) -> [WindowRef] {
+        var seen = Set<WindowRef>()
+        var refs: [WindowRef] = []
+        for (ref, element) in listed where seen.insert(ref).inserted {
+            elements[ref] = element
+            refs.append(ref)
+        }
+        return refs
+    }
+
+    mutating func forget(pid: pid_t) { elements = elements.filter { $0.key.pid != pid } }
+}
