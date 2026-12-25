@@ -106,7 +106,8 @@ public final class HotkeyCenter: ThrowHotkeys {
         for c in namedChords(for: bindings) where !bindings.suppressedIDs.contains(c.id) {
             list.append((c.id, c.spec.keyCode, c.spec.modifiers.carbon))
         }
-        for n in 1...9 {
+        // Empty means unbound: bare digits must never be registered.
+        for n in 1...9 where !bindings.moveDesktopModifiers.isEmpty {
             if let kc = DigitKeys.keyCode(forDigit: n) {
                 list.append((moveDesktopBaseID + UInt32(n), UInt32(kc), bindings.moveDesktopModifiers.carbon))
             }

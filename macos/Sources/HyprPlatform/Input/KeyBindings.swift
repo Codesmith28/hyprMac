@@ -24,7 +24,7 @@ public struct KeyBindings: Equatable, Sendable {
     /// Modifiers hyprMac listens for with 1–9 (the native "Switch to Desktop N" shortcut).
     public var switchModifiers: KeyModifiers
 
-    /// Modifiers + digit 1–9: move the whole current Desktop to that position (default ⌃⌥⇧).
+    /// Modifiers + digit 1–9: move the whole current Desktop to that position (default ⌃⌥⇧; empty = unbound).
     public var moveDesktopModifiers: KeyModifiers = [.control, .option, .shift]
 
     /// Prefix for native navigation and window operations (default: opt + shift).

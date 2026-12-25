@@ -100,6 +100,10 @@ import Testing
         hot.dispatch(id: HotkeyCenter.moveDesktopBaseID + 1)
         hot.dispatch(id: HotkeyCenter.moveDesktopBaseID + 9)
         #expect(moved == [1, 9])
+        var unbound = KeyBindings.defaults
+        unbound.moveDesktopModifiers = []
+        #expect(HotkeyCenter.registrations(for: unbound).allSatisfy { $0.modifiers != 0 })
+        #expect(HotkeyCenter.registrations(for: unbound).count == 29)
     }
 
     @Test func failedShortcutsAreNamedByChord() {

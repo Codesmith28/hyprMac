@@ -69,12 +69,12 @@ public final class SingleInstanceLock: @unchecked Sendable {
         // 2. Atomic kernel file lock to prevent simultaneous startup race conditions.
         let fd = open(lockPath, O_CREAT | O_RDWR, 0o600)
         guard fd >= 0 else {
-            return otherInstance(bundleID).map { .alreadyRunning(pid: $0) } ?? .acquired
+            return otherInstance(bundleID).map { LockResult.alreadyRunning(pid: $0) } ?? .acquired
         }
 
         if flock(fd, LOCK_EX | LOCK_NB) != 0 {
             close(fd)
-            return otherInstance(bundleID).map { .alreadyRunning(pid: $0) } ?? .lockHeldByOtherProcess
+            return otherInstance(bundleID).map { LockResult.alreadyRunning(pid: $0) } ?? .lockHeldByOtherProcess
         }
 
         fileDescriptor = fd
