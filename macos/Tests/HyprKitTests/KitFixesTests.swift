@@ -290,9 +290,11 @@ private final class RebuildingReorderer: DesktopReordering {
         h.desk.poster.onPost = { [weak c = h.c] e in
             if case .keyDown = e, !pressed { pressed = true; c?.throwFocusedWindow(toSpace: 3) }
         }
-        let a = h.open(1)
+        // Not `open`: settling with the clock stopped would use up the queued throw's retries.
+        let a = h.desk.addWindow(pid: 100, id: 1, frame: rect(200, 200, 400, 300))
+        h.desk.focus(a)
         for _ in 0..<100 where h.desk.space(of: a) != h.s3 {
-            h.desk.clock.advance(by: 1)
+            if !h.recorder.notices.isEmpty { h.desk.clock.advance(by: 1) } // the pin is done
             Thread.sleep(forTimeInterval: 0.05)
         }
         h.settle()
@@ -318,7 +320,7 @@ private final class RebuildingReorderer: DesktopReordering {
         let h = Harness(); h.start()
         h.open(1); let b = h.open(2)
         h.desk.setFullscreenTransition(b, true)
-        h.reconcile()
+        h.c.queue.sync { h.c.reconcileNow() } // no settle: it looks again until the clock passes the grace
         h.desk.clock.advance(by: 3)
         h.reconcile()
         #expect(h.c.testTrackedStateCount().ids == 1)
