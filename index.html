@@ -87,7 +87,7 @@
             </p>
 
             <p class="hero-desc">
-              Open a window and it splits the longer side of the tile you're in. hyprMac uses the Desktops you already have in Mission Control, so there are no virtual workspaces, and System Integrity Protection stays on. You configure it in Lua.
+              Open a window and it splits the longer side of the tile you're in. hyprMac works with the real Desktops in Mission Control, not virtual workspaces, and System Integrity Protection stays on. You configure it in Lua.
             </p>
 
             <!-- Quickstart Install Card with 1-Click Copy -->
@@ -105,7 +105,8 @@
               <li>Installs to <code>~/Applications</code>, starts at login and adds a <code>hyprmac</code> command.</li>
               <li>Afterwards, turn hyprMac on in Privacy &amp; Security ▸ Accessibility.</li>
               <li>To see what it would change first, end the command with <code>| DRY_RUN=1 sh</code>.</li>
-              <li>To undo everything, run <code>hyprmac --uninstall</code>.</li>
+              <li>It changes a few macOS settings and adds Desktops up to 5. <a href="https://github.com/Codesmith28/hyprMac/blob/main/docs/USAGE.md#install-and-uninstall" target="_blank" rel="noopener">See what changes</a>.</li>
+              <li>To remove it and undo those settings, run <code>hyprmac --uninstall</code>.</li>
               <li>To build it yourself, clone the repo and run <code>make install</code>.</li>
             </ul>
           </div>
@@ -193,7 +194,7 @@
           <div class="feature-text-col">
             <div class="feature-tag">04 / WINDOW STATE</div>
             <h3 class="feature-heading">Float / Tile</h3>
-            <p class="feature-desc">Take the focused window out of the layout, or put it back. Dialogs, sheets, Calculator and fixed-size panels float on their own.</p>
+            <p class="feature-desc">Take the focused window out of the layout, or put it back. Calculator, small windows and fixed-size windows float on their own. Dialogs are left alone.</p>
             <div class="keycap-row">
               <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">F</kbd>
               <span class="key-hint">or <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">C</kbd> to center</span>
@@ -209,10 +210,10 @@
           <div class="feature-text-col">
             <div class="feature-tag">05 / GEOMETRY &amp; SPLITS</div>
             <h3 class="feature-heading">Re-Split &amp; Flip</h3>
-            <p class="feature-desc">Switch a split between side by side and stacked, or drop a window on the edge of a tile. The 6 pt gaps are kept for you.</p>
+            <p class="feature-desc">Switch a split between side by side and stacked, or hold <kbd class="kbd k-shift">⇧</kbd> and drop a window on the side of a tile. The 6 pt gaps are kept for you.</p>
             <div class="keycap-row">
               <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">R</kbd>
-              <span class="key-hint">or <kbd class="kbd k-shift">⇧</kbd> drop on an edge</span>
+              <span class="key-hint">or <kbd class="kbd k-shift">⇧</kbd> drop on a side</span>
             </div>
           </div>
           <div class="feature-anim-col">
@@ -245,14 +246,14 @@
     <!-- Comparison Matrix Section -->
     <section id="comparison" class="matrix-section">
       <div class="container">
-        <div class="section-label">SPECIFICATIONS</div>
+        <div class="section-label">COMPARISON</div>
         <h2 class="section-title">How hyprMac Compares</h2>
 
         <div class="matrix-table-wrap">
           <table class="matrix-table">
             <thead>
               <tr>
-                <th>Dimension</th>
+                <th></th>
                 <th class="col-highlight">hyprMac</th>
                 <th>yabai</th>
                 <th>Amethyst</th>
@@ -261,53 +262,46 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>SIP Status</strong></td>
-                <td class="col-highlight" data-tool="hyprMac"><strong>Untouched (ON)</strong><span class="matrix-sub">Safe for Apple Pay &amp; OS updates</span></td>
-                <td data-tool="yabai">Requires SIP Disabled<span class="matrix-sub"><code>csrutil disable</code> in recovery</span></td>
-                <td data-tool="Amethyst">Untouched (ON)<span class="matrix-sub">Standard Accessibility</span></td>
-                <td data-tool="AeroSpace">Untouched (ON)<span class="matrix-sub">Standard Accessibility</span></td>
+                <td><strong>SIP</strong></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>Stays on</strong><span class="matrix-sub">Nothing to turn off</span></td>
+                <td data-tool="yabai">Optional<span class="matrix-sub">Partly off for some features</span></td>
+                <td data-tool="Amethyst">Stays on<span class="matrix-sub">Uses Accessibility</span></td>
+                <td data-tool="AeroSpace">Stays on<span class="matrix-sub">Uses Accessibility</span></td>
               </tr>
               <tr>
-                <td><strong>Tiling Engine</strong></td>
-                <td class="col-highlight" data-tool="hyprMac"><strong>Dynamic BSP</strong><span class="matrix-sub">Splits longer side automatically</span></td>
-                <td data-tool="yabai">Dynamic BSP<span class="matrix-sub">Flexible manual/auto</span></td>
-                <td data-tool="Amethyst">Fixed Layouts<span class="matrix-sub">Cycles tall, wide, column</span></td>
-                <td data-tool="AeroSpace">Tree-based<span class="matrix-sub">i3-style manual tree</span></td>
+                <td><strong>Tiling</strong></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>BSP</strong><span class="matrix-sub">Splits the longer side</span></td>
+                <td data-tool="yabai">BSP, stack or float<span class="matrix-sub">Set per Space</span></td>
+                <td data-tool="Amethyst">Preset layouts<span class="matrix-sub">Tall, wide, column, BSP and more</span></td>
+                <td data-tool="AeroSpace">Tree of containers<span class="matrix-sub">Inspired by i3</span></td>
               </tr>
               <tr>
-                <td><strong>Native Spaces</strong></td>
-                <td class="col-highlight" data-tool="hyprMac"><strong>Preserved (1-9)</strong><span class="matrix-sub">Native Mission Control swipes</span></td>
-                <td data-tool="yabai">Broken without SIP<span class="matrix-sub">Injects code into Dock.app</span></td>
-                <td data-tool="Amethyst">Preserved (1-9)<span class="matrix-sub">Works with native Spaces</span></td>
-                <td data-tool="AeroSpace">Destroys Spaces<span class="matrix-sub">Hides windows on single desktop</span></td>
+                <td><strong>Desktops</strong></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>macOS's own</strong><span class="matrix-sub">Shortcuts for the first 9</span></td>
+                <td data-tool="yabai">macOS's own<span class="matrix-sub">Reordering needs SIP partly off</span></td>
+                <td data-tool="Amethyst">macOS's own<span class="matrix-sub">Shortcuts for the first 10</span></td>
+                <td data-tool="AeroSpace">Its own workspaces<span class="matrix-sub">Hidden windows wait in a screen corner</span></td>
               </tr>
               <tr>
-                <td><strong>Window Throwing</strong></td>
-                <td class="col-highlight" data-tool="hyprMac"><strong><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd></strong><span class="matrix-sub">Carried by the Dock, SIP stays on</span></td>
-                <td data-tool="yabai">Fast (with SIP off)<span class="matrix-sub">Broken when SIP enabled</span></td>
-                <td data-tool="Amethyst">Clunky / Limited<span class="matrix-sub">Slow multi-display moves</span></td>
-                <td data-tool="AeroSpace">Instant (Fake)<span class="matrix-sub">Window unhiding trick</span></td>
+                <td><strong>Throw a window</strong></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd></strong><span class="matrix-sub">The Dock carries it</span></td>
+                <td data-tool="yabai"><code>yabai -m window --space</code><span class="matrix-sub">Bind it with skhd or similar</span></td>
+                <td data-tool="Amethyst">Built-in shortcuts<span class="matrix-sub">To Spaces and displays</span></td>
+                <td data-tool="AeroSpace">Built-in shortcuts<span class="matrix-sub">To its own workspaces</span></td>
               </tr>
               <tr>
-                <td><strong>Core Architecture</strong></td>
-                <td class="col-highlight" data-tool="hyprMac"><strong>C++20 + Swift</strong><span class="matrix-sub">Per-app isolated serial queues</span></td>
-                <td data-tool="yabai">C + Daemon<span class="matrix-sub">Single process queue</span></td>
-                <td data-tool="Amethyst">Swift UI<span class="matrix-sub">Prone to event hitching</span></td>
-                <td data-tool="AeroSpace">Swift daemon<span class="matrix-sub">Client/server architecture</span></td>
+                <td><strong>Written in</strong></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>C++20 and Swift</strong><span class="matrix-sub">One queue per app</span></td>
+                <td data-tool="yabai">C and Objective-C</td>
+                <td data-tool="Amethyst">Swift</td>
+                <td data-tool="AeroSpace">Swift<span class="matrix-sub">One thread per app</span></td>
               </tr>
               <tr>
                 <td><strong>Configuration</strong></td>
                 <td class="col-highlight" data-tool="hyprMac"><strong>Sandboxed Lua</strong><span class="matrix-sub"><code>~/.config/hyprmac/init.lua</code></span></td>
-                <td data-tool="yabai">Shell scripts / skhd<span class="matrix-sub">Unchecked shell commands</span></td>
-                <td data-tool="Amethyst">GUI Preferences<span class="matrix-sub">Non-declarative</span></td>
-                <td data-tool="AeroSpace">TOML<span class="matrix-sub">Static file</span></td>
-              </tr>
-              <tr>
-                <td><strong>Install Reversibility</strong></td>
-                <td class="col-highlight" data-tool="hyprMac"><strong>Verified Rollback</strong><span class="matrix-sub">Manifest snapshot on install</span></td>
-                <td data-tool="yabai">Leaves NVRAM/SIP dirty<span class="matrix-sub">Manual cleanup required</span></td>
-                <td data-tool="Amethyst">Standard App Drag<span class="matrix-sub">Orphaned preferences</span></td>
-                <td data-tool="AeroSpace">Standard App Drag<span class="matrix-sub">Orphaned LaunchAgents</span></td>
+                <td data-tool="yabai">Shell script<span class="matrix-sub"><code>~/.yabairc</code></span></td>
+                <td data-tool="Amethyst">Settings window or YAML<span class="matrix-sub"><code>~/.amethyst.yml</code></span></td>
+                <td data-tool="AeroSpace">TOML<span class="matrix-sub"><code>~/.aerospace.toml</code></span></td>
               </tr>
             </tbody>
           </table>
@@ -440,7 +434,7 @@
     <span class="syn-prop">focus_follows_mouse</span> <span class="syn-punct">=</span> <span class="syn-bool">false</span><span class="syn-punct">,</span>  <span class="syn-comment">-- hover focuses a window after ~120 ms</span>
     <span class="syn-comment">-- displays = { ["Studio Display"] = { inner = 4, outer = 8 } },</span>
     <span class="syn-comment">-- rules.float_title / rules.ignore_title = { "regex" }</span>
-    <span class="syn-comment">-- rules.desktop = { ["com.example.app"] = 3 }</span>
+    <span class="syn-comment">-- rules.desktop = { ["com.example.app"] = 3 }   (experimental)</span>
 <span class="syn-punct">}</span></code></pre>
       </div>
     </section>
@@ -450,7 +444,7 @@
       <div class="container">
         <div class="section-label">ENGINE ARCHITECTURE</div>
         <h2 class="section-title">How It Works</h2>
-        <p class="section-intro">When a window changes, the C++20 engine works out where every tile goes and Accessibility moves them there. Each app has its own queue, so one frozen app can't hold up the rest.</p>
+        <p class="section-intro">When a window changes, the C++20 engine works out where every tile goes and Accessibility moves them there. Each app has its own queue, so a frozen app doesn't stop the others.</p>
 
         <pre class="code-block"><code><span class="arch-comp">HyprApp</span> <span class="arch-lang">(Swift)</span>           <span class="arch-desc">menu bar, onboarding, notifications</span>
   <span class="arch-tree">└</span> <span class="arch-comp">HyprKit</span> <span class="arch-lang">(Swift)</span>       <span class="arch-desc">coordinator: one serial queue</span>
@@ -473,6 +467,7 @@
               <li>"Displays have separate Spaces" on, in System Settings.</li>
               <li>Stage Manager off; hyprMac pauses while it is on. The installer turns it off, but you need to log out or toggle it in Control Center for that to apply.</li>
               <li><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">1–9</kbd> set to "Switch to Desktop N" in Mission Control. The installer does this.</li>
+              <li>Input Monitoring is optional. It shows a popup when you switch Desktops.</li>
               <li>Command Line Tools (<code>xcode-select --install</code>), only to build from source.</li>
             </ul>
           </div>

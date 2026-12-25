@@ -60,16 +60,16 @@
       { keys: '⌥⇧R', text: 'Stacked', focus: 'web', at: { term: L, web: RT, code: RB } },
       { keys: '⇧', text: 'Or hold Shift and drag', focus: 'code', mouse: [.72, .53], at: { term: L, web: RT, code: RB }, ms: 1100 },
       { focus: 'code', lift: 'code', mouse: [.3, .85], at: { term: L, web: RT, code: [.08, .82, .5, .5] }, ms: 1000 },
-      { keys: '⇧', text: 'Drop it on an edge to split that tile', focus: 'code', mouse: [.3, .85], at: { term: LT, web: R, code: LB } },
+      { keys: '⇧', text: 'Drop it on a side to split that tile', focus: 'code', mouse: [.3, .85], at: { term: LT, web: R, code: LB } },
     ],
     desktops: [
       { text: 'You are on Desktop 2', focus: 'b', at: { a: slot(0), b: slot(1), c: slot(2), d: slot(3) }, names: 'abcd' },
       { keys: '⌃⌥⇧4', text: 'Move it to position 4', focus: 'b', lift: 'b', at: { a: slot(0), c: slot(1), d: slot(2), b: slot(3, .12) }, names: 'abcd', ms: 700 },
       { focus: 'b', at: { a: slot(0), c: slot(1), d: slot(2), b: slot(3) }, names: 'abcd', ms: 700 },
-      { text: 'macOS renumbers them', focus: 'b', at: { a: slot(0), c: slot(1), d: slot(2), b: slot(3) }, names: 'acdb', ms: 2600 },
+      { text: 'macOS renumbers them', osd: 'Desktop 2 is now Desktop 4', focus: 'b', at: { a: slot(0), c: slot(1), d: slot(2), b: slot(3) }, names: 'acdb', ms: 2600 },
       { keys: '⌃⌥⇧2', text: 'Move it back to position 2', focus: 'b', lift: 'b', at: { a: slot(0), b: slot(1, .12), c: slot(2), d: slot(3) }, names: 'acdb', ms: 700 },
       { focus: 'b', at: { a: slot(0), b: slot(1), c: slot(2), d: slot(3) }, names: 'acdb', ms: 700 },
-      { text: 'And they are renumbered again', focus: 'b', at: { a: slot(0), b: slot(1), c: slot(2), d: slot(3) }, names: 'abcd' },
+      { text: 'And they are renumbered again', osd: 'Desktop 4 is now Desktop 2', focus: 'b', at: { a: slot(0), b: slot(1), c: slot(2), d: slot(3) }, names: 'abcd' },
     ],
   };
 

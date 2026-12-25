@@ -398,6 +398,8 @@
   .pad { gap: 3px; }
   .app-calc { gap: 5px; padding: 6px; }
   .osd { padding: 5px 13px; font-size: 11px; }
+  .scene[data-scene="desktops"] .screen { aspect-ratio: 16 / 9; }
+  .scene[data-scene="desktops"] .osd { bottom: 6%; }
   .card { font-size: 10px; }
   .card span { margin-top: 6px; }
   .card-desk { gap: 3px; padding: 4px; border-radius: 5px; }
