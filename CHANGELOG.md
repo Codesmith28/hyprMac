@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 🔢 **Desktop Numbers**: Numbered across all displays, like macOS's own shortcuts.
 - 📦 **Updates**: The new copy is checked before the old one is replaced, and an up-to-date install is left alone.
 - 🧰 **Make Targets**: Fewer commands; `make sign-identity REMOVE=1` replaces `sign-identity-remove`.
-- 🖱️ **Desktop Setup**: Desktops are created on a fresh install only.
+- 🖱️ **Desktop Setup**: Desktops are created on a fresh install only, and the helper now looks where macOS 27 keeps Mission Control.
 - 🍎 **Prebuilt App**: Apple silicon only.
 
 ### 🐛 Fixed
@@ -27,8 +27,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 🪟 **Saved States**: Only your own float and tile choices are remembered.
 - 🔍 **Zoom**: Dragging or resizing a zoomed window snaps it back.
 - ⚔️ **False Fights**: Throws, fullscreen exits and size-limited windows no longer get windows floated.
-- 🔄 **Config Reload**: Saving works with atomic saves and a symlinked `init.lua`.
-- ⌨️ **Shortcut Checks**: Duplicate and clashing chords are config errors.
+- 🔄 **Config Reload**: Saving reloads for in-place saves and a symlinked `init.lua` too.
+- ⌨️ **Shortcut Checks**: Duplicate and clashing chords are config errors, and shortcuts macOS refuses are listed by name.
+- 💬 **Failed Throws**: Always say why.
+- 👀 **Missed Apps**: Apps that were not ready at launch are picked up when you switch to them.
 - 🛡️ **Config Hangs**: A runaway `init.lua` can no longer freeze the app.
 - 🧹 **Install & Uninstall**: Fixes for shared folders and for Launch at Login turned off.
 

@@ -54,7 +54,7 @@ Real-Mac history: the latest recorded e2e run (2026-10-31) was 32 passed, 2 fail
 4. Optional: update your Homebrew tap (`packaging/homebrew/README.md`).
 
 ### Deferred findings (list as known gaps)
-- **Rollback review:** H3 (the snapshot is too narrow, so collateral changes to other keys go undetected), H4 (the sandbox guard can be bypassed; tests only), M3 (an interrupted install that is re-run is treated as an upgrade), M5 (TCC reset is lossy, and a BTM disabled override persists), M6 (an already-running app isn't detected), L1–L8. C1, H1, H2, M2 (preloaded LaunchAgent and `launchd` override are now recorded and restored), M4, M7 (an edited config now goes to the Trash), M8 and M9 are fixed.
+- **Rollback review:** H3 (the snapshot is too narrow, so collateral changes to other keys go undetected), H4 (the sandbox guard can be bypassed; tests only), M5 (TCC reset is lossy, and a BTM disabled override persists), M6 (an already-running app isn't detected), L1–L8. C1, H1, H2, M2 (preloaded LaunchAgent and `launchd` override are now recorded and restored), M4, M7 (an edited config now goes to the Trash), M8 and M9 are fixed. M3 (an interrupted install is now undone and started over) is fixed in v0.3.6, not yet run.
 - **Live review:** #8 (Carbon can't detect ⌥⇧N clashes), #9 (NSScreen read off main), #11 (thread leak per restart, executor queue pruning). #1–7, #10 and #11 are mostly fixed.
 - **Performance:** dwindle insertion of N windows arriving at once is O(n²) (1.3 ms for 200). Doesn't matter in practice.
 

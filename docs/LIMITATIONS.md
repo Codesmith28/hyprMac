@@ -36,7 +36,7 @@ With the fallback, the window moves with the "drag" and stays focused on the new
 | `transitionInFlight` | A Space switch is still animating. | Nothing. Press again. |
 | `alreadyThere` | The window is already on Desktop N. | Nothing. |
 
-**Presses during a Space animation are dropped** (*verified*). hyprMac won't start a throw within 0.5 s of the last Space change. Your own ⌥N presses during an animation can be dropped the same way. That's macOS.
+**Presses during a Space animation are dropped** (*verified*). hyprMac won't start a throw within 0.25 s of the last Space change. Your own ⌥N presses during an animation can be dropped the same way. That's macOS.
 
 **Zed and Herdr draw their own titlebar.** Accessibility can't see its buttons, so hyprMac grabs the empty gap between the traffic lights.
 

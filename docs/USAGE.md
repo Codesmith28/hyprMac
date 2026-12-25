@@ -47,10 +47,10 @@ The log line is `{"event":"user_resize",...}`.
 | Item | What it does |
 |---|---|
 | *Status lines* | Why tiling is paused, and how the focused window is managed (tiled, or floating and why). |
-| **Forget Saved Window States** | Forgets remembered float and tile choices. |
-| **Pause Tiling** / **Resume Tiling** | Stops or restarts tiling. While paused, windows stay where they are, and the icon is dimmed and changes to a pause symbol. Remembered across launches. |
+| **Forget Saved Window States** | Forgets the float and tile choices (and frames) you made per app with ⌥⇧F, ⌥⇧C or by moving a floating window. Nothing else is remembered. |
+| **Pause Tiling** / **Resume Tiling** | Stops or restarts tiling. While paused, windows stay where you put them, and the icon is dimmed and changes to a pause symbol. Remembered across launches. |
 | **Flip Split of Focused Window** | Flips the focused tile's split between side by side and stacked, same as ⌥⇧R (`rotate_split`). |
-| **Retile All Windows** | Lays out every Space again. Also gives back windows that were floated for fighting their tile. |
+| **Retile All Windows** | Lays out every Space again. Also gives back windows that were floated for fighting their tile, and forgets the minimum sizes it learned. |
 | **OSD Popups** | Checkmark toggle for the small on-screen popups. Remembered in `~/.config/hyprmac/state.json`; until you use it, `osd_popup` in the config decides. |
 | **Launch at Login** | Checkmark toggle. Enabled only when `make install` created the login item. Uses `launchctl enable/disable`. |
 | **Open Configuration…** | Opens `~/.config/hyprmac/init.lua`, creating it from the example if needed. |

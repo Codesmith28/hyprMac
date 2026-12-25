@@ -251,6 +251,8 @@ private final class RebuildingReorderer: DesktopReordering {
     @Test func moveDesktopModifiersComeFromTheExtras() throws {
         let json = #"{"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","move_desktop":"ctrl+cmd"},"rules":{"ignore":[],"float":[]}}"#
         #expect(try #require(Config.parseExtras(json: json)).keys.moveDesktopModifiers == [.control, .command])
+        let unbound = json.replacingOccurrences(of: #","move_desktop":"ctrl+cmd""#, with: "")
+        #expect(try #require(Config.parseExtras(json: unbound)).keys.moveDesktopModifiers.isEmpty)
     }
 }
 

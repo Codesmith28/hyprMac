@@ -35,9 +35,10 @@ usage: hyprmac --update      install the latest release
        hyprmac --uninstall   remove hyprMac and undo what it changed
        hyprmac --reload      reload ~/.config/hyprmac/init.lua
        hyprmac --config      open ~/.config/hyprmac/init.lua in the default editor
-       hyprmac --check-config [path]   check a config file
-       hyprmac --doctor      print a diagnostics report
-       hyprmac --version     show the version
+       hyprmac --check-config [file]
+                             validate the config
+       hyprmac --doctor      print a diagnostic report
+       hyprmac --version     print the installed version
        hyprmac -h, --help    show this help
 ```
 
@@ -92,7 +93,7 @@ config = {
 }
 ```
 
-All keys, shortcut names and app rules are in [docs/USAGE.md](docs/USAGE.md#configuration-and-reloading). Check a file with `hyprmac --check-config [path]`.
+All keys, shortcut names and app rules are in [docs/USAGE.md](docs/USAGE.md#configuration-and-reloading). Check a file with `hyprmac --check-config [file]`.
 
 ## Docs
 - [usage](docs/USAGE.md): shortcuts, menu, config, install details, troubleshooting

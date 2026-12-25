@@ -39,7 +39,7 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
     }
 
     @Test func toggleFullscreenDefaultsToPrefixCmdFAndParses() throws {
-        let base = #"{"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt"KEYS},"rules":{"ignore":[],"float":[]}}"#
+        let base = #"{"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","move_desktop":"ctrl+alt+shift"KEYS},"rules":{"ignore":[],"float":[]}}"#
         let d = try #require(Config.parseExtras(json: base.replacingOccurrences(of: "KEYS", with: ""))).keys
         #expect(d.toggleFullscreen.display == "⌥⇧⌘F" && d == .defaults)
         let custom = base.replacingOccurrences(of: "KEYS", with: #","toggle_fullscreen":"ctrl+alt+g""#)
