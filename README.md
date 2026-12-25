@@ -67,11 +67,17 @@ Press ⌥⇧/ (or **Keyboard Shortcuts…** in the menu) to see yours, including
 
 You can also drag a tile's edge to resize, and ⇧-drop a window on another tile's edge to re-split. All shortcuts, the menu and troubleshooting are in [docs/USAGE.md](docs/USAGE.md).
 
+## Window switcher
+Hold ⌥ and press Tab to see every Desktop and its windows, minimized and hidden ones too. Let go to switch. A quick tap goes back to the previous window.
+
+![The hyprMac window switcher with seven Desktops](demo/window-switcher.jpg)
+
+You can also jump with a Desktop's letter, a window's number, the arrow keys or the mouse. See [usage](docs/USAGE.md#window-switcher).
+
 ## What it does
 - A new window splits the focused tile along its longer side.
 - Each display tiles from its own active Space.
 - Dialogs, sheets and small windows float. Fullscreen, minimized or hidden windows return to their tile.
-- ⌥Tab opens a window switcher that shows every Desktop and its windows. See [usage](docs/USAGE.md#window-switcher).
 - Desktops are numbered across all displays. A fresh install creates up to 5; updates never add any.
 - macOS has no public API for moving a window or a Desktop, so throws and Desktop moves use private functions that work with SIP on. See [limitations](docs/LIMITATIONS.md#moving-windows-between-spaces).
 
