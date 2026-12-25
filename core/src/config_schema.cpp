@@ -38,6 +38,10 @@ size_t edit_distance(std::string_view a, std::string_view b) {
     return prev[b.size()];
 }
 
+// A script can reference one huge string many times, and every reference is copied.
+constexpr size_t kMaxStringBytes = 1024;
+std::string too_long() { return " is too long (max " + std::to_string(kMaxStringBytes) + " bytes)"; }
+
 // Closest known key for a "did you mean" hint, or "".
 std::string suggest(std::string_view key, const std::vector<std::string_view> &known) {
     std::string lk = lower_ascii(key);
@@ -174,6 +178,7 @@ std::string read_string_list(lua_State *L, const std::string &path, std::vector<
         size_t len = 0;
         const char *v = lua_tolstring(L, -1, &len);
         if (len == 0) return elem + " must not be empty";
+        if (len > kMaxStringBytes) return elem + too_long();
         items.emplace_back(idx, std::string(v, len));
         return "";
     });
@@ -198,6 +203,7 @@ std::string read_field(lua_State *L, const Field &f, const std::string &path) {
         if (lua_type(L, -1) != LUA_TSTRING) return path + " must be a string, got " + luaL_typename(L, -1);
         size_t len = 0;
         const char *v = lua_tolstring(L, -1, &len);
+        if (len > kMaxStringBytes) return path + too_long();
         *f.str = std::string(v, len);
         return "";
     }

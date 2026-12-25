@@ -361,8 +361,42 @@ TEST_CASE("pcall cannot swallow the time limit") {
                   "while true do pcall(spin) end\n");
     CHECK(r.status == HM_ERR_CONFIG);
     CHECK(contains(r.err, "configuration took too long"));
-    auto r2 = load("while true do xpcall(function() while true do end end, function(e) return e end) end");
-    CHECK(contains(r2.err, "configuration took too long"));
+}
+
+TEST_CASE("xpcall and table.move are absent: both could loop without the instruction hook") {
+    CHECK(load("assert(xpcall == nil and table.move == nil)").status == HM_OK);
+}
+
+TEST_CASE("a backtracking string pattern is refused instead of running for minutes") {
+    for (const char *call : {"string.find(s, '.-.-.-.-b$')", "s:match('.-.-.-.-b$')", "s:gsub('a*a*a*b', '')",
+                             "for _ in s:gmatch('a-a-a-b') do end"}) {
+        CAPTURE(call);
+        auto r = load(std::string("local s = string.rep('a', 20000)\n") + call);
+        CHECK(r.status == HM_ERR_CONFIG);
+        CHECK(contains(r.err, "string pattern too expensive"));
+    }
+    // Ordinary uses still work, and a plain find has nothing to backtrack over.
+    CHECK(load("assert(('  a b  '):match('^%s*(.-)%s*$') == 'a b')\n"
+               "assert(string.rep('a', 20000):find('.-.-.-b', 1, true) == nil)")
+              .status == HM_OK);
+}
+
+TEST_CASE("repeating an empty string a huge number of times returns at once") {
+    CHECK(load("assert(string.rep('', 1 << 62) == '')").status == HM_OK);
+}
+
+TEST_CASE("a __len metamethod cannot make table functions loop") {
+    auto r = load("local t = setmetatable({}, { __len = function() return 1 << 60 end })\n"
+                  "table.insert(t, 1, 0)");
+    CHECK(r.status == HM_ERR_CONFIG);
+    CHECK(contains(r.err, "do not accept a table with a metatable"));
+}
+
+TEST_CASE("strings are capped so many references to a huge one cannot exhaust memory") {
+    auto r = load("config = { rules = { ignore = { string.rep('x', 1025) } } }");
+    CHECK(r.status == HM_ERR_CONFIG);
+    CHECK(contains(r.err, "config.rules.ignore[1] is too long (max 1024 bytes)"));
+    CHECK(load("config = { rules = { ignore = { string.rep('x', 1024) } } }").status == HM_OK);
 }
 
 TEST_CASE("memory bomb hits the allocation cap") {

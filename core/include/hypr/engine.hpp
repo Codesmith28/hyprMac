@@ -33,7 +33,8 @@
 //  * Min sizes are merged PER AXIS: a positive value replaces the stored one,
 //    0 means "unknown on this axis" and keeps it (the executor reports only the
 //    axis that overflowed). Layout uses the per-axis max of the snapshot hint
-//    and the reported value. Re-reporting the same size changes nothing, so a
+//    and the reported value. They outlive floating and re-tiling; only forget_window drops them and
+//    reset_min_sizes clears the reported ones. Re-reporting the same size changes nothing, so a
 //    relayout after it yields identical geometry.
 //  * resize: for each edge of `desired` that differs from the window's laid-out frame (> 0.5 pt),
 //    the nearest ancestor split on that axis with the window in the SECOND child (left/top edge)
@@ -96,6 +97,7 @@ public:
     hm_status reconcile(const Snapshot &snapshot, Plan &out);
     hm_status relayout(SpaceId space, Plan &out);
     hm_status report_min_size(WindowId w, double min_w, double min_h);
+    void reset_min_sizes();
     hm_status swap(WindowId a, WindowId b, Plan &out);
     // The user resized `w` to `desired`: move the adjacent split boundaries (see engine_resize.cpp) and
     // return the plan for the window's space. HM_ERR_UNKNOWN_WINDOW unless `w` is a tiled leaf.
@@ -142,7 +144,6 @@ private:
     void dwindle_insert(Space &space, WindowId w, const Snapshot &s, const std::unordered_set<WindowId> &pending);
     WindowId choose_target(const Space &space, const Snapshot &s,
                            const std::unordered_set<WindowId> &pending) const;
-    void drop_if_untracked(WindowId w);
     void remove_absent_windows(Space &space, const Snapshot &s);
     void sort_window_states(const Snapshot &s, std::vector<WindowId> &restores, std::vector<WindowId> &inserts);
 

@@ -45,6 +45,7 @@ config = {
 
         -- Window management shortcuts (Neovim notation like "<M-S-f>" also supported)
         throw = prefix,                        -- + 1–9: throw window to Desktop N (⌥⇧1..9)
+        move_desktop = prefix .. "+ctrl",       -- + 1–9: move the current Desktop to position N (⌃⌥⇧1..9)
         toggle_float = prefix .. "+f",         -- tile / float focused window (⌥⇧F)
         center_window = prefix .. "+c",        -- center focused window (⌥⇧C)
         toggle_fullscreen = prefix .. "+cmd+f", -- toggle native macOS fullscreen (⌥⇧⌘F)

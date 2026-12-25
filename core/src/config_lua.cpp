@@ -5,7 +5,9 @@
 //   * only base, string, math and table libraries;
 //   * dofile/loadfile/load/require/collectgarbage removed, print is a no-op;
 //   * a LUA_MASKCOUNT hook aborts after ~kInstrLimit VM instructions, and
-//     pcall/xpcall are wrapped so the abort cannot be swallowed by the script.
+//     pcall is wrapped so the abort cannot be swallowed by the script (xpcall is removed);
+//   * table.move is removed, and the string pattern, string.rep and table functions that can loop
+//     in C are wrapped (see lua_sandbox.cpp).
 //
 // After the chunk runs, the global `config` table is checked against a strict
 // schema (unknown keys and wrong types are errors) using raw accesses only, so

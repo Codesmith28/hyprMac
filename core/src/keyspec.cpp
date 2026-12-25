@@ -84,6 +84,17 @@ std::string parse_chord(std::string_view text, bool key_required, Chord &out) {
     if (text.empty()) return "must not be empty";
     bool is_bracketed = (text.size() >= 3 && text.front() == '<' && text.back() == '>');
     std::string_view inner = is_bracketed ? text.substr(1, text.size() - 2) : text;
+    std::string joined;  // "alt + f" reads as "alt+f"
+    if (!is_bracketed) {
+        for (char c : inner) {
+            if (c == '+')
+                while (!joined.empty() && joined.back() == ' ') joined.pop_back();
+            if (c == ' ' && (joined.empty() || joined.back() == '+')) continue;
+            joined += c;
+        }
+        while (!joined.empty() && joined.back() == ' ') joined.pop_back();
+        inner = joined;
+    }
     std::vector<std::string> tokens;
     size_t start = 0;
     for (size_t i = 0; i <= inner.size(); ++i) {
@@ -119,6 +130,8 @@ std::string parse_chord(std::string_view text, bool key_required, Chord &out) {
     }
     if (out.mods == 0) return "needs at least one modifier";
     if (key_required && keys == 0) return "needs exactly one key (for example 'alt+shift+f' or '<M-S-f>')";
+    const bool f_key = out.key.size() >= 2 && out.key[0] == 'f';
+    if (out.mods == kModShift && !f_key) return "Shift alone would swallow typing; add ctrl, alt or cmd";
     return "";
 }
 
@@ -136,63 +149,74 @@ std::string format_chord(const Chord &c) {
 std::string validate_keys(const Keys &k) {
     if (k.throw_to.mods == k.switch_to.mods)
         return "keys.throw: must differ from keys.switch (both are '" + format_chord(k.throw_to) + "')";
-    if (k.toggle_float.mods == k.throw_to.mods && k.toggle_float.key.size() == 1 && k.toggle_float.key[0] >= '1' &&
-        k.toggle_float.key[0] <= '9')
-        return "keys.toggle_float: conflicts with the throw shortcut for Desktop " + k.toggle_float.key;
+    const struct { const char *name; const char *label; unsigned mods; } digit_mods[] = {
+        {"throw", "throw", k.throw_to.mods}, {"switch", "Desktop switch", k.switch_to.mods}};
+    for (const auto &d : digit_mods)
+        if (k.move_desktop.mods == d.mods)
+            return std::string("keys.move_desktop: must differ from keys.") + d.name + " (both are '" +
+                   format_chord(k.move_desktop) + "')";
 
-    // The unbound-by-default actions must not shadow ⌥⇧1-9 / ⌥1-9 (Desktop throw and switch).
-    for (const KeyBinding &a : kActionKeys) {
-        const Chord &c = k.*(a.chord);
-        if (c.key.empty()) continue;
-        const bool digit = c.key.size() == 1 && c.key[0] >= '1' && c.key[0] <= '9';
-        if (digit && c.mods == k.throw_to.mods)
-            return std::string("keys.") + a.name + ": conflicts with the throw shortcut for Desktop " + c.key;
-        if (digit && c.mods == k.switch_to.mods)
-            return std::string("keys.") + a.name + ": conflicts with the Desktop switch shortcut for Desktop " + c.key;
-    }
-
-    // Duplicates that involve at least one of the new actions. The default focus/move/center
-    // shortcuts count while they are in effect (focus_* / move_* replace them as soon as one is set).
-    struct Entry {
-        std::string name;
-        Chord chord;
-        bool is_new;
-    };
-    std::vector<Entry> all;
-    all.push_back({"keys.toggle_float", k.toggle_float, false});
+    // Every shortcut in effect, under the name the user knows it by.
+    std::vector<std::pair<std::string, Chord>> all;
     const Chord prefix{kModAlt | kModShift, ""};
-    const Chord moves{kModAlt | kModShift | kModCmd, ""};
-    all.push_back({k.center_window.key.empty() ? "the default center_window shortcut" : "keys.center_window",
-                   k.center_window.key.empty() ? Chord{prefix.mods, "c"} : k.center_window, false});
-    all.push_back({k.toggle_fullscreen.key.empty() ? "the default toggle_fullscreen shortcut" : "keys.toggle_fullscreen",
-                   k.toggle_fullscreen.key.empty() ? Chord{moves.mods, "f"} : k.toggle_fullscreen, false});
-    const struct { const char *name; const Chord *set; Chord base; } groups[] = {
-        {"focus", &k.focus_left, prefix}, {"move", &k.move_left, moves}};
+    const unsigned moves = prefix.mods | kModCmd;
+    auto add = [&](const std::string &name, const Chord &set, unsigned mods, const char *key) {
+        if (set.key.empty())
+            all.push_back({"the default " + name + " shortcut", Chord{mods, key}});
+        else
+            all.push_back({"keys." + name, set});
+    };
+    all.push_back({"keys.toggle_float", k.toggle_float});
+    all.push_back({"the shortcuts cheatsheet", Chord{prefix.mods, "slash"}});
+    add("center_window", k.center_window, prefix.mods, "c");
+    add("toggle_fullscreen", k.toggle_fullscreen, moves, "f");
+
+    const struct { const char *name; const Chord *set; unsigned mods; } groups[] = {
+        {"focus", &k.focus_left, prefix.mods}, {"move", &k.move_left, moves}};
+    const char *const dirs[] = {"left", "down", "up", "right"};
+    const char *const hjkl[] = {"h", "j", "k", "l"};
     for (const auto &g : groups) {
-        const Chord *first = g.set; // four consecutive members: left, down, up, right
-        const char *dirs[] = {"left", "down", "up", "right"};
-        const char *keys_hjkl[] = {"h", "j", "k", "l"};
-        const char *keys_arrow[] = {"left", "down", "up", "right"};
+        const Chord *first = g.set;  // four consecutive members: left, down, up, right
         bool any = false;
         for (int i = 0; i < 4; ++i) any = any || !first[i].key.empty();
         for (int i = 0; i < 4; ++i) {
             const std::string name = std::string(g.name) + "_" + dirs[i];
-            if (any) {
-                if (!first[i].key.empty()) all.push_back({"keys." + name, first[i], false});
-            } else {
-                all.push_back({"the default " + name + " shortcut", Chord{g.base.mods, keys_hjkl[i]}, false});
-                all.push_back({"the default " + name + " shortcut", Chord{g.base.mods, keys_arrow[i]}, false});
+            if (!any) {
+                all.push_back({"the default " + name + " shortcut", Chord{g.mods, hjkl[i]}});
+                all.push_back({"the default " + name + " shortcut", Chord{g.mods, dirs[i]}});
+            } else if (!first[i].key.empty()) {
+                all.push_back({"keys." + name, first[i]});
             }
+        }
+        if (!any) continue;
+        // The shell also binds each set direction's arrow key, unless this group already uses that chord.
+        for (int i = 0; i < 4; ++i) {
+            if (first[i].key.empty()) continue;
+            const Chord arrow{first[i].mods, dirs[i]};
+            bool taken = false;
+            for (int j = 0; j < 4; ++j) taken = taken || (first[j].mods == arrow.mods && first[j].key == arrow.key);
+            if (!taken) all.push_back({std::string("keys.") + g.name + "_" + dirs[i] + " (its arrow key)", arrow});
         }
     }
     for (const KeyBinding &a : kActionKeys)
-        if (!(k.*(a.chord)).key.empty()) all.push_back({std::string("keys.") + a.name, k.*(a.chord), true});
+        if (!(k.*(a.chord)).key.empty()) all.push_back({std::string("keys.") + a.name, k.*(a.chord)});
+
+    for (const auto &[name, c] : all) {
+        if (c.key.size() != 1 || c.key[0] < '1' || c.key[0] > '9') continue;
+        for (const auto &d : digit_mods)
+            if (c.mods == d.mods)
+                return name + ": conflicts with the " + d.label + " shortcut for Desktop " + c.key + " (keys." + d.name + ")";
+        if (c.mods == k.move_desktop.mods)
+            return name + ": conflicts with the move Desktop shortcut for Desktop " + c.key + " (keys.move_desktop)";
+    }
+
     for (size_t j = 0; j < all.size(); ++j) {
-        if (!all[j].is_new) continue;
-        for (size_t i = 0; i < all.size(); ++i) {
-            if (i == j || (all[i].is_new && i > j)) continue;
-            if (all[i].chord.mods == all[j].chord.mods && all[i].chord.key == all[j].chord.key)
-                return all[j].name + ": '" + format_chord(all[j].chord) + "' is already used by " + all[i].name;
+        for (size_t i = 0; i < j; ++i) {
+            if (all[i].second.mods != all[j].second.mods || all[i].second.key != all[j].second.key) continue;
+            // Lead with a key the user wrote; two defaults never collide.
+            const bool swap = all[j].first.rfind("keys.", 0) != 0;
+            return all[swap ? i : j].first + ": '" + format_chord(all[j].second) + "' is already used by " +
+                   all[swap ? j : i].first;
         }
     }
     return "";

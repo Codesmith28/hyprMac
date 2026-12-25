@@ -72,10 +72,11 @@ hm_status hm_config_load_file(const char *path, hm_config *inout, char *err, siz
 
 /* Loads the same file and returns its `keys` and `rules` (validated, defaults filled in,
  * canonical spelling) as compact JSON:
- *   {"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt"},
+ *   {"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt"},
  *    "rules":{"ignore":[...],"float":[...]}}
+ * throw, switch and move_desktop are modifiers only, used with the digits 1-9, and must all differ.
  * Errors are reported exactly like hm_config_load_file; *json is "" then. HM_ERR_INVALID_ARGUMENT
- * when json_cap is too small (256 KB always suffices). */
+ * when json_cap is too small (256 KB suffices for any realistic config). */
 hm_status hm_config_load_extras(const char *path, char *json, size_t json_cap, char *err, size_t err_cap);
 
 /* Same as hm_config_load_file but from an in-memory chunk (used by tests). */
@@ -167,6 +168,10 @@ hm_status hm_engine_relayout(hm_engine *engine, hm_space_id space, hm_plan *out)
  * geometrically possible. */
 hm_status hm_engine_report_min_size(hm_engine *engine, hm_window_id window, double min_w, double min_h);
 
+/* Forgets every reported minimum size (v0.3.6, additive); snapshot hints stay. Takes effect on the next
+ * reconcile/relayout. */
+void hm_engine_reset_min_sizes(hm_engine *engine);
+
 /* Swap the tiles of two windows on the same space (used by future keybinds and
  * by drag-to-swap). Returns HM_ERR_UNKNOWN_WINDOW if either isn't tiled. */
 hm_status hm_engine_swap(hm_engine *engine, hm_window_id a, hm_window_id b, hm_plan *out);
@@ -246,7 +251,7 @@ size_t hm_engine_tiled_count(const hm_engine *engine, hm_space_id space);
  * Returns the number of bytes that would have been written (snprintf style). */
 size_t hm_engine_debug_dump(const hm_engine *engine, hm_space_id space, char *buf, size_t cap);
 
-/* Library version string, e.g. "0.1.0". */
+/* Library version string, e.g. "0.3.6". */
 const char *hm_version(void);
 
 #ifdef __cplusplus

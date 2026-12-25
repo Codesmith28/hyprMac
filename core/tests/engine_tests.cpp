@@ -490,14 +490,26 @@ TEST_CASE("snapshot min-size hints and reports combine per axis") {
     CHECK(frame(p, 2).w == doctest::Approx(1000));
 }
 
-TEST_CASE("min sizes are forgotten with the window") {
+TEST_CASE("min sizes survive floating and leaving the trees") {
     Engine e = legacy_engine();
     build(e, S1, 2);
     REQUIRE(e.report_min_size(2, 1000, 0) == HM_OK);
-    reconcile_ok(e, snap(S1, {{1}})); // 2 closed
+    reconcile_ok(e, snap(S1, {{1}, {2, St::Floating}}));
+    CHECK(e.min_size(2).w == 1000);
+    reconcile_ok(e, snap(S1, {{1}})); // gone from this space, maybe about to show up elsewhere
+    CHECK(e.min_size(2).w == 1000);
+    e.forget_window(2);
     CHECK(e.min_size(2).w == 0);
-    const Plan p = reconcile_ok(e, snap(S1, {{2}, {1}}));
-    CHECK_RECT(frame(p, 2), 724, 12, 704, 876);
+}
+
+TEST_CASE("reset_min_sizes forgets reported minimums and keeps hints") {
+    Engine e = legacy_engine();
+    build(e, S1, 2);
+    reconcile_ok(e, snap(S1, {{2, St::Tiled, 500, 0}, {1}}));
+    REQUIRE(e.report_min_size(2, 1000, 700) == HM_OK);
+    e.reset_min_sizes();
+    CHECK(e.min_size(2).w == 500);
+    CHECK(e.min_size(2).h == 0);
 }
 
 TEST_CASE("set_config then relayout") {

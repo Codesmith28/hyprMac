@@ -40,6 +40,7 @@ struct Keys {
     Chord throw_to{kModAlt | kModShift, ""};
     Chord toggle_float{kModAlt | kModShift, "f"};
     Chord switch_to{kModAlt, ""};
+    Chord move_desktop{kModCtrl | kModAlt | kModShift, ""};  // + 1-9: move the current Desktop to position N
     Chord prefix{0, ""};
     Chord center_window{0, ""};
     Chord toggle_fullscreen{0, ""};  // empty = default (prefix + cmd + f, i.e. alt+shift+cmd+f)
@@ -64,8 +65,8 @@ struct Keys {
     Chord toggle_pause{0, ""};
 };
 
-// A `keys.<name>` entry and the Keys member it fills. Modifier-only bindings (throw, switch, prefix)
-// take no key; every other binding needs exactly one.
+// A `keys.<name>` entry and the Keys member it fills. Modifier-only bindings (throw, move_desktop,
+// switch, prefix) take no key; every other binding needs exactly one.
 struct KeyBinding {
     const char *name;
     Chord Keys::*chord;
@@ -73,7 +74,8 @@ struct KeyBinding {
 };
 // Shortcut bindings, in the order the loader parses and extras_to_json writes them.
 inline constexpr KeyBinding kBindingKeys[] = {
-    {"throw", &Keys::throw_to, true},      {"toggle_float", &Keys::toggle_float},
+    {"throw", &Keys::throw_to, true},      {"move_desktop", &Keys::move_desktop, true},
+    {"toggle_float", &Keys::toggle_float},
     {"switch", &Keys::switch_to, true},    {"prefix", &Keys::prefix, true},
     {"center_window", &Keys::center_window}, {"toggle_fullscreen", &Keys::toggle_fullscreen},
     {"focus_left", &Keys::focus_left},     {"focus_down", &Keys::focus_down},
@@ -108,11 +110,11 @@ struct Extras {
     std::vector<DisplayGaps> displays;  // sorted by name
 };
 
-// Cross-field checks (throw vs switch, toggle_float vs throw digits). "" when fine, else a
-// message that already carries its "keys.<name>:" prefix.
+// Cross-field checks: the digit modifiers differ, no chord takes a Desktop digit shortcut, and no two
+// shortcuts in effect (set or default) are the same. "" when fine, else a message that already carries its "keys.<name>:" prefix.
 std::string validate_keys(const Keys &keys);
 
-// Compact JSON: {"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt"},
+// Compact JSON: {"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt"},
 //                "rules":{"ignore":[...],"float":[...]}}
 // v0.3.0 options appear only when set (default = absent): rules.float_title / ignore_title (lists),
 // rules.desktop ({"bundle.id":3}), and top-level "smart_gaps", "focus_follows_mouse" (true) and
