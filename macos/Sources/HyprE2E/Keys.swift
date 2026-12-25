@@ -27,15 +27,6 @@ enum Keys {
     /// `option(_:shift:)` is not.
     static func throwHeld(_ n: Int, hold: Double = 0.3) {
         guard let k = digit[n] else { return }
-        let src = CGEventSource(stateID: .hidSystemState)
-        func modifier(_ key: CGKeyCode, _ flags: CGEventFlags) {
-            guard let e = CGEvent(keyboardEventSource: src, virtualKey: key, keyDown: true) else { return }
-            e.type = .flagsChanged
-            e.flags = flags
-            e.post(tap: .cghidEventTap)
-            pump(0.03)
-        }
-        let option: CGKeyCode = 58, shift: CGKeyCode = 56   // kVK_Option, kVK_Shift
         modifier(option, .maskAlternate)
         modifier(shift, [.maskAlternate, .maskShift])
         defer {
@@ -44,6 +35,25 @@ enum Keys {
         }
         post(k, flags: [.maskAlternate, .maskShift])
         pump(hold)
+    }
+
+    /// A quick ⌥Tab, ⌥ going down and up as its own events (the window switcher acts on its release).
+    static func optionTab() {
+        modifier(option, .maskAlternate)
+        post(48, flags: .maskAlternate) // kVK_Tab
+        modifier(option, [])
+    }
+
+    private static let option: CGKeyCode = 58, shift: CGKeyCode = 56 // kVK_Option, kVK_Shift
+
+    /// The modifiers are `flags` from now on; `key` is the one that went down or up.
+    private static func modifier(_ key: CGKeyCode, _ flags: CGEventFlags) {
+        let src = CGEventSource(stateID: .hidSystemState)
+        guard let e = CGEvent(keyboardEventSource: src, virtualKey: key, keyDown: true) else { return }
+        e.type = .flagsChanged
+        e.flags = flags
+        e.post(tap: .cghidEventTap)
+        pump(0.03)
     }
 
     /// Current cursor position (top-left global points).

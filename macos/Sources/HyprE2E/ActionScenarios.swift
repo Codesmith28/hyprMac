@@ -265,6 +265,24 @@ extension Catalog {
         try ctx.expectOracle(r, "layout survives the move back")
     }
 
+    static let windowSwitcher = Scenario(name: "window-switcher",
+                                         summary: "a quick ⌥Tab goes to the previous window, again back") { ctx in
+        let cursor = Keys.cursor
+        defer { CGWarpMouseCursorPosition(cursor) }
+        try ctx.startHypr()
+        let f = try ctx.launchFixture(2)
+        let r = try (0..<2).map(f.ref)
+        try ctx.expectOracle(r, "2 windows")
+        try f.focusAndWait(0)
+        try f.focusAndWait(1)
+        for target in [r[0], r[1]] {
+            try ctx.checkTime()
+            Keys.optionTab()
+            try ctx.expectFocus(target)
+            pump(0.3) // let hyprMac record the focus before the next tap
+        }
+    }
+
     static let focusAcrossDisplays = Scenario(name: "focus-across-displays",
                                               summary: "⌥⇧H/J/K/L reaches a tile on the neighbouring display") { ctx in
         if NSScreen.screens.count < 2 { throw SkipScenario(reason: "single display") }
