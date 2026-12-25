@@ -52,7 +52,7 @@
   --radius-sm: 5px;
   --radius-pill: 9999px;
 
-  --max-width: 1140px;
+  --max-width: 1400px;
   --content-measure: 62ch;
 }
 
@@ -394,7 +394,7 @@ a:hover {
 
 .hero-left-col {
   flex: 1 1 500px;
-  max-width: 540px;
+  max-width: 700px;
 }
 
 .hero-right-col {
@@ -631,14 +631,8 @@ a:hover {
   font-size: 12.5px;
   line-height: 1.6;
   white-space: normal;
-  word-break: break-all;
   overflow-wrap: anywhere;
   flex: 1;
-}
-
-.cmd-line {
-  display: inline-block;
-  white-space: nowrap;
 }
 
 .btn-copy {
@@ -913,6 +907,15 @@ a:hover {
 }
 
 .matrix-table,
+.cheatsheet-video {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  margin-bottom: 32px;
+  border-radius: var(--radius-card);
+}
+
 .cheatsheet-table {
   width: 100%;
   border-collapse: collapse;
@@ -1212,16 +1215,8 @@ a:hover {
 
 /* Mobile Stacked Cards & Wrapped Commands (<= 640px) */
 @media (max-width: 640px) {
-  .cmd-line {
-    display: inline;
-    white-space: normal;
-    word-break: break-word;
-    overflow-wrap: anywhere;
-  }
-
   .cmd-text {
     font-size: 12px;
-    word-break: break-word;
   }
 
   .matrix-table-wrap {

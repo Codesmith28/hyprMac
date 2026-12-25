@@ -75,7 +75,7 @@
         <div class="hero-2col">
           <!-- Left Column: Hero Brand & Quickstart -->
           <div class="hero-left-col">
-            <div class="hero-meta">macOS 14+ • Apple Silicon &amp; Intel • SIP Enabled • C++20 / Swift</div>
+            <div class="hero-meta">macOS 14+ • Apple Silicon • SIP Enabled • C++20 / Swift</div>
             
             <div class="hero-brand">
               <img src="icon.svg" alt="hyprMac icon" class="hero-brand-icon">
@@ -98,11 +98,11 @@
               </div>
               <div class="install-cmd-wrap">
                 <span class="prompt">$</span>
-                <code class="cmd-text" id="install-cmd"><span class="cmd-line"><span class="sh-cmd">curl</span> <span class="sh-arg">-fsSL</span> <span class="sh-arg">https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh</span></span> <span class="cmd-line"><span class="syn-punct">|</span> <span class="sh-cmd">sh</span></span></code>
+                <code class="cmd-text" id="install-cmd"><span class="sh-cmd">curl</span> <span class="sh-arg">-fsSL</span> <span class="sh-arg">https://raw.githubusercontent.com/Codesmith28/hyprMac/main/<wbr>install.sh</span> <span class="syn-punct">|</span> <span class="sh-cmd">sh</span></code>
               </div>
             </div>
             <div class="install-note">
-              Installs the latest release to <code>~/Applications</code>, starts it at login and adds a <code>hyprmac</code> command. Then turn hyprMac on in Privacy &amp; Security ▸ Accessibility. Every change is recorded and can be undone with <code>hyprmac --uninstall</code>. Preview it with <code>DRY_RUN=1</code> or <code>make preflight</code>. Building from source: <code>git clone</code> the repo, then <code>make install</code>.
+              Installs the latest release to <code>~/Applications</code>, starts it at login and adds a <code>hyprmac</code> command. Then turn hyprMac on in Privacy &amp; Security ▸ Accessibility. Every change is recorded and can be undone with <code>hyprmac --uninstall</code>. Preview it with <code>DRY_RUN=1</code>. Building from source: <code>git clone</code> the repo, then <code>make install</code>.
             </div>
           </div>
 
@@ -136,7 +136,7 @@
                       <span class="win-title">terminal ~ zsh (80x24)</span>
                     </div>
                     <div class="mac-body dummy-term">
-                      <div class="term-line"><span class="term-prompt">codesmith@mac:~/hyprMac$</span> <span class="term-cmd">make run</span></div>
+                      <div class="term-line"><span class="term-prompt">codesmith@mac:~/hyprMac$</span> <span class="term-cmd">make install</span></div>
                       <div class="term-line term-out"><span class="term-ok">[ok]</span> hyprcore: C++20 BSP initialized</div>
                       <div class="term-line term-out"><span class="term-ok">[ok]</span> spaces: native Mission Control (1, 2)</div>
                       <div class="term-line"><span class="term-prompt">codesmith@mac:~/hyprMac$</span> <span class="term-cursor">█</span></div>
@@ -151,7 +151,7 @@
                     </div>
                     <div class="mac-body dummy-code">
                       <div class="code-line"><span class="syn-comment">-- hyprMac layout config</span></div>
-                      <div class="code-line"><span class="syn-prop">gaps</span> = { <span class="syn-prop">inner</span> = <span class="syn-num">8</span>, <span class="syn-prop">outer</span> = <span class="syn-num">12</span> }</div>
+                      <div class="code-line"><span class="syn-prop">gaps</span> = { <span class="syn-prop">inner</span> = <span class="syn-num">6</span>, <span class="syn-prop">outer</span> = <span class="syn-num">6</span> }</div>
                       <div class="code-line"><span class="syn-prop">split_ratio</span> = <span class="syn-num">0.5</span></div>
                       <div class="code-line"><span class="syn-prop">osd_popup</span> = <span class="syn-bool">true</span></div>
                     </div>
@@ -215,7 +215,7 @@
                   <!-- Real-time OSD HUD Notifier: synchronized with actions -->
                   <div class="hero-osd-container">
                     <div class="hero-osd-pill osd-step-1">
-                      <span class="osd-icon">❖</span> <span>Tiling active • 8pt gaps, 12pt margins</span>
+                      <span class="osd-icon">❖</span> <span>Tiling active • 6pt gaps and margins</span>
                     </div>
                     <div class="hero-osd-pill osd-step-2">
                       <span class="osd-icon">⬌</span> <span>Open Editor ➔ Longer-Axis BSP Split (50/50)</span>
@@ -266,7 +266,7 @@
             <div class="feature-tag">01 / NAVIGATION</div>
             <h3 class="feature-heading">Move Focus</h3>
             <p class="feature-desc">
-              Focus walks cleanly between neighboring tiles in the BSP tree using directional vim keys (H/J/K/L) or arrow keys. A new window splits the focused tile along its longer side and takes the second half.
+              Focus walks cleanly between neighboring tiles in the BSP tree using directional vim keys (H/J/K/L) or arrow keys. A new window splits the focused tile along its longer side and takes the second half. With nothing left in that direction, focus continues to the neighboring display.
             </p>
             <div class="keycap-row">
               <kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">H</kbd> / <kbd class="kbd">J</kbd> / <kbd class="kbd">K</kbd> / <kbd class="kbd">L</kbd>
@@ -325,7 +325,7 @@
                     </div>
                     <div class="mac-body dummy-code">
                       <div class="code-line"><span class="syn-comment">-- binary space partitioning</span></div>
-                      <div class="code-line"><span class="syn-prop">gaps</span> = { <span class="syn-prop">inner</span> = <span class="syn-num">8</span>, <span class="syn-prop">outer</span> = <span class="syn-num">12</span> }</div>
+                      <div class="code-line"><span class="syn-prop">gaps</span> = { <span class="syn-prop">inner</span> = <span class="syn-num">6</span>, <span class="syn-prop">outer</span> = <span class="syn-num">6</span> }</div>
                       <div class="code-line"><span class="syn-prop">split_ratio</span> = <span class="syn-num">0.5</span></div>
                       <div class="code-line"><span class="syn-prop">smart_gaps</span> = <span class="syn-bool">false</span></div>
                     </div>
@@ -342,7 +342,7 @@
             <div class="feature-tag">02 / SPACES &amp; THROWING</div>
             <h3 class="feature-heading">Throw Window</h3>
             <p class="feature-desc">
-              Send the focused window to Desktop N across native Spaces. Because macOS lacks a public API for inter-Space window dispatch, hyprMac coordinates an accessibility drag trick—preserving your native Mission Control without requiring SIP to be disabled.
+              Send the focused window to Desktop N across native Spaces. Because macOS lacks a public API for inter-Space window dispatch, hyprMac asks the Dock to carry the window while macOS switches Desktops. It works without a titlebar, and SIP stays on. The Dock function is private, so a macOS update could break it.
             </p>
             <div class="keycap-row">
               <kbd class="kbd">⌥</kbd><kbd class="kbd">1–9</kbd> <span class="key-action-hint">switch</span>
@@ -378,7 +378,7 @@
                           <span class="win-title">terminal ~ zsh</span>
                         </div>
                         <div class="mac-body dummy-term">
-                          <div class="term-line"><span class="term-prompt">$</span> make run</div>
+                          <div class="term-line"><span class="term-prompt">$</span> make install</div>
                           <div class="term-line term-out"><span class="term-ok">[ok]</span> tile expanded</div>
                         </div>
                       </div>
@@ -424,7 +424,7 @@
             <div class="feature-tag">03 / MOVEMENT</div>
             <h3 class="feature-heading">Swap Windows</h3>
             <p class="feature-desc">
-              Trade places with the neighboring tile. Windows swap cleanly without altering the rest of your BSP hierarchy or disrupting adjacent displays.
+              Trade places with the neighboring tile. Windows swap cleanly without altering the rest of your BSP hierarchy. At the edge of a display, the window moves to the neighboring one.
             </p>
             <div class="keycap-row">
               <kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">⌘</kbd><kbd class="kbd">H</kbd> / <kbd class="kbd">J</kbd> / <kbd class="kbd">K</kbd> / <kbd class="kbd">L</kbd>
@@ -567,7 +567,7 @@
             <div class="feature-tag">05 / GEOMETRY &amp; SPLITS</div>
             <h3 class="feature-heading">Re-Split &amp; Flip</h3>
             <p class="feature-desc">
-              Flip a split between horizontal (side-by-side) and vertical (stacked) instantly. Drop a window on a tile edge or press <code>⌥⇧R</code>. 8pt inner gaps and 12pt outer screen margins are preserved automatically.
+              Flip a split between horizontal (side-by-side) and vertical (stacked) instantly. Drop a window on a tile edge or press <code>⌥⇧R</code>. The 6pt gaps between windows and around the screen are kept automatically.
             </p>
             <div class="keycap-row">
               <kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">R</kbd>
@@ -595,7 +595,7 @@
                       <span class="win-title">terminal ~ zsh</span>
                     </div>
                     <div class="mac-body dummy-term">
-                      <div class="term-line"><span class="term-prompt">$</span> hyprMac status</div>
+                      <div class="term-line"><span class="term-prompt">$</span> hyprmac --reload</div>
                       <div class="term-line term-out">Split: ⌥⇧R flip</div>
                       <div class="term-line"><span class="term-prompt">$</span> <span class="term-cursor">█</span></div>
                     </div>
@@ -614,6 +614,62 @@
                         <div class="finder-file">📁 macos/</div>
                         <div class="finder-file">📄 init.lua</div>
                       </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature 6: Move a Desktop (Anim Left, Desc Right) -->
+        <div class="feature-row row-reverse">
+          <div class="feature-text-col">
+            <div class="feature-tag">06 / DESKTOP ORDER</div>
+            <h3 class="feature-heading">Move Desktop</h3>
+            <p class="feature-desc">
+              Move the current Desktop to position N, windows included. On Desktop 2 of 1 2 3 4 5, <code>⌃⌥⇧4</code> gives 1 3 4 2 5. Needs macOS 27 or later.
+            </p>
+            <div class="keycap-row">
+              <kbd class="kbd">⌃</kbd><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">1–9</kbd>
+            </div>
+          </div>
+          <div class="feature-anim-col">
+            <div class="feature-anim" aria-label="Move Desktop 2 to position 4">
+              <div class="macos-desktop">
+                <div class="macos-menubar">
+                  <div class="menubar-left">
+                    <svg class="apple-logo" viewBox="0 0 170 170" fill="currentColor" aria-label="Apple logo"><path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.7-3.04-7.66-7.85-11.89-14.43-5.22-8.14-9.41-17.6-12.57-28.37-3.16-10.77-4.74-21.28-4.74-31.54 0-14.07 3.5-25.75 10.5-35.03 7-9.28 15.93-13.97 26.79-14.08 4.79 0 10.15 1.25 16.08 3.75 5.93 2.5 9.77 3.75 11.53 3.75 1.52 0 5.48-1.29 11.89-3.87 6.41-2.58 11.75-3.81 16.03-3.69 12.39.65 22.38 5.45 29.97 14.4-10.88 6.64-16.21 15.77-16 27.4.21 9.15 3.82 16.88 10.83 23.2 7.02 6.32 15.22 9.89 24.6 10.72-2.18 6.75-4.94 13.53-8.29 20.35zM119.22 31.84c0-7.39 2.65-14.28 7.95-20.67 5.3-6.39 11.77-10.37 19.41-11.17.22 1.3.33 2.4.33 3.3 0 7.39-2.73 14.38-8.19 20.97-5.46 6.59-12.06 10.51-19.8 10.77-.11-1.08-.17-2.15-.17-3.2z"/></svg>
+                    <span class="menu-app">hyprMac</span>
+                    <span class="menu-item">Spaces</span>
+                  </div>
+                  <div class="menubar-right">
+                    <span class="menu-space-badge">⌃⌥⇧4</span>
+                    <img src="icon.svg" class="menubar-icon" alt="">
+                    <span class="menu-time">9:41</span>
+                  </div>
+                </div>
+                <div class="desktop-workspace">
+                  <div class="space-strip">
+                    <div class="space-card">
+                      <span class="space-card-num">1</span>
+                      <span class="space-card-tile"></span><span class="space-card-tile"></span>
+                    </div>
+                    <div class="space-card space-card-move">
+                      <span class="space-card-num">2</span>
+                      <span class="space-card-tile"></span><span class="space-card-tile"></span>
+                    </div>
+                    <div class="space-card space-card-shift">
+                      <span class="space-card-num">3</span>
+                      <span class="space-card-tile"></span><span class="space-card-tile"></span>
+                    </div>
+                    <div class="space-card space-card-shift">
+                      <span class="space-card-num">4</span>
+                      <span class="space-card-tile"></span><span class="space-card-tile"></span>
+                    </div>
+                    <div class="space-card">
+                      <span class="space-card-num">5</span>
+                      <span class="space-card-tile"></span><span class="space-card-tile"></span>
                     </div>
                   </div>
                 </div>
@@ -665,7 +721,7 @@
               </tr>
               <tr>
                 <td><strong>Window Throwing</strong></td>
-                <td class="col-highlight" data-tool="hyprMac"><strong>⌥⇧1–⌥⇧9</strong><span class="matrix-sub">Drag trick without private APIs</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong>⌥⇧1–⌥⇧9</strong><span class="matrix-sub">Carried by the Dock, SIP stays on</span></td>
                 <td data-tool="yabai">Fast (with SIP off)<span class="matrix-sub">Broken when SIP enabled</span></td>
                 <td data-tool="Amethyst">Clunky / Limited<span class="matrix-sub">Slow multi-display moves</span></td>
                 <td data-tool="AeroSpace">Instant (Fake)<span class="matrix-sub">Window unhiding trick</span></td>
@@ -706,6 +762,8 @@
           Press <code>⌥⇧/</code> (or choose <strong>Keyboard Shortcuts…</strong> from the menu bar) inside hyprMac to display this cheatsheet HUD mapped to your <code>init.lua</code> bindings.
         </p>
 
+        <video class="cheatsheet-video" src="cheatsheet.mp4" poster="cheatsheet.jpg" width="1080" height="1044" autoplay muted loop playsinline aria-label="The hyprMac shortcut cheatsheet"></video>
+
         <div class="matrix-table-wrap">
           <table class="cheatsheet-table">
             <thead>
@@ -724,17 +782,22 @@
               <tr>
                 <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">1–9</kbd></td>
                 <td>Throw Window to Desktop N</td>
-                <td>Moves focused tile to space N via drag trick (~0.5s).</td>
+                <td>The Dock carries the window, so apps without a titlebar work too. You follow it.</td>
+              </tr>
+              <tr>
+                <td><kbd class="kbd">⌃</kbd><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">1–9</kbd></td>
+                <td>Move Desktop to Position N</td>
+                <td>Moves the current Desktop and its windows within its display. macOS 27 or later.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">H</kbd> / <kbd class="kbd">J</kbd> / <kbd class="kbd">K</kbd> / <kbd class="kbd">L</kbd></td>
                 <td>Focus Left / Down / Up / Right</td>
-                <td>Arrow keys (← ↓ ↑ →) also supported.</td>
+                <td>Continues to the neighboring display. Arrow keys (← ↓ ↑ →) also supported.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">⌘</kbd><kbd class="kbd">H</kbd> / <kbd class="kbd">J</kbd> / <kbd class="kbd">K</kbd> / <kbd class="kbd">L</kbd></td>
                 <td>Move Tile Left / Down / Up / Right</td>
-                <td>Swaps positions in the binary space partitioning tree. Arrow keys (← ↓ ↑ →) also supported.</td>
+                <td>Swaps positions in the binary space partitioning tree, then moves to the neighboring display. Arrow keys (← ↓ ↑ →) also supported.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">F</kbd></td>
@@ -788,20 +851,20 @@
         <div class="section-label">CONFIGURATION</div>
         <h2 class="section-title">~/.config/hyprmac/init.lua</h2>
         <p class="section-intro">
-          Every key is optional; with no file you get defaults. Strict schema checking rejects unknown keys. Reloads automatically on save, from the menu, or with <code>hyprmac --reload</code> (same as <code>pkill -HUP -x hyprMac</code>). Check a file with <code>hyprMac --check-config [path]</code>.
+          Every key is optional; with no file you get defaults. Strict schema checking rejects unknown keys. Reloads automatically on save, from the menu, or with <code>hyprmac --reload</code> (same as <code>pkill -HUP -x hyprMac</code>). Check a file with <code>hyprmac --check-config [path]</code>.
         </p>
 
         <pre class="code-block"><code><span class="syn-key">config</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span>
     <span class="syn-prop">gaps</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span>
-        <span class="syn-prop">inner</span> <span class="syn-punct">=</span> <span class="syn-num">8</span><span class="syn-punct">,</span>   <span class="syn-comment">-- points between adjacent windows      (0 – 200)</span>
-        <span class="syn-prop">outer</span> <span class="syn-punct">=</span> <span class="syn-num">12</span><span class="syn-punct">,</span>  <span class="syn-comment">-- points between windows and the edges (0 – 200)</span>
+        <span class="syn-prop">inner</span> <span class="syn-punct">=</span> <span class="syn-num">6</span><span class="syn-punct">,</span>   <span class="syn-comment">-- points between adjacent windows      (0 – 200)</span>
+        <span class="syn-prop">outer</span> <span class="syn-punct">=</span> <span class="syn-num">6</span><span class="syn-punct">,</span>   <span class="syn-comment">-- points between windows and the edges (0 – 200)</span>
     <span class="syn-punct">},</span>
     <span class="syn-prop">split_ratio</span> <span class="syn-punct">=</span> <span class="syn-num">0.5</span><span class="syn-punct">,</span> <span class="syn-comment">-- share of a split given to the existing window (0.1 – 0.9)</span>
     <span class="syn-prop">resize_step</span> <span class="syn-punct">=</span> <span class="syn-num">5</span><span class="syn-punct">,</span>   <span class="syn-comment">-- percent of a split per keyboard resize press (1 – 25)</span>
     <span class="syn-prop">float</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span> <span class="syn-prop">min_width</span> <span class="syn-punct">=</span> <span class="syn-num">400</span><span class="syn-punct">,</span> <span class="syn-prop">min_height</span> <span class="syn-punct">=</span> <span class="syn-num">300</span> <span class="syn-punct">},</span> <span class="syn-comment">-- smaller windows float (0 – 2000, 0 = off)</span>
     <span class="syn-prop">osd_popup</span> <span class="syn-punct">=</span> <span class="syn-bool">true</span><span class="syn-punct">,</span>  <span class="syn-comment">-- brief on-screen popup on window and Desktop actions</span>
     <span class="syn-prop">keys</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span>           <span class="syn-comment">-- shortcuts (defaults shown)</span>
-        <span class="syn-prop">throw</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift"</span><span class="syn-punct">,</span> <span class="syn-prop">toggle_float</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+f"</span><span class="syn-punct">,</span> <span class="syn-prop">switch</span> <span class="syn-punct">=</span> <span class="syn-str">"alt"</span><span class="syn-punct">,</span>
+        <span class="syn-prop">throw</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift"</span><span class="syn-punct">,</span> <span class="syn-prop">move_desktop</span> <span class="syn-punct">=</span> <span class="syn-str">"ctrl+alt+shift"</span><span class="syn-punct">,</span> <span class="syn-prop">toggle_float</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+f"</span><span class="syn-punct">,</span> <span class="syn-prop">switch</span> <span class="syn-punct">=</span> <span class="syn-str">"alt"</span><span class="syn-punct">,</span>
         <span class="syn-prop">center_window</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+c"</span><span class="syn-punct">,</span>
         <span class="syn-prop">toggle_fullscreen</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+cmd+f"</span><span class="syn-punct">,</span>
         <span class="syn-prop">focus_left</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+h"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_down</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+j"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_up</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+k"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_right</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+l"</span><span class="syn-punct">,</span>
@@ -844,11 +907,12 @@
             <div class="section-label">PREREQUISITES</div>
             <h3 class="subsection-title">System Requirements</h3>
             <ul class="item-list">
-              <li>macOS 14 or later. Tested on macOS 27.2, Apple Silicon.</li>
+              <li>macOS 14 or later. Tested on macOS 27.2, Apple Silicon. The prebuilt app is for Apple Silicon only.</li>
+              <li>Moving a Desktop needs macOS 27 or later.</li>
               <li>Command Line Tools (<code>xcode-select --install</code>), only to build from source.</li>
               <li>Displays have separate Spaces enabled in System Settings.</li>
               <li>Stage Manager is off. The installer turns it off, but macOS applies that only after you toggle it in Control Center or log out. While it is on, hyprMac pauses.</li>
-              <li>⌥1–⌥9 bound to "Switch to Desktop N" in Mission Control.</li>
+              <li>⌥1–⌥9 bound to "Switch to Desktop N" in Mission Control. The installer sets them.</li>
             </ul>
           </div>
 
@@ -856,11 +920,8 @@
             <div class="section-label">COMMANDS</div>
             <h3 class="subsection-title">Terminal Commands</h3>
             <ul class="item-list">
-              <li><code><span class="sh-cmd">make</span></code> — Build core engine and build/hyprMac.app</li>
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">run</span></code> — Run the app in foreground without installing</li>
+              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">build</span></code> — Build core engine and build/hyprMac.app</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">test</span></code> — Non-privileged test suite</li>
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">preflight</span></code> — Audit system mutations without changing anything</li>
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">dev</span></code> — Debug build, install and reload in a few seconds after a small edit</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">install</span></code> — Install to ~/Applications and start at login</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">update</span></code> — Rebuild, update ~/Applications/hyprMac.app, and reload</li>
               <li><code><span class="sh-cmd">make</span> <span class="sh-sub">uninstall</span></code> — Cleanly undo all modifications</li>
@@ -868,6 +929,10 @@
               <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--update</span></code> — Install the latest release</li>
               <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--uninstall</span></code> — Remove hyprMac and undo what the install changed</li>
               <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--reload</span></code> — Reload <code>~/.config/hyprmac/init.lua</code></li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--config</span></code> — Open the config in your default editor</li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--check-config</span></code> — Validate the config</li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--doctor</span></code> — Print a diagnostic report</li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--version</span></code> — Print the installed version</li>
             </ul>
           </div>
         </div>
