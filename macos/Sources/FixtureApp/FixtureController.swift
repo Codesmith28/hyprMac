@@ -114,7 +114,7 @@ final class FixtureController: NSObject, NSApplicationDelegate, NSWindowDelegate
         nextIndex += 1
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
         if options.isResizable(idx) { style.insert(.resizable) }
-        if options.titlebar == .transparent { style.insert(.fullSizeContentView) }
+        if options.titlebar == .transparent || options.titlebar == .hidden { style.insert(.fullSizeContentView) }
         var size = options.size(for: idx)
         if let min = options.minSize(for: idx) {
             size = CGSize(width: max(size.width, min.width), height: max(size.height, min.height))

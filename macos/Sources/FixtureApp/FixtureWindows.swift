@@ -28,6 +28,11 @@ extension FixtureController {
             break
         case .transparent:
             w.titlebarAppearsTransparent = true
+        case .hidden:
+            // Like a browser that draws its own chrome: every titlebar point hits a control.
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.contentView = NSButton(title: w.title, target: nil, action: nil)
         case .toolbar:
             let tb = NSToolbar(identifier: "hyprmac-fixture-toolbar")
             tb.delegate = self

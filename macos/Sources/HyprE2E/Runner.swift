@@ -19,7 +19,7 @@ enum Runner {
         let base = FileManager.default.temporaryDirectory
             .appendingPathComponent("hyprmac-e2e-\(getpid())", isDirectory: true)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        let userSpaces = Spaces.userSpaces.count
+        let userSpaces = Spaces.displays().first?.userSpaces.count ?? 0 // where Desktop 1, 2 live
 
         print("TAP version 13")
         print("1..\(scenarios.count)")
