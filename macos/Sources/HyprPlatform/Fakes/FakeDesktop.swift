@@ -257,6 +257,8 @@ public final class FakeDesktop: @unchecked Sendable {
             if host.tabGroup == nil { nextTabGroup += 1; windowTable[ref]!.tabGroup = nextTabGroup }
             let tab = addWindow(pid: ref.pid, id: id, frame: host.frame, space: host.space)
             windowTable[tab]!.tabGroup = windowTable[ref]!.tabGroup
+            windowTable[tab]!.fullscreen = host.fullscreen
+            windowTable[tab]!.beforeFullscreen = host.beforeFullscreen
             selectTab(tab)
             return tab
         }
@@ -333,6 +335,12 @@ public final class FakeDesktop: @unchecked Sendable {
             }
             w.inTransition = false
             windowTable[ref] = w
+            for (r, tab) in windowTable where r != ref && w.tabGroup != nil && tab.tabGroup == w.tabGroup {
+                windowTable[r]!.space = w.space
+                windowTable[r]!.frame = w.frame
+                windowTable[r]!.fullscreen = w.fullscreen
+                windowTable[r]!.beforeFullscreen = w.beforeFullscreen
+            }
             emit(.window(.resized, pid: ref.pid, window: ref))
             emit(.activeSpaceChanged)
         }

@@ -5,6 +5,7 @@ import HyprPlatform
 /// Native tabs (Ghostty, Finder, Terminal…). macOS makes every tab its own window and shows only the selected
 /// one, so opening, switching or closing a tab swaps one window for another in the same place. The new one takes
 /// over the engine id, and with it the tile, the float state and everything else kept per id: nothing re-tiles.
+/// In fullscreen the id holds the tile the window returns to, so tabs take it over there too.
 extension Coordinator {
     /// How much a tab's size may differ from its tile: a tab bar that appears can make the window taller.
     private static let tabSizeSlack: CGFloat = 64
@@ -13,9 +14,10 @@ extension Coordinator {
     func followTabs(_ snaps: [DiscoverySnapshot]) {
         let listed = Set(snaps.flatMap { $0.windows.map(\.ref) + $0.unresolved })
         for snap in snaps {
-            for w in snap.windows where idByRef[w.ref] == nil && !w.state.isGhost {
+            for w in snap.windows where !hasPlace(w.ref) && (!w.state.isGhost || w.state == .fullscreen) {
                 guard let id = tileLeft(to: w, in: snap, listed: listed),
                       let old = identity.ref(forEngineID: id) else { continue }
+                if let unused = idByRef[w.ref] { forgetEngineWindow(unused) }
                 identity.rebind(engineID: id, to: w.ref)
                 idByRef[old] = nil
                 idByRef[w.ref] = id
@@ -33,17 +35,29 @@ extension Coordinator {
 
     /// A closed window whose tile the next tab may take over at the coming reconcile.
     func mayHandOver(_ window: HyprPlatform.WindowRef) -> Bool {
-        guard actionsAllowed(), let id = idByRef[window], let space = engine.space(of: id) else { return false }
-        return activeSpaces.contains(space) && (lastStates[id] == .tiled || lastStates[id] == .floating)
+        guard actionsAllowed(), let id = idByRef[window] else { return false }
+        if lastStates[id] == .fullscreen { return true }
+        guard let space = engine.space(of: id), activeSpaces.contains(space) else { return false }
+        return lastStates[id] == .tiled || lastStates[id] == .floating
+    }
+
+    /// False for a new window, and for a background tab that only got an id by being listed as fullscreen.
+    private func hasPlace(_ window: HyprPlatform.WindowRef) -> Bool {
+        guard let id = idByRef[window] else { return false }
+        return lastStates[id] != .fullscreen || engine.space(of: id) != nil
     }
 
     /// The id of a window of the same app that just went off screen, or closed, where `new` now is.
     private func tileLeft(to new: DiscoveredWindow, in snap: DiscoverySnapshot,
                           listed: Set<HyprPlatform.WindowRef>) -> UInt64? {
         let candidates = (idsByPid[new.ref.pid] ?? []).filter { id in
-            guard let old = identity.ref(forEngineID: id), !listed.contains(old), engine.space(of: id) == snap.space,
-                  lastStates[id] == .tiled || lastStates[id] == .floating else { return false }
-            return isSamePlace(new.frame, asWindow: old, id: id)
+            guard let old = identity.ref(forEngineID: id), !listed.contains(old), let space = engine.space(of: id),
+                  let state = lastStates[id] else { return false }
+            if new.state == .fullscreen { // `space` is the Desktop it came from, where its tile is kept
+                return new.membership == .confirmed && (state == .fullscreen || state == .tiled || state == .floating)
+            }
+            return space == snap.space && (state == .tiled || state == .floating)
+                && isSamePlace(new.frame, asWindow: old, id: id)
         }
         guard !candidates.isEmpty else { return nil }
         let onscreen = Set(deps.windowServer.onscreenWindows().map(\.id))

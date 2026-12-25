@@ -179,5 +179,5 @@ Only a real Mac can check these. Run `make test` and `make test-e2e E2E_ARGS="--
 10. No Screen Recording or Input Monitoring prompt appears.
 11. Minimize a window and hide an app (⌘H): both are dimmed at the bottom of their card. Pick each, also from another Desktop: it comes back.
 12. Desktops with 0, 1 and 5 windows: the cards get wider, are equally high, and nothing is cut off.
-13. Tile Ghostty beside another app. Open a tab (⌘T), switch tabs, close tabs, drag a tab out: only the last one changes the layout.
+13. Tile Ghostty beside another app. Open a tab (⌘T), switch tabs, close tabs, drag a tab out: only the last one changes the layout. Then open, switch and close tabs in fullscreen: it returns to the same tile.
 14. ⌥⇧/: the cheatsheet has two columns and fits the screen.
