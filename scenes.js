@@ -3,7 +3,7 @@
 (() => {
   // Tiles as [x, y, width, height], in parts of the screen.
   const FULL = [0, 0, 1, 1], L = [0, 0, .5, 1], R = [.5, 0, .5, 1];
-  const LT = [0, 0, .5, .5], LB = [0, .5, .5, .5], RT = [.5, 0, .5, .5], RB = [.5, .5, .5, .5];
+  const RT = [.5, 0, .5, .5], RB = [.5, .5, .5, .5];
   const R1 = [.5, 0, .25, 1], R2 = [.75, 0, .25, 1];
   const CENTER = [.27, .17, .46, .62], SMALL = [.34, .2, .32, .58];
   const slot = (i, up = 0) => [i / 4, .24 - up, .25, .5]; // a Desktop card in the row
@@ -55,12 +55,8 @@
       { keys: '⌥⇧F', text: 'Float it, and the others fill the gap', osd: 'Notes: Floated', focus: 'notes', at: { term: L, web: R, notes: CENTER } },
     ],
     split: [
-      { text: 'The right half is stacked', focus: 'web', at: { term: L, web: RT, code: RB } },
       { keys: '⌥⇧R', text: 'Side by side', focus: 'web', at: { term: L, web: R1, code: R2 } },
       { keys: '⌥⇧R', text: 'Stacked', focus: 'web', at: { term: L, web: RT, code: RB } },
-      { keys: '⇧', text: 'Or hold Shift and drag', focus: 'code', mouse: [.72, .53], at: { term: L, web: RT, code: RB }, ms: 1100 },
-      { focus: 'code', lift: 'code', mouse: [.3, .85], at: { term: L, web: RT, code: [.08, .82, .5, .5] }, ms: 1000 },
-      { keys: '⇧', text: 'Drop it on a side to split that tile', focus: 'code', mouse: [.3, .85], at: { term: LT, web: R, code: LB } },
     ],
     desktops: [
       { text: 'You are on Desktop 2', focus: 'b', at: { a: slot(0), b: slot(1), c: slot(2), d: slot(3) }, names: 'abcd' },
@@ -86,7 +82,7 @@
       e.innerHTML = html;
       return e;
     };
-    const screen = make('screen'), hint = make('hint'), osd = make('osd'), mouse = make('mouse', '<svg viewBox="0 0 12 18"><path d="M1 1v13l3.2-3 2.2 5.4 2.4-1L6.6 10H11z"/></svg>');
+    const screen = make('screen'), hint = make('hint'), osd = make('osd');
     const cards = 'names' in steps[0];
     const desks = cards ? [] : [1, 2].map((n) => screen.appendChild(make(`desk desk-${n}`, hills)));
     const wins = {};
@@ -95,7 +91,7 @@
         ? make('card', `<div class="card-desk" style="grid-template-columns:${DESKS[id]}">${'<i></i>'.repeat(DESKS[id].split(' ').length)}</div><span></span>`)
         : make('win', `<div class="bar"><u></u><u></u><u></u><span>${APPS[id][0]}</span></div><div class="app app-${id}">${APPS[id][1]}</div>`));
     }
-    screen.append(osd, mouse);
+    screen.append(osd);
     root.append(screen, hint);
 
     const place = (step) => {
@@ -113,8 +109,6 @@
           label.textContent = name;
         }
       }
-      mouse.classList.toggle('open', 'mouse' in step);
-      if (step.mouse) step.mouse.forEach((v, i) => mouse.style.setProperty(i ? '--y' : '--x', v));
       osd.classList.toggle('open', 'osd' in step);
       if (step.osd) osd.textContent = step.osd;
     };

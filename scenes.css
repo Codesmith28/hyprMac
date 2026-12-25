@@ -280,26 +280,6 @@
   transform: translate(-50%, 0);
 }
 
-.mouse {
-  position: absolute;
-  left: calc(var(--gap) + var(--x, .9) * (100% - var(--gap)));
-  top: calc(var(--gap) + var(--y, .9) * (100% - var(--gap)));
-  z-index: 6;
-  width: 17px;
-  opacity: 0;
-  transition: left var(--move), top var(--move), opacity .2s ease;
-}
-
-.mouse.open {
-  opacity: 1;
-}
-
-.mouse path {
-  fill: #000;
-  stroke: #fff;
-  stroke-width: 1.2;
-}
-
 /* The row of Desktops */
 .scene[data-scene="desktops"] .screen {
   --d: 0;
