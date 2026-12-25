@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.3.7] - 2026-12-25
+
+### 🚀 Added
+- 🪟 **Window Switcher**: `⌥Tab` (`keys.window_switcher`) shows every Desktop and its windows; let go to switch, or tap to go to the previous window.
+
+---
+
 ## [0.3.6] - 2026-12-25
 
 ### 🚀 Added

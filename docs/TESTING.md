@@ -107,6 +107,7 @@ resize-zoom                                bound resize and zoom keys
 throw-and-back
 throw-no-titlebar                          nothing to grab: the Dock carry
 move-desktop                               needs macOS 27, 3+ Desktops, 1 display
+window-switcher
 focus-across-displays                      needs 2+ displays
 ```
 
@@ -162,3 +163,17 @@ Only a real Mac can check these. Run `make test` and `make test-e2e E2E_ARGS="--
 9. Save `init.lua` from your editor, and through a symlink: it reloads.
 10. Zoom a tile and drag it: it snaps back. Leave fullscreen: nothing gets floated.
 11. Uninstall, then `make verify-rollback`.
+
+## v0.3.7 manual checklist
+Only a real Mac can check these. Run `make test` and `make test-e2e E2E_ARGS="--keep-going"` first.
+
+1. Tap ⌥Tab: it goes to the previous window, also on another Desktop. Tap again: back.
+2. Hold ⌥: Tab, ⇧Tab, desktop letters, 1–9, arrows, Home/End. Release, Return and Space switch.
+3. Esc and a click outside cancel. Focus doesn't change.
+4. Click a window and a Desktop card. Pick an empty Desktop.
+5. A fullscreen Space, more than 6 Desktops (two rows), and a second display.
+6. While tiling is paused, and with an app in `rules.ignore`.
+7. Turn a "Switch to Desktop N" shortcut off and pick that Desktop.
+8. With a password field focused (Secure Input), open the switcher: no key gets stuck.
+9. An older config that uses `alt+tab` still loads, with no switcher.
+10. No Screen Recording or Input Monitoring prompt appears.

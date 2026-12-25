@@ -37,6 +37,8 @@ A Hyprland-style BSP tiler for macOS that uses **native** Spaces:
 - `make test-e2e E2E_ARGS="--keep-going"` is the real-Mac run. It posts real keys and switches Spaces, so run it only with the user watching. The runbook is in `docs/TESTING.md`.
 
 ## Status (as of 2026-12-25)
+v0.3.7 is in progress: the ⌥Tab window switcher. It has been written but **not run** on a Mac. Follow the v0.3.7 checklist in [testing](TESTING.md).
+
 Released: v0.3.5. v0.3.6 is in progress: Desktop moves, Dock carry, focus across displays, safer updates and audit fixes. Its tests have been written but **not run**, and nothing in it has been tried on a Mac. Follow the v0.3.6 checklist in [testing](TESTING.md) before releasing.
 
 Real-Mac history: the latest recorded e2e run (2026-10-31) was 32 passed, 2 failed, 1 skipped of 35. The open items below were last seen then.

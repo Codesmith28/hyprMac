@@ -50,6 +50,7 @@ It lives in `~/.local/bin`. If that isn't on your `PATH`, the installer tells yo
 | Keys | Action |
 |---|---|
 | ⌥1–⌥9 | Switch to Desktop N (macOS does this) |
+| ⌥Tab | Switch windows, across all Desktops |
 | ⌥⇧1–⌥⇧9 | Move the focused window to Desktop N |
 | ⌥⇧H/J/K/L | Move focus, also to the next display (arrows work too) |
 | ⌥⇧⌘H/J/K/L | Move the window, also to the next display |
@@ -70,6 +71,7 @@ You can also drag a tile's edge to resize, and ⇧-drop a window on another tile
 - A new window splits the focused tile along its longer side.
 - Each display tiles from its own active Space.
 - Dialogs, sheets and small windows float. Fullscreen, minimized or hidden windows return to their tile.
+- ⌥Tab opens a window switcher that shows every Desktop and its windows. See [usage](docs/USAGE.md#window-switcher).
 - Desktops are numbered across all displays. A fresh install creates up to 5; updates never add any.
 - macOS has no public API for moving a window or a Desktop, so throws and Desktop moves use private functions that work with SIP on. See [limitations](docs/LIMITATIONS.md#moving-windows-between-spaces).
 

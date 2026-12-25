@@ -27,6 +27,9 @@ The C++ core does the layout math and never touches Accessibility. HyprPlatform 
 - Each display and each native Space has its own tree.
 - Fullscreen, minimized and hidden windows leave a ghost slot in the tree and return to it later.
 
+## Window switcher
+A Carbon hotkey opens it. The Coordinator takes one frozen snapshot on its queue: the window server list, the Space of each window and the Accessibility titles. It also keeps the focus history. A pure `SwitcherState` in HyprKit handles all keys. While the overlay is open, `KeyGrabber`, an active event tap that needs only Accessibility, takes the keys, and a timer watches for the modifier release. A commit shows the Desktop with SpaceMover's native shortcut press, then raises the window.
+
 ## Throws
 1. The Dock takes hold of the window (`CoreDockSendDragWindowMessage`).
 2. Post the native ⌥N and wait for the Space to change.
