@@ -146,7 +146,9 @@ final class WindowSwitcherController {
 
     private func show(_ snapshot: SwitcherSnapshot) {
         for pid in Set(snapshot.desktops.flatMap { $0.windows.map(\.ref.pid) }) {
-            session?.icons[pid] = NSRunningApplication(processIdentifier: pid)?.icon
+            let app = NSRunningApplication(processIdentifier: pid)
+            // The bundle's icon is what Finder and the Dock show; the running app's own can differ (Zen).
+            session?.icons[pid] = app?.bundleURL.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? app?.icon
         }
         let screen = Self.screen(for: snapshot.display)
         let frame = screen?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
