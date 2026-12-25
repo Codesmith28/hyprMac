@@ -215,28 +215,28 @@
                   <!-- Real-time OSD HUD Notifier: synchronized with actions -->
                   <div class="hero-osd-container">
                     <div class="hero-osd-pill osd-step-1">
-                      <span class="osd-icon">❖</span> <span>Tiling active • 6pt gaps and margins</span>
+                      <span>Tiling on, 6pt gaps</span>
                     </div>
                     <div class="hero-osd-pill osd-step-2">
-                      <span class="osd-icon">⬌</span> <span>Open Editor ➔ Longer-Axis BSP Split (50/50)</span>
+                      <span>Open the editor: it splits the longer side</span>
                     </div>
                     <div class="hero-osd-pill osd-step-3">
-                      <span class="osd-icon">⬍</span> <span>Open Finder ➔ Stacked Sub-Split on Active Tile</span>
+                      <span>Open Finder: it splits the focused tile</span>
                     </div>
                     <div class="hero-osd-pill osd-step-4">
-                      <span class="osd-icon">⇄</span> <span>⌥⇧⌘K Swap Up (Finder ⇄ Editor)</span>
+                      <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">K</kbd><span>Swap up</span>
                     </div>
                     <div class="hero-osd-pill osd-step-5">
-                      <span class="osd-icon">⟳</span> <span>⌥⇧R Flip Split ➔ Stacked to Side-by-Side</span>
+                      <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">R</kbd><span>Flip the split</span>
                     </div>
                     <div class="hero-osd-pill osd-step-6">
-                      <span class="osd-icon">❐</span> <span>Open Calculator ➔ Auto-Floated (Utility Window)</span>
+                      <span>Calculator floats on its own</span>
                     </div>
                     <div class="hero-osd-pill osd-step-7">
-                      <span class="osd-icon">➔</span> <span>⌥⇧2 Throw Finder to Space 2 ➔ Neighbor Expands</span>
+                      <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">2</kbd><span>Throw Finder to Desktop 2</span>
                     </div>
                     <div class="hero-osd-pill osd-step-8">
-                      <span class="osd-icon">⇲</span> <span>⌥2 Switch to Desktop 2 ➔ Finder Tiled on Space 2</span>
+                      <span>You land there with it</span>
                     </div>
                   </div>
                 </div>
@@ -266,10 +266,10 @@
             <div class="feature-tag">01 / NAVIGATION</div>
             <h3 class="feature-heading">Move Focus</h3>
             <p class="feature-desc">
-              Focus walks cleanly between neighboring tiles in the BSP tree using directional vim keys (H/J/K/L) or arrow keys. A new window splits the focused tile along its longer side and takes the second half. With nothing left in that direction, focus continues to the neighboring display.
+              Focus walks cleanly between neighboring tiles in the BSP tree using directional vim keys (H/J/K/L) or arrow keys. At the edge of a display it continues to the neighboring one. A new window splits the focused tile along its longer side and takes the second half.
             </p>
             <div class="keycap-row">
-              <kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">H</kbd> / <kbd class="kbd">J</kbd> / <kbd class="kbd">K</kbd> / <kbd class="kbd">L</kbd>
+              <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">H/J/K/L</kbd>
               <span class="key-hint">(or arrow keys ← ↓ ↑ →)</span>
             </div>
           </div>
@@ -290,6 +290,9 @@
                   </div>
                 </div>
                 <div class="desktop-workspace">
+                  <div class="keys" style="--at: 1.4s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">L</kbd></div>
+                  <div class="keys" style="--at: 3.4s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">J</kbd></div>
+                  <div class="keys" style="--at: 5.3s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">H</kbd></div>
                   <div class="mac-window win-focus-1">
                     <div class="mac-titlebar">
                       <div class="traffic-lights"><span class="tl tl-red"></span><span class="tl tl-yellow"></span><span class="tl tl-green"></span></div>
@@ -345,8 +348,8 @@
               Send the focused window to Desktop N across native Spaces. Because macOS lacks a public API for inter-Space window dispatch, hyprMac asks the Dock to carry the window while macOS switches Desktops. It works without a titlebar, and SIP stays on. The Dock function is private, so a macOS update could break it.
             </p>
             <div class="keycap-row">
-              <kbd class="kbd">⌥</kbd><kbd class="kbd">1–9</kbd> <span class="key-action-hint">switch</span>
-              <kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">1–9</kbd> <span class="key-action-hint">throw</span>
+              <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">1–9</kbd> <span class="key-action-hint">switch</span>
+              <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd> <span class="key-action-hint">throw</span>
             </div>
           </div>
           <div class="feature-anim-col">
@@ -359,12 +362,13 @@
                     <span class="menu-item">Spaces</span>
                   </div>
                   <div class="menubar-right">
-                    <span class="menu-space-badge throw-space-badge">Desktop 1 ⌥⇧2</span>
+                    <span class="menu-space-badge throw-space-badge">Desktop 1</span>
                     <img src="icon.svg" class="menubar-icon" alt="">
                     <span class="menu-time">9:41</span>
                   </div>
                 </div>
                 <div class="desktop-workspace dual-spaces-workspace">
+                  <div class="keys" style="--at: 0.7s; --loop: 5s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">2</kbd></div>
                   <!-- Desktop 1 Zone -->
                   <div class="space-zone space-zone-1">
                     <div class="space-zone-header">
@@ -385,7 +389,7 @@
                       <div class="mac-window win-throw-move">
                         <div class="mac-titlebar">
                           <div class="traffic-lights"><span class="tl tl-red"></span><span class="tl tl-yellow"></span><span class="tl tl-green"></span></div>
-                          <span class="win-title">Finder [⌥⇧2]</span>
+                          <span class="win-title">Finder ~ hyprMac</span>
                         </div>
                         <div class="mac-body dummy-finder">
                           <div class="finder-sidebar">
@@ -427,8 +431,8 @@
               Trade places with the neighboring tile. Windows swap cleanly without altering the rest of your BSP hierarchy. At the edge of a display, the window moves to the neighboring one.
             </p>
             <div class="keycap-row">
-              <kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">⌘</kbd><kbd class="kbd">H</kbd> / <kbd class="kbd">J</kbd> / <kbd class="kbd">K</kbd> / <kbd class="kbd">L</kbd>
-              <span class="key-hint">(or ⌥⇧⌘ + arrow keys ← ↓ ↑ →)</span>
+              <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">H/J/K/L</kbd>
+              <span class="key-hint">(or arrow keys ← ↓ ↑ →)</span>
             </div>
           </div>
           <div class="feature-anim-col">
@@ -446,6 +450,8 @@
                   </div>
                 </div>
                 <div class="desktop-workspace">
+                  <div class="keys" style="--at: 0.7s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">L</kbd></div>
+                  <div class="keys" style="--at: 4s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">H</kbd></div>
                   <div class="mac-window win-swap-1">
                     <div class="mac-titlebar">
                       <div class="traffic-lights"><span class="tl tl-red"></span><span class="tl tl-yellow"></span><span class="tl tl-green"></span></div>
@@ -453,7 +459,7 @@
                     </div>
                     <div class="mac-body dummy-term">
                       <div class="term-line"><span class="term-prompt">$</span> git status</div>
-                      <div class="term-line term-out">Swapping on ⌥⇧⌘L</div>
+                      <div class="term-line term-out">nothing to commit</div>
                       <div class="term-line"><span class="term-prompt">$</span> <span class="term-cursor">█</span></div>
                     </div>
                   </div>
@@ -488,8 +494,8 @@
               Pop the focused window out of the layout as a floating window, or pop it back into the BSP tree. Dialogs, sheets, Calculator, and non-resizable utility panels float automatically.
             </p>
             <div class="keycap-row">
-              <kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">F</kbd>
-              <span class="key-hint">or ⌥⇧C to center</span>
+              <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">F</kbd>
+              <span class="key-hint">or <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">C</kbd> to center</span>
             </div>
           </div>
           <div class="feature-anim-col">
@@ -507,6 +513,8 @@
                   </div>
                 </div>
                 <div class="desktop-workspace">
+                  <div class="keys" style="--at: 0.7s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">F</kbd></div>
+                  <div class="keys" style="--at: 4.2s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">F</kbd></div>
                   <div class="mac-window win-float-base">
                     <div class="mac-titlebar">
                       <div class="traffic-lights"><span class="tl tl-red"></span><span class="tl tl-yellow"></span><span class="tl tl-green"></span></div>
@@ -567,11 +575,11 @@
             <div class="feature-tag">05 / GEOMETRY &amp; SPLITS</div>
             <h3 class="feature-heading">Re-Split &amp; Flip</h3>
             <p class="feature-desc">
-              Flip a split between horizontal (side-by-side) and vertical (stacked) instantly. Drop a window on a tile edge or press <code>⌥⇧R</code>. The 6pt gaps between windows and around the screen are kept automatically.
+              Flip a split between horizontal (side-by-side) and vertical (stacked) instantly, or drop a window on a tile edge. The 6pt gaps between windows and around the screen are kept automatically.
             </p>
             <div class="keycap-row">
-              <kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">R</kbd>
-              <span class="key-hint">or ⇧-drop on edge</span>
+              <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">R</kbd>
+              <span class="key-hint">or <kbd class="kbd k-shift">⇧</kbd> drop on an edge</span>
             </div>
           </div>
           <div class="feature-anim-col">
@@ -589,6 +597,8 @@
                   </div>
                 </div>
                 <div class="desktop-workspace">
+                  <div class="keys" style="--at: 1s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">R</kbd></div>
+                  <div class="keys" style="--at: 4s;" aria-hidden="true"><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">R</kbd></div>
                   <div class="mac-window win-split-1">
                     <div class="mac-titlebar">
                       <div class="traffic-lights"><span class="tl tl-red"></span><span class="tl tl-yellow"></span><span class="tl tl-green"></span></div>
@@ -596,7 +606,6 @@
                     </div>
                     <div class="mac-body dummy-term">
                       <div class="term-line"><span class="term-prompt">$</span> hyprmac --reload</div>
-                      <div class="term-line term-out">Split: ⌥⇧R flip</div>
                       <div class="term-line"><span class="term-prompt">$</span> <span class="term-cursor">█</span></div>
                     </div>
                   </div>
@@ -628,10 +637,10 @@
             <div class="feature-tag">06 / DESKTOP ORDER</div>
             <h3 class="feature-heading">Move Desktop</h3>
             <p class="feature-desc">
-              Move the current Desktop to position N, windows included. On Desktop 2 of 1 2 3 4 5, <code>⌃⌥⇧4</code> gives 1 3 4 2 5. Needs macOS 27 or later.
+              Move the current Desktop to position N, windows included. On Desktop 2 of 1 2 3 4 5, <kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">4</kbd> gives 1 3 4 2 5. Needs macOS 27 or later.
             </p>
             <div class="keycap-row">
-              <kbd class="kbd">⌃</kbd><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">1–9</kbd>
+              <kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd>
             </div>
           </div>
           <div class="feature-anim-col">
@@ -644,12 +653,14 @@
                     <span class="menu-item">Spaces</span>
                   </div>
                   <div class="menubar-right">
-                    <span class="menu-space-badge">⌃⌥⇧4</span>
+                    <span class="menu-space-badge">Desktop 2</span>
                     <img src="icon.svg" class="menubar-icon" alt="">
                     <span class="menu-time">9:41</span>
                   </div>
                 </div>
                 <div class="desktop-workspace">
+                  <div class="keys" style="--at: 0.5s; --loop: 5s;" aria-hidden="true"><kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">4</kbd></div>
+                  <div class="keys" style="--at: 3.6s; --loop: 5s;" aria-hidden="true"><kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">2</kbd></div>
                   <div class="space-strip">
                     <div class="space-card">
                       <span class="space-card-num">1</span>
@@ -721,7 +732,7 @@
               </tr>
               <tr>
                 <td><strong>Window Throwing</strong></td>
-                <td class="col-highlight" data-tool="hyprMac"><strong>⌥⇧1–⌥⇧9</strong><span class="matrix-sub">Carried by the Dock, SIP stays on</span></td>
+                <td class="col-highlight" data-tool="hyprMac"><strong><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd></strong><span class="matrix-sub">Carried by the Dock, SIP stays on</span></td>
                 <td data-tool="yabai">Fast (with SIP off)<span class="matrix-sub">Broken when SIP enabled</span></td>
                 <td data-tool="Amethyst">Clunky / Limited<span class="matrix-sub">Slow multi-display moves</span></td>
                 <td data-tool="AeroSpace">Instant (Fake)<span class="matrix-sub">Window unhiding trick</span></td>
@@ -757,9 +768,9 @@
     <section id="cheatsheet" class="cheatsheet-section">
       <div class="container">
         <div class="section-label">HUD CHEATSHEET</div>
-        <h2 class="section-title">Keyboard Shortcuts (Press ⌥⇧/)</h2>
+        <h2 class="section-title">Keyboard Shortcuts</h2>
         <p class="section-intro">
-          Press <code>⌥⇧/</code> (or choose <strong>Keyboard Shortcuts…</strong> from the menu bar) inside hyprMac to display this cheatsheet HUD mapped to your <code>init.lua</code> bindings.
+          Press <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">/</kbd> (or choose <strong>Keyboard Shortcuts…</strong> from the menu bar) inside hyprMac to display this cheatsheet HUD mapped to your <code>init.lua</code> bindings.
         </p>
 
         <video class="cheatsheet-video" src="cheatsheet.mp4" poster="cheatsheet.jpg" width="1080" height="1044" autoplay muted loop playsinline aria-label="The hyprMac shortcut cheatsheet"></video>
@@ -775,52 +786,52 @@
             </thead>
             <tbody>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">1–9</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">1–9</kbd></td>
                 <td>Switch to Desktop N</td>
                 <td>macOS Mission Control shortcut; hyprMac listens passively.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">1–9</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd></td>
                 <td>Throw Window to Desktop N</td>
                 <td>The Dock carries the window, so apps without a titlebar work too. You follow it.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌃</kbd><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">1–9</kbd></td>
+                <td><kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd></td>
                 <td>Move Desktop to Position N</td>
                 <td>Moves the current Desktop and its windows within its display. macOS 27 or later.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">H</kbd> / <kbd class="kbd">J</kbd> / <kbd class="kbd">K</kbd> / <kbd class="kbd">L</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">H/J/K/L</kbd></td>
                 <td>Focus Left / Down / Up / Right</td>
                 <td>Continues to the neighboring display. Arrow keys (← ↓ ↑ →) also supported.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">⌘</kbd><kbd class="kbd">H</kbd> / <kbd class="kbd">J</kbd> / <kbd class="kbd">K</kbd> / <kbd class="kbd">L</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">H/J/K/L</kbd></td>
                 <td>Move Tile Left / Down / Up / Right</td>
                 <td>Swaps positions in the binary space partitioning tree, then moves to the neighboring display. Arrow keys (← ↓ ↑ →) also supported.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">F</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">F</kbd></td>
                 <td>Toggle Float / Tile</td>
                 <td>Floats a tiled window or tiles a floating window.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">⌘</kbd><kbd class="kbd">F</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">F</kbd></td>
                 <td>Toggle Fullscreen</td>
                 <td>Toggles native macOS fullscreen. The window goes back to its tile afterwards.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">R</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">R</kbd></td>
                 <td>Flip Split</td>
                 <td>Flips focused split orientation between horizontal &amp; vertical.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">C</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">C</kbd></td>
                 <td>Center Window</td>
                 <td>Centers the window on current display.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⌥</kbd><kbd class="kbd">⇧</kbd><kbd class="kbd">/</kbd></td>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">/</kbd></td>
                 <td>Open Cheatsheet HUD</td>
                 <td>On-screen tutorial showing all active hotkeys.</td>
               </tr>
@@ -830,7 +841,7 @@
                 <td>Drag tile edge by hand; split follows.</td>
               </tr>
               <tr>
-                <td><kbd class="kbd">⇧</kbd>-<kbd class="kbd">drop window</kbd></td>
+                <td><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">drop window</kbd></td>
                 <td>Re-split Tile</td>
                 <td>Drop window onto the side of another tile to partition it.</td>
               </tr>
@@ -912,7 +923,7 @@
               <li>Command Line Tools (<code>xcode-select --install</code>), only to build from source.</li>
               <li>Displays have separate Spaces enabled in System Settings.</li>
               <li>Stage Manager is off. The installer turns it off, but macOS applies that only after you toggle it in Control Center or log out. While it is on, hyprMac pauses.</li>
-              <li>⌥1–⌥9 bound to "Switch to Desktop N" in Mission Control. The installer sets them.</li>
+              <li><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">1–9</kbd> bound to "Switch to Desktop N" in Mission Control. The installer sets them.</li>
             </ul>
           </div>
 

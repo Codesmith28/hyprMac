@@ -429,21 +429,19 @@ a:hover {
 
 /* Dynamic Logo Inversion Filters for 100% Theme Contrast */
 [data-theme="light"] .brand-icon,
-[data-theme="light"] .hero-brand-icon,
-[data-theme="light"] .menubar-icon {
+[data-theme="light"] .hero-brand-icon {
   filter: brightness(0);
 }
 
 [data-theme="dark"] .brand-icon,
 [data-theme="dark"] .hero-brand-icon,
-[data-theme="dark"] .menubar-icon {
+.menubar-icon {
   filter: brightness(0) invert(1);
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) .brand-icon,
-  :root:not([data-theme="dark"]) .hero-brand-icon,
-  :root:not([data-theme="dark"]) .menubar-icon {
+  :root:not([data-theme="dark"]) .hero-brand-icon {
     filter: brightness(0);
   }
 }
@@ -553,6 +551,31 @@ a:hover {
   box-sizing: border-box;
   transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
 }
+
+/* Modifier keys are drawn, not typed: fonts render ⌥ ⇧ ⌘ ⌃ too differently. The text stays for screen readers. */
+.k-opt,
+.k-shift,
+.k-cmd,
+.k-ctrl {
+  font-size: 0 !important;
+}
+
+.k-opt::before,
+.k-shift::before,
+.k-cmd::before,
+.k-ctrl::before {
+  content: "";
+  width: var(--key-icon, 13px);
+  height: var(--key-icon, 13px);
+  background: currentColor;
+  -webkit-mask: var(--key) center / contain no-repeat;
+  mask: var(--key) center / contain no-repeat;
+}
+
+.k-opt { --key: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.5h5.5l7 13H21M14.5 5.5H21'/%3E%3C/svg%3E"); }
+.k-shift { --key: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 3.5 12.5H8v7.5h8v-7.5h4.5z'/%3E%3C/svg%3E"); }
+.k-cmd { --key: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); }
+.k-ctrl { --key: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 15.5l7-7 7 7'/%3E%3C/svg%3E"); }
 
 .kbd:active {
   transform: translateY(1px);
@@ -910,7 +933,7 @@ a:hover {
 .cheatsheet-video {
   display: block;
   width: 100%;
-  max-width: 640px;
+  max-width: 760px;
   height: auto;
   margin-bottom: 32px;
   border-radius: var(--radius-card);
