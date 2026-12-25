@@ -17,6 +17,8 @@ public protocol ThrowHotkeys: AnyObject {
     var onAction: ((KeyAction) -> Void)? { get set }
     /// `moveDesktopModifiers` + 1–9: move the current Desktop to position N. Set before `start`.
     var onMoveDesktop: ((Int) -> Void)? { get set }
+    /// Open or cycle the window switcher (⌥Tab; with ⇧ backwards). Set before `start`.
+    var onWindowSwitcher: ((_ backwards: Bool) -> Void)? { get set }
     /// Every other shortcut that could not be registered, as shown to the user ("focus_left ⌥⇧H").
     var failedShortcuts: [String] { get }
     /// True when the toggle-float shortcut could not be registered (taken by another app).
@@ -50,6 +52,7 @@ public final class HotkeyCenter: ThrowHotkeys {
     public var onMoveDirection: ((Direction) -> Void)?
     public var onAction: ((KeyAction) -> Void)?
     public var onMoveDesktop: ((Int) -> Void)?
+    public var onWindowSwitcher: ((_ backwards: Bool) -> Void)?
     public private(set) var failedShortcuts: [String] = []
     public private(set) var toggleFloatFailed = false
     public private(set) var currentBindings: KeyBindings?
@@ -60,6 +63,9 @@ public final class HotkeyCenter: ThrowHotkeys {
     public static let centerWindowID: UInt32 = 200
     /// Hotkey id of Toggle Fullscreen (⌥⇧⌘F).
     public static let toggleFullscreenID: UInt32 = 201
+    /// Hotkey ids of the window switcher (⌥Tab) and of its backwards chord (⌥⇧Tab).
+    public static let windowSwitcherID: UInt32 = 202
+    public static let windowSwitcherBackID: UInt32 = 203
     /// Base ID for focus direction shortcuts.
     public static let focusBaseID: UInt32 = 210
     /// Base ID for move direction shortcuts.
@@ -82,6 +88,12 @@ public final class HotkeyCenter: ThrowHotkeys {
         list.append((toggleFloatID, "toggle_float", bindings.toggleFloat))
         list.append((centerWindowID, "center_window", bindings.centerWindow))
         list.append((toggleFullscreenID, "toggle_fullscreen", bindings.toggleFullscreen))
+        if let spec = bindings.windowSwitcher {
+            list.append((windowSwitcherID, "window_switcher", spec))
+            var back = spec
+            back.modifiers.insert(.shift) // the core rejects a configured ⇧, so this never duplicates
+            list.append((windowSwitcherBackID, "window_switcher (backwards)", back))
+        }
         for (i, item) in bindings.focusKeys.enumerated() {
             list.append((focusBaseID + UInt32(i), "focus_\(item.direction.rawValue)", item.spec))
         }
@@ -177,6 +189,8 @@ public final class HotkeyCenter: ThrowHotkeys {
             onCenterWindow?()
         } else if id == Self.toggleFullscreenID {
             onToggleFullscreen?()
+        } else if id == Self.windowSwitcherID || id == Self.windowSwitcherBackID {
+            onWindowSwitcher?(id == Self.windowSwitcherBackID)
         } else if let i = index(of: Self.focusBaseID, count: currentBindings?.focusKeys.count ?? 0) {
             if let direction = currentBindings?.focusKeys[i].direction { onFocusDirection?(direction) }
         } else if let i = index(of: Self.moveBaseID, count: currentBindings?.moveKeys.count ?? 0) {

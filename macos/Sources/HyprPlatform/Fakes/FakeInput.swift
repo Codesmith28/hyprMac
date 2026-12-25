@@ -20,6 +20,7 @@ public final class FakeThrowHotkeys: ThrowHotkeys {
     public var onMoveDirection: ((Direction) -> Void)?
     public var onAction: ((KeyAction) -> Void)?
     public var onMoveDesktop: ((Int) -> Void)?
+    public var onWindowSwitcher: ((_ backwards: Bool) -> Void)?
     public var failedShortcuts: [String] = []
     public var toggleFloatFailed = false
     /// The bindings of the last `start` (nil while stopped).
@@ -45,6 +46,7 @@ public final class FakeThrowHotkeys: ThrowHotkeys {
     public func pressMove(_ direction: Direction) { onMoveDirection?(direction) }
     public func pressMoveDesktop(_ n: Int) { onMoveDesktop?(n) }
     public func pressAction(_ action: KeyAction) { onAction?(action) }
+    public func pressWindowSwitcher(backwards: Bool = false) { onWindowSwitcher?(backwards) }
 }
 
 public final class FakeSpaceKeyObserver: SpaceKeyObserving {

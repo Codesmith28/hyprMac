@@ -327,6 +327,18 @@ import Testing
         #expect(desk.frame(of: w) == frame)
     }
 
+    @Test func showSwitchesWithoutMovingAnything() {
+        let (desk, ids, w, mover) = setup(frame: frame)
+        #expect(mover.show(desktop: 4))
+        #expect(desk.spaces.activeSpace(display: 2) == ids[1])
+        #expect(desk.frame(of: w) == frame)
+        #expect(mover.show(desktop: 4)) // already showing: no key
+        #expect(desk.posted == [.keyDown(21, .maskAlternate), .keyUp(21, .maskAlternate)])
+        #expect(!mover.show(desktop: 5))
+        desk.nativeSwitchEnabled = false
+        #expect(!mover.show(desktop: 2))
+    }
+
     @Test func missingDesktopReportsTheGlobalCount() {
         let (_, _, w, mover) = setup(frame: frame)
         #expect(mover.move(w, toSpace: 5) == .noSuchSpace(requested: 5, available: 4))

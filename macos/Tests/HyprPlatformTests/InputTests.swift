@@ -74,8 +74,8 @@ import Testing
 @Suite struct HotkeyTableTests {
     @Test func registrationTableHasDigitsAndToggleFloatAndNavigation() {
         let table = HotkeyCenter.registrationTable
-        #expect(table.count == 38)
-        #expect(Set(table.map(\.id)).count == 38)           // unique hotkey ids
+        #expect(table.count == 40)
+        #expect(Set(table.map(\.id)).count == 40)           // unique hotkey ids
         for n in 1...9 {
             #expect(table[n - 1].id == UInt32(n))
             #expect(table[n - 1].keyCode == UInt32(DigitKeys.keyCode(forDigit: n)!))
@@ -87,6 +87,22 @@ import Testing
         #expect(table[11].id == HotkeyCenter.toggleFullscreenID)
         #expect(table[11].keyCode == 3)                      // kVK_ANSI_F (with ⌥⇧⌘)
         #expect(HotkeyCenter.modifiers == UInt32(optionKey | shiftKey))
+    }
+
+    @Test func windowSwitcherRegistersBothDirectionsAndDispatches() {
+        let ids = [HotkeyCenter.windowSwitcherID, HotkeyCenter.windowSwitcherBackID]
+        let regs = HotkeyCenter.registrations(for: .defaults).filter { ids.contains($0.id) }
+        #expect(regs.map(\.id) == ids)
+        #expect(regs.map(\.keyCode) == [UInt32(kVK_Tab), UInt32(kVK_Tab)])
+        #expect(regs.map(\.modifiers) == [UInt32(optionKey), UInt32(optionKey | shiftKey)])
+        let hot = HotkeyCenter()
+        var got: [Bool] = []
+        hot.onWindowSwitcher = { got.append($0) }
+        ids.forEach { hot.dispatch(id: $0) }
+        #expect(got == [false, true])
+        var unbound = KeyBindings.defaults
+        unbound.windowSwitcher = nil
+        #expect(!HotkeyCenter.registrations(for: unbound).contains { ids.contains($0.id) })
     }
 
     @Test func moveDesktopDigitsRegisterAndDispatch() {
@@ -103,7 +119,7 @@ import Testing
         var unbound = KeyBindings.defaults
         unbound.moveDesktopModifiers = []
         #expect(HotkeyCenter.registrations(for: unbound).allSatisfy { $0.modifiers != 0 })
-        #expect(HotkeyCenter.registrations(for: unbound).count == 29)
+        #expect(HotkeyCenter.registrations(for: unbound).count == 31)
     }
 
     @Test func failedShortcutsAreNamedByChord() {

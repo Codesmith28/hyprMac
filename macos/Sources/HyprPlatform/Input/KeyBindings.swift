@@ -27,6 +27,9 @@ public struct KeyBindings: Equatable, Sendable {
     /// Modifiers + digit 1–9: move the whole current Desktop to that position (default ⌃⌥⇧; empty = unbound).
     public var moveDesktopModifiers: KeyModifiers = [.control, .option, .shift]
 
+    /// Opens the window switcher (default ⌥Tab); with ⇧ it goes backwards. Nil = unbound.
+    public var windowSwitcher: KeySpec? = KeySpec(modifiers: .option, key: "tab")
+
     /// Prefix for native navigation and window operations (default: opt + shift).
     public var prefix: KeyModifiers
     /// Center the window (default: pref + c, i.e. ⌥⇧C).
@@ -77,6 +80,7 @@ public struct KeyBindings: Equatable, Sendable {
             && a.toggleFloat == b.toggleFloat
             && a.switchModifiers == b.switchModifiers
             && a.moveDesktopModifiers == b.moveDesktopModifiers
+            && a.windowSwitcher == b.windowSwitcher
             && a.prefix == b.prefix
             && a.centerWindow == b.centerWindow
             && a.toggleFullscreen == b.toggleFullscreen

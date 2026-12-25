@@ -76,7 +76,7 @@ import Testing
 
     @Test func registrationsFollowTheSpec() {
         let regs = HotkeyCenter.registrations(for: custom)
-        #expect(regs.count == 38)  // 9 throws + toggle float + center + toggle fullscreen + 8 focus + 8 move + flip split + 9 Desktop moves
+        #expect(regs.count == 40)  // 9 throws + toggle float + center + toggle fullscreen + 2 switcher + 8 focus + 8 move + flip split + 9 Desktop moves
         let ctrlAlt = UInt32(controlKey | optionKey)
         for n in 1...9 {
             #expect(regs[n - 1].id == UInt32(n) && regs[n - 1].modifiers == ctrlAlt)
