@@ -6,7 +6,7 @@
 #   scripts/sign_identity.sh status               print the identity's SHA-1, or "absent"
 #   scripts/sign_identity.sh sign APP             sign APP with it, or ad-hoc when there is none
 #
-# `make sign-identity` / `make sign-identity-remove` call create / remove, and
+# `make sign-identity` calls create (REMOVE=1: remove), and
 # `make app` calls sign. SIGN_ADHOC=1 forces an ad-hoc signature (release builds).
 #
 # The certificate is self-signed and not trusted by macOS; it only gives the

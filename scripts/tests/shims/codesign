@@ -1,7 +1,8 @@
 #!/bin/bash
 # Fake codesign: the "signature" is a file inside the bundle, so it survives ditto.
 # Sign:    codesign --force --sign <hash|-> [--options x] [--identifier id] PATH
-# Display: codesign -d -r- PATH   (designated requirement on stdout)
+# Display: codesign -d -r- PATH   (designated requirement on stdout; ad-hoc: a hash of the content)
+# Verify:  codesign --verify --deep --strict PATH   (FAKE_FAIL="codesign --verify" to refuse)
 # FAKE_SIGN_IDENTITY_FAILS=1 makes signing with a real identity fail (ad-hoc still works).
 . "$(dirname "$0")/_lib.sh"
 case "${1:-}" in
@@ -11,8 +12,11 @@ case "${1:-}" in
         [ -f "$sig" ] || { echo "$app: code object is not signed at all" >&2; exit 1; }
         echo "Executable=$app/Contents/MacOS/hyprMac" >&2
         id="$(cat "$sig")"
-        if [ "$id" = - ]; then echo 'designated => cdhash H"0123456789abcdef0123456789abcdef01234567"'
+        if [ "$id" = - ]; then
+            cd "$app" || exit 1
+            echo "# designated => cdhash H\"$(/usr/bin/find . -type f | LC_ALL=C sort | while IFS= read -r f; do cat "$f"; done | shasum -a 1 | cut -c1-40)\""
         else echo "designated => identifier \"dev.codesmith28.hyprmac\" and certificate leaf = H\"$(printf '%s' "$id" | tr A-F a-f)\""; fi ;;
+    --verify) ;;
     --force)
         shift
         id=""

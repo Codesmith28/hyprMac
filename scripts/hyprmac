@@ -1,5 +1,5 @@
 #!/bin/sh
-# hyprmac: update, uninstall, reload or edit hyprMac config. The installer links it into ~/.local/bin.
+# hyprmac: update, uninstall, reload, check or edit hyprMac. The installer links it into ~/.local/bin.
 set -eu
 
 usage() {
@@ -8,6 +8,10 @@ usage: hyprmac --update      install the latest release
        hyprmac --uninstall   remove hyprMac and undo what it changed
        hyprmac --reload      reload ~/.config/hyprmac/init.lua
        hyprmac --config      open ~/.config/hyprmac/init.lua in the default editor
+       hyprmac --check-config [file]
+                             validate the config
+       hyprmac --doctor      print a diagnostic report
+       hyprmac --version     print the installed version
        hyprmac -h, --help    show this help
 USAGE
 }
@@ -15,10 +19,27 @@ USAGE
 self=$0
 [ -L "$self" ] && self=$(readlink "$self")
 dir=$(cd "$(dirname "$self")" && pwd)
+# This script lives in hyprMac.app/Contents/Resources/scripts.
+contents=$dir/../..
+app_bin=$contents/MacOS/hyprMac
+
+version() { "${PLUTIL:-/usr/bin/plutil}" -extract CFBundleShortVersionString raw "$contents/Info.plist" 2>/dev/null; }
+fetch() { curl -fsSL --connect-timeout 10 --retry 3 "$@"; }
+offline() { echo "Could not download from GitHub; nothing was changed." >&2; exit 1; }
 
 case "${1:-} $#" in
     "--update 1")
-        curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh
+        latest=$(fetch -I -o /dev/null -w '%{url_effective}' https://github.com/Codesmith28/hyprMac/releases/latest) || offline
+        latest=${latest##*/v}
+        have=$(version) || have=
+        # A source build newer than the release is not downgraded.
+        if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$have" "$latest" | sort -V | tail -n 1)" = "$have" ]; then
+            echo "hyprMac $have is already up to date."
+            exit 0
+        fi
+        # Downloaded whole before it runs: a failed or cut-off download never executes.
+        script=$(fetch https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh) || offline
+        sh -c "$script"
         ;;
     "--uninstall 1")
         "$dir/uninstall.sh"
@@ -33,6 +54,30 @@ case "${1:-} $#" in
             exit 1
         fi
         open -t "$config"
+        ;;
+    "--check-config 1" | "--check-config 2")
+        exec "$app_bin" "$@"
+        ;;
+    "--doctor 1")
+        # The running app writes the report: started from a terminal, a binary would report the
+        # terminal's permissions instead of hyprMac's.
+        report=$(getconf DARWIN_USER_TEMP_DIR)/hyprmac-doctor.txt
+        rm -f "$report"
+        if ! pkill -USR1 -x hyprMac; then
+            exec "$app_bin" --doctor
+        fi
+        i=0
+        while [ ! -f "$report" ] && [ "$i" -lt 30 ]; do
+            sleep 0.1
+            i=$((i + 1))
+        done
+        [ -f "$report" ] || { echo "hyprMac is running but wrote no report within 3 s." >&2; exit 1; }
+        cat "$report"
+        rm -f "$report"
+        ;;
+    "--version 1")
+        have=$(version) || { echo "No readable version next to this script." >&2; exit 1; }
+        echo "hyprMac $have"
         ;;
     " 0" | "-h 1" | "--help 1")
         usage

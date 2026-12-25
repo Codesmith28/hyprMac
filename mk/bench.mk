@@ -10,5 +10,5 @@ $(BENCH_BIN): $(BENCH_OBJS) $(LIB)
 -include $(BENCH_OBJS:.o=.d)
 
 .PHONY: bench
-bench: $(BENCH_BIN)                            ## reconcile+layout latency benchmark (1/10/50/200 windows, 10k random)
+bench: $(BENCH_BIN)
 	$(BENCH_BIN) $(BENCH_ARGS)

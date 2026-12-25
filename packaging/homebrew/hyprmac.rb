@@ -10,6 +10,7 @@ cask "hyprmac" do
   homepage "https://github.com/Codesmith28/hyprMac"
 
   depends_on macos: ">= :sonoma"
+  depends_on arch: :arm64
 
   app "hyprMac.app"
 

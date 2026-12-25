@@ -72,6 +72,7 @@ LOCAL_DIR="$HOME/.local"
 LOCAL_BIN="$LOCAL_DIR/bin"
 CLI_LINK="$LOCAL_BIN/hyprmac"
 CLI_TARGET="$APP_DEST/Contents/Resources/scripts/hyprmac"
+CREATE_DESKTOPS_MARKER="$SUPPORT_DIR/create-desktops"
 # Opt-in local code-signing identity. Only this keychain is ever read or written.
 SIGN_IDENTITY_NAME="hyprMac Local Signing"
 # Organizational unit written into the certificate: proves `make sign-identity` made it.
@@ -135,7 +136,8 @@ residue_fixed() {
         "$HOME/Library/Caches/$BUNDLE_ID" \
         "$HOME/Library/Saved Application State/$BUNDLE_ID.savedState" \
         "$HOME/Library/Logs/$APP_NAME" \
-        "$SUPPORT_DIR/$APP_NAME.lock"
+        "$SUPPORT_DIR/$APP_NAME.lock" \
+        "$CREATE_DESKTOPS_MARKER"
 }
 # Glob residue, one family per argument: httpstorages | crashreports.
 residue_glob() {
@@ -1014,6 +1016,9 @@ _verify_filter() {
         if /usr/bin/grep -q '^path ~/Library/Application Support/hyprMac/hyprMac\.lock ' "$ref"; then cat
         else /usr/bin/grep -v '^path ~/Library/Application Support/hyprMac/hyprMac\.lock ' || true; fi
     } | {
+        if /usr/bin/grep -q '^path ~/Library/Application Support/hyprMac/create-desktops ' "$ref"; then cat
+        else /usr/bin/grep -v '^path ~/Library/Application Support/hyprMac/create-desktops ' || true; fi
+    } | {
         if /usr/bin/grep -q '^hotkey 118 ' "$ref"; then cat
         else /usr/bin/grep -Ev '^(soft )?hotkey (118|119|120|121|122|123|124) ' || true; fi
     }
@@ -1026,9 +1031,20 @@ verify_snapshots() {
     local before="$1" after="$2" hard soft rc=0 src=0
     [ -f "$before" ] || { err "missing snapshot: $before"; return 2; }
     [ -f "$after" ] || { err "missing snapshot: $after"; return 2; }
+    # Folders other software uses too: one we created that has since been filled stays, and that
+    # is no failure.
+    local d t shared="none"
+    for d in "$HOME/Applications" "$AGENT_DIR" "$KEYBINDINGS_DIR" "$CONFIG_PARENT" "$LOCAL_DIR" "$LOCAL_BIN"; do
+        t="$(tilde "$d")"
+        if /usr/bin/grep -qxF "path $t absent" "$before" && /usr/bin/grep -qxF "path $t dir" "$after" &&
+           [ -n "$(/bin/ls -A "$d" 2>/dev/null)" ]; then
+            warn "keeping $t: it was created by the install and now holds other files"
+            shared="$shared"$'\n'"path $t absent"$'\n'"path $t dir"
+        fi
+    done
     hard="$(/usr/bin/diff -u \
-        <(_verify_filter "$before" "$before" | /usr/bin/grep -v '^soft ' || true) \
-        <(_verify_filter "$after" "$before" | /usr/bin/grep -v '^soft ' || true))" || rc=$?
+        <(_verify_filter "$before" "$before" | /usr/bin/grep -v '^soft ' | /usr/bin/grep -vxF -e "$shared" || true) \
+        <(_verify_filter "$after" "$before" | /usr/bin/grep -v '^soft ' | /usr/bin/grep -vxF -e "$shared" || true))" || rc=$?
     soft="$(/usr/bin/diff \
         <(_verify_filter "$before" "$before" | /usr/bin/grep '^soft ' || true) \
         <(_verify_filter "$after" "$before" | /usr/bin/grep '^soft ' || true))" || src=$?
@@ -1133,15 +1149,15 @@ sign_app() {
     "$CODESIGN" --force --sign - --options runtime --identifier "$BUNDLE_ID" "$app"
 }
 
-# Re-sign the INSTALLED bundle with the local identity when it is not signed with
-# it already (a build made before the identity existed). No identity: nothing.
+# Re-sign the bundle $1 (the staged or installed copy) with the local identity when it is not
+# signed with it already (a build made before the identity existed). No identity: nothing.
 sign_installed_app() {
-    local h
+    local h app="${1:-$APP_DEST}"
     h="$(sign_identity_hash)"
     [ -n "$h" ] || return 0
-    if ! is_dry && bundle_signed_with "$APP_DEST" "$h"; then return 0; fi
-    run "$CODESIGN" --force --sign "$h" --options runtime --identifier "$BUNDLE_ID" "$APP_DEST" ||
-        warn "could not sign $(tilde "$APP_DEST") with \"$SIGN_IDENTITY_NAME\"; it keeps its ad-hoc signature"
+    if ! is_dry && bundle_signed_with "$app" "$h"; then return 0; fi
+    run "$CODESIGN" --force --sign "$h" --options runtime --identifier "$BUNDLE_ID" "$app" ||
+        warn "could not sign $(tilde "$app") with \"$SIGN_IDENTITY_NAME\"; it keeps its ad-hoc signature"
 }
 
 # Create the identity. Idempotent. Sets SIGN_IDENTITY_NEW=1 when it was created now.
@@ -1651,6 +1667,8 @@ undo_launchagent_loaded() {
 undo_launchagent_preloaded() {
     [ -f "$AGENT_PLIST" ] || { err "cannot reload the previous LaunchAgent: $(tilde "$AGENT_PLIST") is missing"; return 1; }
     if ! is_dry && "$LAUNCHCTL" print "$AGENT_TARGET" >/dev/null 2>&1; then return 0; fi
+    # A disabled label cannot be bootstrapped; launchd_override (undone later) restores it.
+    run "$LAUNCHCTL" enable "$AGENT_TARGET" || return 1
     run "$LAUNCHCTL" bootstrap "gui/$UID_VAL" "$AGENT_PLIST" || return 1
 }
 
@@ -1673,7 +1691,8 @@ undo_config_dir_created() { # sha256 of the init.lua we wrote | empty
         return 0
     fi
     if [ -d "$CONFIG_DIR" ] && [ ! -L "$CONFIG_DIR" ]; then
-        content="$(/bin/ls -A "$CONFIG_DIR")"
+        # state.json is the app's own bookkeeping, not an edit by the user.
+        content="$(/bin/ls -A "$CONFIG_DIR" | /usr/bin/grep -vxF state.json || true)"
         if { [ "$want" = empty ] && [ -z "$content" ]; } ||
            { [ "$content" = init.lua ] && [ -f "$CONFIG_DIR/init.lua" ] && [ "$(sha_of_file "$CONFIG_DIR/init.lua")" = "$want" ]; }; then
             run rm -rf "$CONFIG_DIR" || return 1

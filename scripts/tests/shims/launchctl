@@ -10,6 +10,7 @@ case "${1:-}" in
     bootstrap)
         plist="$3"
         label="$(/usr/bin/plutil -extract Label raw "$plist")"
+        if grep -qxF "$label" "$FAKE_STATE/launchd.disabled" 2>/dev/null; then echo "Bootstrap failed: 119: Service is disabled" >&2; exit 119; fi
         if grep -qxF "$label" "$db"; then echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; fi
         echo "$label" >>"$db"
         if [ "$(/usr/bin/plutil -extract RunAtLoad raw "$plist" 2>/dev/null)" = true ]; then
