@@ -184,14 +184,6 @@ hm_status hm_engine_resize_step(hm_engine *engine, hm_window_id window, hm_direc
     return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.resize_step(window, d, plan); });
 }
 
-hm_status hm_engine_move_beside(hm_engine *engine, hm_window_id window, hm_window_id target, hm_direction side,
-                                hm_plan *out) {
-    if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
-    hypr::Direction d;
-    if (!to_direction(side, d)) return HM_ERR_INVALID_ARGUMENT;
-    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.move_beside(window, target, d, plan); });
-}
-
 hm_status hm_engine_equalize(hm_engine *engine, hm_space_id space, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
     return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.equalize(space, plan); });

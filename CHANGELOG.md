@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### 🔄 Changed
 - ⌨️ **Cheatsheet**: The shortcuts are in two columns, so they fit on small screens.
 
+### 🗑️ Removed
+- ↔️ **⇧-Drop**: Dropping a window on another tile always swaps the two. Use `⌥⇧R` to flip a split.
+
 ---
 
 ## [0.3.6] - 2026-12-25

@@ -5,9 +5,7 @@ import HyprPlatform
 /// Hyprland-style user resize and drag-to-move/swap.
 /// - A drag that changed a tiled window's SIZE is adopted on mouse-up: the engine moves the adjacent
 ///   split ratios (`Engine.resize`) and the neighbours reflow.
-/// - A drag of a tiled window onto another tile's region swaps them (`Engine.swap`); holding ⇧ on
-///   release re-splits instead: the window lands on the side of that tile nearest the cursor
-///   (`Engine.moveBeside`, see `DropZone`), which is how side-by-side becomes stacked and back.
+/// - A drag of a tiled window onto another tile's region swaps them (`Engine.swap`).
 /// - A drag of a floating window updates its recorded position (`firstSeenFrame`).
 /// - Anything else snaps back through the normal reconcile. A user drag is never a fight: `handle`
 ///   returns before `noteFight` while dragging.
@@ -54,32 +52,18 @@ extension Coordinator {
         return true
     }
 
-    /// A window dropped on another tile swaps with it, or with ⇧ held re-splits beside it.
+    /// A window dropped on another tile swaps with it.
     private func adoptDrop(_ window: HyprPlatform.WindowRef, id: UInt64, frame: CGRect) -> Bool {
         guard let currentSpace = engine.space(of: id) else { return false }
         let center = CGPoint(x: frame.midX, y: frame.midY)
-        let otherTiled = lastTargets.compactMap { otherId, rect -> (id: UInt64, rect: CGRect)? in
-            guard otherId != id,
-                  lastStates[otherId] == .tiled,
-                  engine.space(of: otherId) == currentSpace else { return nil }
-            return (otherId, rect)
-        }
-        let resplit = deps.poster.physicalModifierFlags().contains(.maskShift)
-        let cursor = deps.poster.cursorLocation()
-        let underCursor = resplit ? otherTiled.first(where: { $0.rect.contains(cursor) }) : nil
-        guard let targetWindow = underCursor ?? otherTiled.first(where: { $0.rect.contains(center) }) else { return false }
-        if let underCursor, let side = DropZone.side(of: cursor, in: underCursor.rect) {
-            guard let plan = try? engine.moveBeside(window: id, target: underCursor.id, side: side) else { return false }
-            activity += 1
-            apply(plan)
-            EventLog.shared.emit("user_drag_resplit", ["window": Int(window.windowID),
-                                                       "target": Int(underCursor.id), "side": side.rawValue])
-        } else {
-            guard let plan = try? engine.swap(window: id, with: targetWindow.id) else { return false }
-            activity += 1
-            apply(plan)
-            EventLog.shared.emit("user_drag_move", ["window": Int(window.windowID), "target": Int(targetWindow.id)])
-        }
+        let target = lastTargets.first { otherId, rect in
+            otherId != id && lastStates[otherId] == .tiled && engine.space(of: otherId) == currentSpace
+                && rect.contains(center)
+        }?.key
+        guard let target, let plan = try? engine.swap(window: id, with: target) else { return false }
+        activity += 1
+        apply(plan)
+        EventLog.shared.emit("user_drag_move", ["window": Int(window.windowID), "target": Int(target)])
         return true
     }
 }

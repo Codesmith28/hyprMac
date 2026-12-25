@@ -147,13 +147,6 @@ public final class Engine {
         try plan { hm_engine_rotate_split(handle, window, $0) }
     }
 
-    /// Re-split: moves `window` out of its place and beside `target`, on `side` of it (left/right =
-    /// side by side, up/down = stacked). Throws `.unknownWindow` unless both are tiled and
-    /// `.invalidArgument` for the same window or different Spaces.
-    public func moveBeside(window: UInt64, target: UInt64, side: Direction) throws -> Plan {
-        try plan { hm_engine_move_beside(handle, window, target, side.c, $0) }
-    }
-
     /// Toggles monocle for `window`.
     public func toggleZoom(window: UInt64) throws -> Plan {
         try plan { hm_engine_toggle_zoom(handle, window, $0) }
