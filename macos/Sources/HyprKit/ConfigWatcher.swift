@@ -5,8 +5,8 @@ import Foundation
 /// Calls `onChange` when the config file is saved with different content.
 ///
 /// Editors save atomically (write a temp file, rename it over the target), which replaces the
-/// file's inode, so watching the file itself goes blind after the first save. This watches the
-/// parent directory instead, debounces bursts of events, and compares a fingerprint (mtime,
+/// file's inode, so this watches the parent directory as well as the file. It debounces bursts
+/// of events and compares a fingerprint (mtime,
 /// size, content hash) so a `touch` or a re-save of identical content does nothing. It works
 /// when the file doesn't exist yet and when the directory itself appears later.
 public final class ConfigWatcher {
@@ -30,7 +30,7 @@ public final class ConfigWatcher {
     private let onChange: () -> Void
 
     // All state below is confined to `queue`.
-    private var source: DispatchSourceFileSystemObject?
+    private var sources: [DispatchSourceFileSystemObject] = []
     private var pending: DispatchWorkItem?
     private var retry: DispatchWorkItem?
     private var last: Fingerprint?
@@ -53,6 +53,7 @@ public final class ConfigWatcher {
             running = true
             last = fingerprint()
             attach()
+            schedule() // the file may have changed between the baseline and the watch
         }
     }
 
@@ -62,32 +63,44 @@ public final class ConfigWatcher {
         running = false
         pending?.cancel(); pending = nil
         retry?.cancel(); retry = nil
-        source?.cancel(); source = nil
+        detach()
     }
 
-    // MARK: directory watching
+    // MARK: watching
 
+    /// (Re)opens every watch: the file itself (in-place writes), its folder (atomic saves) and, for a
+    /// symlink, the target's folder. Called again after each event, so replaced files are picked up.
     private func attach() {
-        guard running, source == nil else { return }
-        let dir = path.deletingLastPathComponent().path
-        let fd = open(dir, O_EVTONLY)
-        guard fd >= 0 else { scheduleRetry(); return } // directory doesn't exist yet
+        guard running else { return }
+        detach()
+        let real = path.resolvingSymlinksInPath()
+        let folders = Set([path.deletingLastPathComponent().path, real.deletingLastPathComponent().path])
+        var complete = true
+        for folder in folders where !watch(folder) { complete = false } // doesn't exist yet
+        // A missing file shows up as a folder event, except behind a link we can't resolve yet.
+        let isLink = (try? FileManager.default.destinationOfSymbolicLink(atPath: path.path)) != nil
+        if !watch(real.path), isLink { complete = false }
+        if !complete { scheduleRetry() }
+    }
+
+    private func detach() {
+        sources.forEach { $0.cancel() }
+        sources.removeAll()
+    }
+
+    private func watch(_ item: String) -> Bool {
+        let fd = open(item, O_EVTONLY)
+        guard fd >= 0 else { return false }
         let src = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd, eventMask: [.write, .extend, .rename, .delete, .link, .attrib], queue: queue)
-        src.setEventHandler { [weak self, weak src] in
-            guard let self, let src else { return }
-            // The directory itself was moved or removed: drop the dead descriptor and look again.
-            if !src.data.isDisjoint(with: [.rename, .delete]) {
-                self.source?.cancel(); self.source = nil
-                self.attach()
-            }
-            self.schedule()
+        src.setEventHandler { [weak self] in
+            self?.attach()
+            self?.schedule()
         }
         src.setCancelHandler { close(fd) }
-        source = src
+        sources.append(src)
         src.resume()
-        // The file may have been created between the baseline and the watch becoming active.
-        schedule()
+        return true
     }
 
     private func scheduleRetry() {
@@ -96,7 +109,7 @@ public final class ConfigWatcher {
             guard let self, self.running else { return }
             self.retry = nil
             self.attach()
-            if self.source != nil { self.schedule() }
+            self.schedule()
         }
         retry = item
         queue.asyncAfter(deadline: .now() + retryInterval, execute: item)

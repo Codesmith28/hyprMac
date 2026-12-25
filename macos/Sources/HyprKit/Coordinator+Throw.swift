@@ -10,12 +10,13 @@ extension Coordinator {
     /// ⌥N observed (the native shortcut performs the switch). Warn when Desktop N doesn't exist.
     func spaceKeyPressed(_ n: Int) {
         queue.async { [self] in
-            guard let display = currentDisplay(), let count = deps.spaces.spaceCount(display: display) else { return }
+            let displays = deps.displays.displays().map(\.id)
+            guard let count = deps.spaces.desktopCount(displays: displays) else { return }
             if n > count {
                 EventLog.shared.emit("missing_space", ["n": n, "count": count])
                 notify(.missingSpace(requested: n, count: count))
-            } else if let target = deps.spaces.userSpace(index: n, display: display),
-                      target.id != deps.spaces.activeSpace(display: display) {
+            } else if let target = deps.spaces.desktop(n, displays: displays),
+                      target.id != deps.spaces.activeSpace(display: target.display) {
                 // macOS is about to animate; a throw posted during the animation would be dropped.
                 transitions.noteTransition(at: deps.clock.now())
                 notify(.spaceSwitched(toSpace: n))
@@ -108,17 +109,59 @@ extension Coordinator {
         case .noGrabPoint:
             notify(.throwFailed(requested: n, reason: "This window has no titlebar area to grab."))
         case .timedOut:
-            notify(.throwFailed(requested: n, reason: "macOS didn't switch Desktops in time. Is \(currentConfig.keys.switchModifiers.symbols)\(n) bound to “Switch to Desktop \(n)”?"))
+            notify(.throwFailed(requested: n, reason: "macOS didn't switch to Desktop \(n). Check that “Switch to Desktop \(n)” (\(currentConfig.keys.switchModifiers.symbols)\(n)) is enabled in System Settings → Keyboard → Keyboard Shortcuts → Mission Control."))
         case .leftBehind:
-            notify(.throwFailed(requested: n, reason: "The Desktop switched, but the window stayed behind."))
+            notify(.throwFailed(requested: n, reason: "macOS switched to Desktop \(n), but \(appDisplayName(for: window) ?? "the window") stayed behind. Try again, or drag it there in Mission Control."))
         case let .failed(e):
-            notify(.throwFailed(requested: n, reason: "Accessibility error: \(e)"))
+            notify(.throwFailed(requested: n, reason: "The app didn't let hyprMac move its window (Accessibility error: \(e)). Try again."))
         }
         scheduleReconcile(after: tuning.debounce)
-        if let next = pendingThrow { // the press that arrived mid-throw
-            pendingThrow = nil
-            schedule(after: transitionWait()) { [weak self] in self?.throwFocusedWindow(toSpace: next) }
+        drainPendingThrow()
+    }
+
+    /// Runs the ⌥⇧N that arrived while a throw, pin or Desktop move was in flight. On `queue`.
+    func drainPendingThrow() {
+        guard let next = pendingThrow else { return }
+        pendingThrow = nil
+        schedule(after: transitionWait()) { [weak self] in self?.throwFocusedWindow(toSpace: next) }
+    }
+
+    /// Move Desktop hotkey: the Desktop shown on the focused window's display takes position `n`.
+    /// Shares `throwInFlight`, so it never overlaps a throw or pin.
+    func moveCurrentDesktop(to n: Int) {
+        queue.async { [self] in
+            guard actionsAllowed(), let display = currentDisplay() else { return }
+            activity += 1
+            throwInFlight = true
+            moverQueue.async { [self] in
+                let result = desktopMover.move(desktopOn: display, to: n)
+                queue.async { [self] in finishDesktopMove(result, to: n) }
+            }
         }
+    }
+
+    private func finishDesktopMove(_ result: DesktopMoveResult, to n: Int) {
+        activity += 1
+        throwInFlight = false
+        EventLog.shared.emit("move_desktop", ["n": n, "result": String(describing: result)])
+        func fail(_ reason: String) { notify(.desktopMoveFailed(requested: n, reason: reason)) }
+        switch result {
+        case let .moved(from):
+            notify(.desktopMoved(from: from, to: n))
+        case .alreadyThere:
+            break
+        case let .noSuchDesktop(available):
+            if let available { notify(.missingSpace(requested: n, count: available)) }
+            else { fail("hyprMac can't read the Desktops on this version of macOS.") }
+        case .onAnotherDisplay:
+            fail("Desktop \(n) is on another display. A Desktop can only move within its own display.")
+        case .unsupported:
+            fail("Desktops can't be reordered while a fullscreen app is showing, or before macOS 27.")
+        case .notConfirmed:
+            fail("macOS didn't reorder the Desktops. Try again, or drag them in Mission Control.")
+        }
+        scheduleReconcile(after: tuning.debounce)
+        drainPendingThrow()
     }
 
     /// After a successful move: tile the window into the target Space now, then close the hole it
@@ -126,7 +169,7 @@ extension Coordinator {
     /// throws and `rules.desktop` pins.
     func settleAfterMove(_ window: WindowRef, from sourceSpace: UInt64?) {
         reconcileNow()
-        if let src = sourceSpace, let id = idByRef[window], engine.space(of: id) != src,
+        if !paused, let src = sourceSpace, let id = idByRef[window], engine.space(of: id) != src,
            let plan = try? engine.relayout(space: src) {
             apply(plan)
         }
@@ -136,20 +179,14 @@ extension Coordinator {
         max(0.05, transitions.remaining(now: deps.clock.now()))
     }
 
-    /// The Desktop number (1-based) of the user Space the window came from, for the notice text.
-    /// Falls back to the main display's active Space when the window's Space isn't visible.
+    /// The Desktop number of the Space the window came from, for the notice text. Falls back to the
+    /// main display's active Space when the window's Space isn't known.
     private func userDesktopIndex(of sourceSpace: UInt64?) -> Int? {
         let displays = deps.displays.displays()
-        func index(of space: UInt64, on display: DisplayInfo) -> Int? {
-            deps.spaces.spaces(display: display.id).first(where: { $0.id == space && $0.kind == .user })?.index
-        }
-        if let src = sourceSpace,
-           let d = displays.first(where: { deps.spaces.activeSpace(display: $0.id) == src }),
-           let i = index(of: src, on: d) {
-            return i
-        }
+        let ids = displays.map(\.id)
+        if let src = sourceSpace, let i = deps.spaces.space(id: src, displays: ids)?.index { return i }
         guard let main = displays.first(where: { $0.isMain }) ?? displays.first else { return nil }
-        return index(of: deps.spaces.activeSpace(display: main.id), on: main)
+        return deps.spaces.space(id: deps.spaces.activeSpace(display: main.id), displays: ids)?.index
     }
 
     private func currentDisplay() -> DisplayID? {

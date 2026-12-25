@@ -3,17 +3,12 @@ import CoreGraphics
 import Foundation
 import HyprPlatform
 
-/// Application state persistence (floating / tiled / fullscreen) across app close/reopen.
+/// Application state persistence (the user's floating / tiled choices) across app close/reopen.
 extension Coordinator {
 
     func bundleID(for ref: HyprPlatform.WindowRef) -> String? {
         deps.apps.application(pid: ref.pid)?.bundleID
             ?? deps.apps.runningApplications().first(where: { $0.pid == ref.pid })?.bundleID
-    }
-
-    func bundleID(for id: UInt64) -> String? {
-        guard let ref = identity.ref(forEngineID: id) else { return nil }
-        return bundleID(for: ref)
     }
 
     /// The app's display name for notices, falling back to its bundle id.
@@ -37,14 +32,15 @@ extension Coordinator {
     /// - If `.floating`: apply `floatOverride[id] = true` and use the saved frame if available.
     /// - If `.tiled`: apply `floatOverride[id] = false`.
     func restoreSavedStateIfNeeded(id: UInt64, ref: HyprPlatform.WindowRef? = nil,
-                                   platform: WindowState, frame: CGRect) {
+                                   platform: WindowState) {
         guard !stateRestored.contains(id) else { return }
         stateRestored.insert(id)
 
         guard let windowRef = ref ?? identity.ref(forEngineID: id),
               let bundle = bundleID(for: windowRef) else { return }
 
-        if let saved = appStateStore.savedState(for: bundle) {
+        // Dialogs and panels share the app's bundle id; a saved choice is not about them.
+        if platform != .floating, let saved = appStateStore.savedState(for: bundle) {
             switch saved.state {
             case .floating, .tiled:
                 floatOverride[id] = saved.state == .floating
@@ -55,23 +51,6 @@ extension Coordinator {
             case .fullscreen:
                 break
             }
-        } else if platform == .floating, frame.width > 0, frame.height > 0 {
-            // Natively floating window without prior saved state: save initial dimensions
-            firstSeenFrame[id] = frame
-            appStateStore.save(bundleID: bundle, state: .floating, frame: frame)
         }
-    }
-
-    /// Tracks fullscreen transitions and updates `appStateStore` accordingly.
-    func noteWindowStateChanged(id: UInt64, oldState: Engine.TileState?, newState: Engine.TileState, frame: CGRect?) {
-        guard let bundle = bundleID(for: id) else { return }
-        let toSave: SavedAppState.State
-        switch (oldState == .fullscreen, newState) {
-        case (false, .fullscreen): toSave = .fullscreen
-        case (true, .floating): toSave = .floating // left fullscreen
-        case (true, .tiled): toSave = .tiled
-        default: return
-        }
-        appStateStore.save(bundleID: bundle, state: toSave, frame: firstSeenFrame[id] ?? frame)
     }
 }

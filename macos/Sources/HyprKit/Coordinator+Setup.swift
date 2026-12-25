@@ -74,6 +74,7 @@ extension Coordinator {
             systemState: SystemStateReader(), poster: SystemEventPoster(), hotkeys: HotkeyCenter(),
             spaceKeys: SpaceKeyObserver(), nativeShortcuts: SystemNativeSwitchShortcuts(),
             mouseMonitor: SystemMouseMoveMonitor(),
+            carrier: DockWindowCarrier(), reorderer: SkyLightDesktopReorderer(),
             clock: SystemTimeSource(),
             makeEvents: { queue, handler in PlatformEvents(queue: queue, handler: handler) },
             onMain: { block in DispatchQueue.main.async(execute: block) })

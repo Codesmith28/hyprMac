@@ -15,7 +15,7 @@ extension Coordinator {
             return
         }
         checkSystemState()
-        guard actionsAllowed() else { return }
+        guard actionsAllowed() else { return updateFocusedMirror() }
         activity += 1
 
         // C3: with "Displays have separate Spaces" off, every display reports the same Space id.
@@ -26,20 +26,19 @@ extension Coordinator {
         activeSpaces.removeAll()
         syncGaps(displays: displays)
         ensurePinBaseline()
-        for display in displays {
-            guard var snap = discovery.snapshot(display: display.id) else { continue }
+        for var snap in discovery.snapshots(displays: displays.map(\.id)) {
             if activeCount[snap.space, default: 0] > 1 {
-                snap.space = Self.perDisplaySpaceID(space: snap.space, display: display.id)
+                snap.space = Self.perDisplaySpaceID(space: snap.space, display: snap.display)
             }
             activeSpaces.insert(snap.space)
-            var (entries, seen) = windowEntries(for: snap, display: display.id)
+            var (entries, seen) = windowEntries(for: snap, display: snap.display)
             keepUnansweredWindows(snap, seen: &seen, entries: &entries)
-            keepLimboGhosts(space: snap.space, display: display.id, seen: &seen, entries: &entries)
+            keepLimboGhosts(space: snap.space, display: snap.display, seen: &seen, entries: &entries)
             if snap.unresolved.isEmpty && snap.unresponsivePids.isEmpty { unresolvedRetries = 0 } else { retryUnresolved() }
             if let f = snap.focused { trackedFocusedRef = f }
             let focused = snap.focused.flatMap { idByRef[$0] }
             do {
-                let plan = try engine.reconcile(display: display.id, space: snap.space, usable: snap.usable,
+                let plan = try engine.reconcile(display: snap.display, space: snap.space, usable: snap.usable,
                                                 focused: focused, windows: entries)
                 apply(plan)
             } catch {
@@ -47,6 +46,7 @@ extension Coordinator {
             }
         }
         startPendingPin()
+        updateFocusedMirror()
     }
 
     /// The engine entries for the windows discovery saw, plus the ids covered. Decides each window's
@@ -63,7 +63,7 @@ extension Coordinator {
             // pulled into this Space when the engine already holds it elsewhere.
             if w.membership == .inferred, let owner = engine.space(of: id), owner != snap.space { continue }
             idsByPid[w.ref.pid, default: []].insert(id)
-            restoreSavedStateIfNeeded(id: id, ref: w.ref, platform: w.state, frame: w.frame)
+            restoreSavedStateIfNeeded(id: id, ref: w.ref, platform: w.state)
             var state = Self.tileState(w.state)
             if state == .tiled, fights.isUncooperative(id) { state = .floating }
             if state == .tiled, floatsAsSmall(id: id, frame: w.frame) { state = .floating }
@@ -74,7 +74,11 @@ extension Coordinator {
             considerPin(ref: w.ref, state: state, platform: w.state, display: display)
             let oldState = lastStates[id]
             lastStates[id] = state
-            noteWindowStateChanged(id: id, oldState: oldState, newState: state, frame: w.frame)
+            floatReasons[id] = state == .floating ? floatReason(id: id, platform: w.state, ruleFloat: ruleFloat.contains(w.ref.pid)) : nil
+            if oldState == .fullscreen, state == .tiled {
+                fullscreenExitedAt[id] = deps.clock.now()
+                schedule(after: Self.fullscreenExitGrace) { [weak self] in self?.reconcileNow() }
+            }
             seen.insert(id)
             entries.append(Engine.WindowEntry(id: id, state: engineState(id: id, state: state, platform: w.state),
                                               frame: Self.sanitized(w.frame), minSize: w.minSize ?? .zero))

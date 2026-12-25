@@ -31,6 +31,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     let discovery: WindowDiscovery
     let executor: GeometryExecutor
     let mover: SpaceMover
+    let desktopMover: DesktopMover
     let transitions = SpaceTransitionGuard(settle: 0.25)
     private var events: PlatformEvents?
     var currentConfig: Config { configStore.current }
@@ -80,6 +81,13 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     var fights = FightTracker()
     /// Small-window float decision per window id, made once from the first-seen size (sticky).
     var floatDecided: [UInt64: Bool] = [:]
+    /// Why each floating window floats, as of the last reconcile (Coordinator+Float.swift).
+    var floatReasons: [UInt64: FloatReason] = [:]
+    var fullscreenExitedAt: [UInt64: TimeInterval] = [:]
+    /// Leaving fullscreen animates for about this long; its resizes are not fights.
+    static let fullscreenExitGrace: TimeInterval = 1.5
+    /// How far short of its tile a window at the tile's origin may stay (size increments, max size).
+    static let sizeSlack: CGFloat = 40
     /// `rules.float_title` decision per window id (Coordinator+Float.swift), sticky.
     var titleFloatDecided: [UInt64: Bool] = [:]
     /// Toggle floating ↔ tiling (Coordinator+Toggle.swift): per-window explicit choice
@@ -95,22 +103,38 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     /// rules.desktop (Coordinator+Pin.swift)
     var pins = PinTracker()
 
-    /// Lock-protected mirror of `userPaused || stageManagerPaused`, so `isPaused` never waits for
-    /// the coordinator queue (which may be busy with slow AX work) and is safe from any thread.
+    var paused: Bool { userPaused || stageManagerPaused }
+
+    /// Lock-protected mirrors, so `isPaused`, `pauseReason` and `focusedWindow` never wait for the
+    /// coordinator queue (which may be busy with slow AX work) and are safe from any thread.
     private let mirrorLock = NSLock()
-    private var pausedMirror = false
+    private var pausedMirror: PauseReason?
+    private var focusedMirror: FocusedWindowStatus?
     private var spaceKeysRunningMirror = false
     func updatePausedMirror() {
-        mirrorLock.lock(); pausedMirror = userPaused || stageManagerPaused; mirrorLock.unlock()
+        let reason: PauseReason? = userPaused ? .user : stageManagerPaused ? .stageManager : nil
+        mirrorLock.lock(); pausedMirror = reason; mirrorLock.unlock()
     }
     func updateSpaceKeysRunningMirror(_ running: Bool) {
         mirrorLock.lock(); spaceKeysRunningMirror = running; mirrorLock.unlock()
     }
+    /// The tracked focused window, if it is tiled or floating. On `queue`.
+    func updateFocusedMirror() {
+        var status: FocusedWindowStatus?
+        if let ref = trackedFocusedRef, let id = idByRef[ref], let state = lastStates[id],
+           state == .tiled || state == .floating {
+            status = FocusedWindowStatus(app: appDisplayName(for: ref),
+                                         floating: state == .floating ? floatReasons[id] : nil)
+        }
+        mirrorLock.lock(); focusedMirror = status; mirrorLock.unlock()
+    }
 
-    public var isPaused: Bool { mirrorLock.lock(); defer { mirrorLock.unlock() }; return pausedMirror }
-    public var pauseReason: PauseReason? { nil }
-    public var focusedWindow: FocusedWindowStatus? { nil }
-    public func forgetSavedWindowStates() {}
+    public var isPaused: Bool { pauseReason != nil }
+    public var pauseReason: PauseReason? { mirrorLock.lock(); defer { mirrorLock.unlock() }; return pausedMirror }
+    public var focusedWindow: FocusedWindowStatus? { mirrorLock.lock(); defer { mirrorLock.unlock() }; return focusedMirror }
+    public func forgetSavedWindowStates() {
+        queue.async { [self] in appStateStore.forgetWindowStates() }
+    }
     public var isSpaceKeyObserverRunning: Bool { mirrorLock.lock(); defer { mirrorLock.unlock() }; return spaceKeysRunningMirror }
     public var osdPopup: Bool { configStore.current.osdPopup }
     public var keyBindings: KeyBindings { configStore.current.keys }
@@ -127,7 +151,10 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         self.executor = GeometryExecutor(ax: deps.ax, clock: deps.clock)
         self.mover = SpaceMover(ax: deps.ax, spaces: deps.spaces, displays: deps.displays,
                                 poster: deps.poster, clock: deps.clock, transitions: transitions,
-                                windowServer: deps.windowServer, nativeShortcuts: deps.nativeShortcuts)
+                                windowServer: deps.windowServer, nativeShortcuts: deps.nativeShortcuts,
+                                carrier: deps.carrier)
+        self.desktopMover = DesktopMover(spaces: deps.spaces, displays: deps.displays,
+                                         reorderer: deps.reorderer, clock: deps.clock)
         executor.delegate = self
     }
 
@@ -163,6 +190,10 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             running = false
             reconcileGeneration += 1 // invalidates scheduled reconciles
         }
+        // Quitting mid-throw would leave the synthetic mouse button down.
+        let moverIdle = DispatchSemaphore(value: 0)
+        moverQueue.async { moverIdle.signal() }
+        _ = moverIdle.wait(timeout: .now() + 2)
     }
 
     public func setPaused(_ paused: Bool, reason: String?) {
@@ -202,7 +233,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
                 notePinFresh(pid: pid, window: window)
                 scheduleReconcile(after: tuning.debounce)
             case .focused:
-                if let window { trackedFocusedRef = window }
+                if let window { trackedFocusedRef = window; updateFocusedMirror() }
                 scheduleReconcile(after: tuning.debounce)
             case .destroyed:
                 if let window {
@@ -221,6 +252,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             idByRef = idByRef.filter { $0.key.pid != pid }
             pins.forget(pid: pid)
             executor.forget(pid: pid)
+            deps.ax.forget(pid: pid)
             scheduleReconcile(after: tuning.debounce)
         case .activeSpaceChanged:
             transitions.noteTransition(at: deps.clock.now())
@@ -250,38 +282,41 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     private func noteWindowGeometryChanged(_ window: HyprPlatform.WindowRef) {
         if dragging { dragTouched.insert(window); return } // the user is moving it; settle on mouse-up
         let writeEpoch = executor.echo.writeEpoch(window)
-        if let frame = try? deps.ax.frame(of: window),
+        let frame = try? deps.ax.frame(of: window)
+        if let frame,
            executor.echo.isEcho(window, observedFrame: frame, now: deps.clock.now())
             || executor.echo.writeEpoch(window) != writeEpoch {
             return // our own write (or overlapped one while reading the frame)
         }
         if let id = idByRef[window], lastStates[id] == .floating || floatOverride[id] == true {
-            if let frame = try? deps.ax.frame(of: window), frame.width > 0, frame.height > 0 {
+            if let frame, frame.width > 0, frame.height > 0 {
                 firstSeenFrame[id] = frame
-                saveAppState(for: window, .floating, frame: frame)
+                if floatOverride[id] == true { saveAppState(for: window, .floating, frame: frame) }
             }
             return
         }
+        // Paused: nothing moves. A throw or pin moves windows itself and reconciles when done.
+        guard !paused, !throwInFlight else { return }
         if let end = lastDragEnd, deps.clock.now() - end <= tuning.dragGrace {
             // Late notification from the user's drag: adopt a resize, else snap back; no fight.
             adoptUserResizes([window])
-        } else {
+        } else if let id = idByRef[window], lastStates[id] == .tiled, let target = lastTargets[id], let frame {
+            guard strays(frame, from: target) else { return } // rewriting it would loop
             noteFight(window)
         }
         scheduleReconcile(after: tuning.debounce)
     }
 
+    /// False for a window at its tile's origin that is at most `sizeSlack` short of it.
+    private func strays(_ frame: CGRect, from target: CGRect) -> Bool {
+        let t = Self.resizeTolerance
+        return abs(frame.minX - target.minX) > t || abs(frame.minY - target.minY) > t
+            || frame.width - target.width > t || frame.height - target.height > t
+            || target.width - frame.width > Self.sizeSlack || target.height - frame.height > Self.sizeSlack
+    }
+
     /// Drops every trace of a window that is known to be destroyed (C4, C7).
     private func purge(_ ref: HyprPlatform.WindowRef) {
-        if let id = idByRef[ref], let bundle = bundleID(for: ref) {
-            let lastState = lastStates[id]
-            let existing = appStateStore.savedState(for: bundle)
-            let currentFrame = existing?.frame ?? firstSeenFrame[id] ?? lastTargets[id]
-            if let f = currentFrame, f.width > 0, f.height > 0 {
-                let st: SavedAppState.State = (lastState == .floating || floatOverride[id] == true) ? .floating : (lastState == .fullscreen ? .fullscreen : .tiled)
-                appStateStore.save(bundleID: bundle, state: SavedAppState(state: st, frame: f))
-            }
-        }
         executor.forget(ref)
         guard let id = idByRef.removeValue(forKey: ref) else { return }
         idsByPid[ref.pid]?.remove(id)
@@ -289,23 +324,35 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     }
 
     func forgetEngineWindow(_ id: UInt64) {
+        if let ref = identity.ref(forEngineID: id) {
+            idByRef[ref] = nil
+            idsByPid[ref.pid]?.remove(id)
+        }
         engine.forget(window: id)
         identity.forget(engineID: id)
         forgetToggleState(id)
         stateRestored.remove(id)
         fights.forget(id)
         titleFloatDecided[id] = nil
+        floatDecided[id] = nil
+        floatReasons[id] = nil
+        fullscreenExitedAt[id] = nil
         lastTargets[id] = nil
         lastStates[id] = nil
         limboSince[id] = nil
     }
 
-    private func noteFight(_ window: HyprPlatform.WindowRef) {
-        guard let id = idByRef[window], lastTargets[id] != nil else { return } // never tiled by us: not a fight
+    /// Counts a tiled window moving away from its tile; false when this one doesn't count.
+    @discardableResult
+    private func noteFight(_ window: HyprPlatform.WindowRef) -> Bool {
+        guard !paused, !throwInFlight, let id = idByRef[window], lastStates[id] == .tiled, lastTargets[id] != nil,
+              deps.clock.now() - (fullscreenExitedAt[id] ?? -.infinity) > Self.fullscreenExitGrace,
+              (try? deps.ax.bool(.fullscreen, of: window)) != true else { return false }
         if fights.note(id, now: deps.clock.now(), limit: tuning.fightLimit, window: tuning.fightWindow) {
             logger.notice("window \(window.description) keeps resizing itself; floating it")
             EventLog.shared.emit("floated", ["window": Int(window.windowID), "reason": "fights"])
         }
+        return true
     }
 
     /// Hotkey actions and hover focus act only while tiling is live and nothing is mid-flight.
@@ -345,18 +392,18 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
                 // it would loop write → read-back → report forever.
                 guard (try? engine.reportMinSizeChanged(window: id, size: size)) == true else { return }
                 // C6: only re-plan a visible Space; others pick the minimum up on their next reconcile.
-                if let space = engine.space(of: id), activeSpaces.contains(space),
+                if !paused, let space = engine.space(of: id), activeSpaces.contains(space),
                    let plan = try? engine.relayout(space: space) {
                     apply(plan)
                 }
             case let .windowGone(ref):
                 purge(ref) // C7
                 scheduleReconcile(after: tuning.debounce)
-            case let .mismatch(ref, _, _):
+            case let .mismatch(ref, target, actual):
                 // The app put itself somewhere else (snapped back, clamped). Count it as a fight
                 // and re-plan; after `fightLimit` the window floats, which ends the loop.
-                guard let id = idByRef[ref], !fights.isUncooperative(id) else { return }
-                noteFight(ref)
+                guard let id = idByRef[ref], !fights.isUncooperative(id), strays(actual, from: target),
+                      noteFight(ref) else { return }
                 scheduleReconcile(after: tuning.debounce)
             case .landed, .failed:
                 break

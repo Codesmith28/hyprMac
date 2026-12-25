@@ -81,27 +81,32 @@ extension Coordinator {
             guard displays.count > 1, let current = deps.displays.display(for: frame),
                   let at = displays.firstIndex(where: { $0.id == current.id }) else { return }
             let target = displays[(at + (next ? 1 : displays.count - 1)) % displays.count]
-            activity += 1
-            var landed: CGRect?
-            if state == .tiled, let space = engineSpace(of: target),
-               let moved = try? engine.moveToSpace(window: id, target: space) {
-                apply(moved.target)
-                apply(moved.source)
-                landed = lastTargets[id]
-            } else {
-                // Floating, or a display the engine hasn't seen yet: place the window and let the reconcile adopt it.
-                var size = frame.size
-                size.width = min(size.width, target.visibleFrame.width); size.height = min(size.height, target.visibleFrame.height)
-                let f = CGRect(x: target.visibleFrame.midX - size.width / 2, y: target.visibleFrame.midY - size.height / 2,
-                               width: size.width, height: size.height)
-                if state == .floating { firstSeenFrame[id] = f }
-                executor.place(window, frame: f)
-                landed = f
-                scheduleReconcile(after: 0.05)
-            }
-            if let landed { deps.poster.post(.warpCursor(CGPoint(x: landed.midX, y: landed.midY))) }
+            send(window, id: id, state: state, frame: frame, to: target)
             EventLog.shared.emit("move_display", ["window": Int(window.windowID), "display": Int(target.id), "next": next])
         }
+    }
+
+    /// Puts a tiled or floating window on `target` and warps the cursor to it. On `queue`.
+    func send(_ window: HyprPlatform.WindowRef, id: UInt64, state: Engine.TileState, frame: CGRect, to target: DisplayInfo) {
+        activity += 1
+        var landed: CGRect?
+        if state == .tiled, let space = engineSpace(of: target),
+           let moved = try? engine.moveToSpace(window: id, target: space) {
+            apply(moved.target)
+            apply(moved.source)
+            landed = lastTargets[id]
+        } else {
+            // Floating, or a display the engine hasn't seen yet: place the window and let the reconcile adopt it.
+            var size = frame.size
+            size.width = min(size.width, target.visibleFrame.width); size.height = min(size.height, target.visibleFrame.height)
+            let f = CGRect(x: target.visibleFrame.midX - size.width / 2, y: target.visibleFrame.midY - size.height / 2,
+                           width: size.width, height: size.height)
+            if state == .floating { firstSeenFrame[id] = f }
+            executor.place(window, frame: f)
+            landed = f
+            scheduleReconcile(after: 0.05)
+        }
+        if let landed { deps.poster.post(.warpCursor(CGPoint(x: landed.midX, y: landed.midY))) }
     }
 
     // MARK: helpers (on `queue`)
@@ -114,7 +119,7 @@ extension Coordinator {
 
     /// The engine's id for `display`'s active Space (mirrors the synthetic ids of `reconcileNow` when
     /// "Displays have separate Spaces" is off and every display reports the same Space).
-    private func engineSpace(of display: DisplayInfo) -> UInt64? {
+    func engineSpace(of display: DisplayInfo) -> UInt64? {
         let all = deps.displays.displays()
         let native = deps.spaces.activeSpace(display: display.id)
         let shared = all.filter { deps.spaces.activeSpace(display: $0.id) == native }.count > 1

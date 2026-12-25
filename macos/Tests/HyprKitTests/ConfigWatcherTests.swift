@@ -40,8 +40,35 @@ private func atomicSave(_ text: String, to file: URL) throws {
     let file = dir.appendingPathComponent("init.lua")
     try "config = {}".write(to: file, atomically: true, encoding: .utf8)
     let n = Counter(); let w = makeWatcher(file, n); w.start(); defer { w.stop() }
+    quiet(0.3) // let the check queued by start() pass, so only a real event can see the write
     try "config = { gaps = { inner = 4 } }".write(to: file, atomically: false, encoding: .utf8)
     #expect(waitUntil { n.count == 1 })
+}
+
+@Test func watcherFollowsASymlinkAndItsReplacements() throws {
+    let dir = tempDir(), dotfiles = tempDir()
+    defer { try? FileManager.default.removeItem(at: dir); try? FileManager.default.removeItem(at: dotfiles) }
+    let target = dotfiles.appendingPathComponent("init.lua")
+    let other = dotfiles.appendingPathComponent("other.lua")
+    let link = dir.appendingPathComponent("init.lua")
+    try "config = {}".write(to: target, atomically: true, encoding: .utf8)
+    try "config = { gaps = { inner = 9 } }".write(to: other, atomically: true, encoding: .utf8)
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+    let n = Counter(); let w = makeWatcher(link, n); w.start(); defer { w.stop() }
+    quiet(0.3)
+
+    try "config = { gaps = { inner = 1 } }".write(to: target, atomically: false, encoding: .utf8) // in place
+    #expect(waitUntil { n.count == 1 })
+    quiet(0.15)
+    try atomicSave("config = { gaps = { inner = 2 } }", to: target) // target replaced
+    #expect(waitUntil { n.count == 2 })
+    quiet(0.15)
+    try FileManager.default.removeItem(at: link) // link re-pointed
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: other)
+    #expect(waitUntil { n.count == 3 })
+    quiet(0.15)
+    try "config = { gaps = { inner = 3 } }".write(to: other, atomically: false, encoding: .utf8)
+    #expect(waitUntil { n.count == 4 })
 }
 
 @Test func watcherSurvivesRepeatedAtomicSaves() throws {

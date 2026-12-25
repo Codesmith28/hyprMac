@@ -59,13 +59,10 @@ private func lua(_ body: String) -> String { "config = { \(body) }\n" }
     @Test func policyFloatsOnTitleOnly() {
         var c = Config.defaults
         c.rules = AppRules(floatTitle: ["^Preferences"])
-        let big = CGSize(width: 900, height: 700)
-        #expect(FloatPolicy.shouldFloat(firstSeenSize: big, config: c, title: "preferences – App"))
-        #expect(!FloatPolicy.shouldFloat(firstSeenSize: big, config: c, title: "Document"))
-        #expect(!FloatPolicy.shouldFloat(firstSeenSize: big, config: c, title: nil))
-        #expect(!FloatPolicy.shouldFloat(firstSeenSize: big, config: c, title: ""))
-        #expect(!FloatPolicy.shouldFloat(firstSeenSize: big, config: c, override: .tiled, title: "Preferences"))
-        #expect(FloatPolicy.shouldFloat(firstSeenSize: CGSize(width: 100, height: 100), config: c, title: "Doc")) // small rule intact
+        #expect(FloatPolicy.matchesFloatTitle("preferences – App", config: c))
+        #expect(!FloatPolicy.matchesFloatTitle("Document", config: c))
+        #expect(!FloatPolicy.matchesFloatTitle(nil, config: c))
+        #expect(!FloatPolicy.matchesFloatTitle("", config: c))
     }
 
     @Test func floatTitleFloatsAtFirstSight() {
