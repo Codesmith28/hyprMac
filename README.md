@@ -13,6 +13,14 @@ Windows tile as you open them. hyprMac works with the Desktops you already have 
 
 ![hyprMac tiling new windows across native Spaces](demo/demo.gif)
 
+**⌥Tab** shows every Desktop and its windows, minimized and hidden ones too. Let go of ⌥ to switch, or tap quickly for the previous window. [More](docs/USAGE.md#window-switcher)
+
+![The hyprMac window switcher with seven Desktops](demo/window-switcher.jpg)
+
+**⌥⇧/** shows your keyboard shortcuts, including any you changed in `init.lua`.
+
+![The hyprMac keyboard shortcuts cheatsheet](demo/hyprMac_tutorial.gif)
+
 ## Install
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh
@@ -59,20 +67,9 @@ It lives in `~/.local/bin`. If that isn't on your `PATH`, the installer tells yo
 | ⌥⇧⌘F | Toggle fullscreen. The window returns to its tile. |
 | ⌥⇧C | Center the window |
 | ⌥⇧R | Flip the split (side by side or stacked) |
-| ⌥⇧/ | Show the shortcut cheatsheet |
-
-Press ⌥⇧/ (or **Keyboard Shortcuts…** in the menu) to see yours, including any you changed in `init.lua`.
-
-![hyprMac shortcut cheatsheet tutorial](demo/hyprMac_tutorial.gif)
+| ⌥⇧/ | Show the shortcut cheatsheet (also in the menu, under **Keyboard Shortcuts…**) |
 
 You can also drag a tile's edge to resize it, or drag a window by its titlebar onto another tile to swap them. All shortcuts, the menu and troubleshooting are in [docs/USAGE.md](docs/USAGE.md).
-
-## Window switcher
-Hold ⌥ and press Tab to see every Desktop and its windows, minimized and hidden ones too. Let go to switch. A quick tap goes back to the previous window.
-
-![The hyprMac window switcher with seven Desktops](demo/window-switcher.jpg)
-
-You can also jump with a Desktop's letter, a window's number, the arrow keys or the mouse. See [usage](docs/USAGE.md#window-switcher).
 
 ## What it does
 - A new window splits the focused tile along its longer side.
