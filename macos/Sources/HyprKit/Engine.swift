@@ -203,6 +203,11 @@ public final class Engine {
         hm_engine_forget_window(handle, window)
         reportedMinSizes[window] = nil
     }
+    /// Forgets every discovered minimum size (Retile All). No plan: relayout afterwards.
+    public func resetMinSizes() {
+        hm_engine_reset_min_sizes(handle)
+        reportedMinSizes.removeAll()
+    }
     public func space(of window: UInt64) -> UInt64? {
         let s = hm_engine_space_of(handle, window); return s == 0 ? nil : s
     }

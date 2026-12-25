@@ -210,6 +210,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         queue.async { [self] in
             engine.clearZoom() // a retile starts from the plain tree layout
             fights.reset()
+            engine.resetMinSizes()
             scheduleReconcile(after: 0)
         }
     }

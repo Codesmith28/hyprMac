@@ -324,6 +324,17 @@ private final class RebuildingReorderer: DesktopReordering {
         #expect(h.desk.forgottenPids == [100])
     }
 
+    @Test func retileAllForgetsLearnedMinimumSizes() {
+        let h = Harness(); h.start()
+        let a = h.open(1)
+        var q = FakeWindowQuirks(); q.minSize = CGSize(width: 900, height: 0)
+        let b = h.open(2, quirks: q)
+        #expect(h.frame(b)?.width == 900)
+        h.desk.updateQuirks(b) { $0.minSize = nil }
+        h.c.retileAll(); h.settle()
+        #expect(h.frame(a) == leftHalf && h.frame(b) == rightHalf)
+    }
+
     @Test func versionAndDoctorFlagsParse() {
         let o = AppOptions(arguments: ["hyprMac", "--version", "--doctor"])
         #expect(o.showVersion && o.doctor)
