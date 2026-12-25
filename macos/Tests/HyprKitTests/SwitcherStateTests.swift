@@ -85,6 +85,22 @@ private func after(_ s: SwitcherState, _ commands: SwitcherCommand...) -> Switch
         #expect(after(s, .desktop(3), .move(.left)) == .window(ref(4)))
     }
 
+    /// Going to a Desktop never picks a stowed window; Tab, its number and down / up do.
+    @Test func stowedWindowsAreReachedOnPurpose() {
+        let shelved = SwitcherSnapshot.Window(ref: ref(4), app: "A", title: "4", frame: CGRect(x: 0, y: 1, width: 0.25, height: 0.2),
+                                              stowed: .minimized)
+        let s = state([[shelved], [win(1, 0, 0, 0.5, 1), win(2, 0.5, 0, 0.5, 1),
+                                   SwitcherSnapshot.Window(ref: ref(3), app: "A", title: "3", frame: shelved.frame, stowed: .hidden)]],
+                      recent: [1, 2, 3, 4], focused: 1, current: 2)
+        #expect(after(s, .desktop(1)) == .desktop(1))
+        #expect(after(s, .desktop(1), .window(1)) == .window(ref(4)))
+        #expect(after(s, .cycle(-1)) == .window(ref(4)))
+        #expect(after(s, .move(.down)) == .window(ref(3)))
+        #expect(after(s, .move(.down), .move(.up)) == .window(ref(1)))
+        #expect(after(s, .move(.right)) == .window(ref(2)))
+        #expect(after(s, .move(.right), .move(.right)) == .desktop(1))
+    }
+
     @Test(arguments: [7, 8])
     func upAndDownChangeRows(_ count: Int) {
         let s = state((1...count).map { [win(CGWindowID($0))] }, focused: 1)

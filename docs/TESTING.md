@@ -177,3 +177,5 @@ Only a real Mac can check these. Run `make test` and `make test-e2e E2E_ARGS="--
 8. With a password field focused (Secure Input), open the switcher: no key gets stuck.
 9. An older config that uses `alt+tab` still loads, with no switcher.
 10. No Screen Recording or Input Monitoring prompt appears.
+11. Minimize a window and hide an app (⌘H): both are dimmed at the bottom of their card. Pick each, also from another Desktop: it comes back.
+12. Desktops with 0, 1 and 5 windows: the cards get wider, are equally high, and nothing is cut off.

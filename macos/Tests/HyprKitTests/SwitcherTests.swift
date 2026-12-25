@@ -27,19 +27,22 @@ import Testing
         #expect(frame.isApproximately(rect(724 / 1440, 12 / 875, 704 / 1440, 851 / 875), tolerance: 0.001))
     }
 
-    @Test func leavesOutMinimizedHiddenAndBackgroundTabs() throws {
+    @Test func listsStowedWindowsLastAndOneOfTwoTabs() throws {
         let h = Harness(); h.start()
         let a = h.open(1), b = h.open(2)
         h.desk.setMinimized(b, true)
         h.desk.addApp(pid: 200, bundleID: "com.example.hidden")
-        h.open(3, pid: 200, focus: false)
+        let c = h.open(3, pid: 200, focus: false)
         h.desk.setAppHidden(pid: 200, true)
         // Two tabs of one window on a Desktop that isn't showing.
         let tab = h.open(4, space: h.s2, focus: false)
         let last = h.open(5, space: h.s2, focus: false)
         h.settle()
         let s = try snapshot(h)
-        #expect(s.desktops[0].windows.map(\.ref) == [a])
+        #expect(s.desktops[0].windows.map(\.ref) == [a, b, c])
+        #expect(s.desktops[0].windows.map(\.stowed) == [nil, .minimized, .hidden])
+        #expect(s.desktops[0].windows.map { $0.frame.minY >= 1 } == [false, true, true])
+        #expect(s.recent.first == a && s.recent.suffix(2) == [b, c])
         #expect(s.desktops[1].windows.count == 1)
         #expect([tab, last].contains(s.desktops[1].windows[0].ref))
     }
@@ -69,6 +72,20 @@ import Testing
         h.c.focus(.window(a)); h.settle()
         #expect(h.desk.activeSpaceRaw(display: 1) == h.s1)
         #expect(focused(h) == a)
+    }
+
+    /// macOS names no Space for a minimized window; its tile's Desktop is remembered.
+    @Test func bringsBackAMinimizedWindowOnItsDesktop() throws {
+        let h = Harness(); h.start()
+        h.open(1)
+        let b = h.open(2)
+        h.desk.setMinimized(b, true); h.settle()
+        h.c.focus(.desktop(h.s2)); h.settle()
+        #expect(try snapshot(h).desktops.map { $0.windows.contains { $0.ref == b } } == [true, false, false])
+        h.c.focus(.window(b)); h.settle()
+        #expect(h.desk.activeSpaceRaw(display: 1) == h.s1)
+        #expect((try? h.desk.ax.bool(.minimized, of: b)) == false)
+        #expect(focused(h) == b)
     }
 
     @Test func showsAnEmptyDesktop() {

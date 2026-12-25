@@ -4,15 +4,21 @@ import HyprPlatform
 
 /// What the window switcher (⌥Tab) shows. Taken once when it opens, so nothing moves while the user picks.
 public struct SwitcherSnapshot: Equatable, Sendable {
+    /// Why a window isn't showing on its Desktop. The raw value is shown to the user.
+    public enum Stowed: String, Sendable { case minimized, hidden }
+
     public struct Window: Equatable, Identifiable, Sendable {
         public var id: HyprPlatform.WindowRef { ref }
         public let ref: HyprPlatform.WindowRef
         public let app: String
         public let title: String
         /// Where it sits on its display, as fractions (0…1) of the usable area, top-left origin.
+        /// Stowed windows sit side by side on a shelf below it (y ≥ 1).
         public let frame: CGRect
-        public init(ref: HyprPlatform.WindowRef, app: String, title: String, frame: CGRect) {
-            self.ref = ref; self.app = app; self.title = title; self.frame = frame
+        /// Nil for a normal window; picking a stowed one brings it back.
+        public let stowed: Stowed?
+        public init(ref: HyprPlatform.WindowRef, app: String, title: String, frame: CGRect, stowed: Stowed? = nil) {
+            self.ref = ref; self.app = app; self.title = title; self.frame = frame; self.stowed = stowed
         }
     }
 
@@ -22,8 +28,11 @@ public struct SwitcherSnapshot: Equatable, Sendable {
         public let number: Int?
         /// Width / height of the display it is on.
         public let aspect: CGFloat
-        /// Tiled windows before floating ones, each left to right, then top to bottom: window N is `windows[N - 1]`.
+        /// Tiled windows, then floating, then stowed ones, each left to right, then top to bottom:
+        /// window N is `windows[N - 1]`.
         public let windows: [Window]
+        /// What going to this Desktop selects; nil when nothing shows there.
+        public var firstShowing: Window? { windows.first { $0.stowed == nil } }
         public init(id: SpaceID, number: Int?, aspect: CGFloat, windows: [Window]) {
             self.id = id; self.number = number; self.aspect = aspect; self.windows = windows
         }
@@ -33,7 +42,7 @@ public struct SwitcherSnapshot: Equatable, Sendable {
     public let display: DisplayID
     /// Every Desktop and fullscreen Space, in Mission Control order.
     public let desktops: [Desktop]
-    /// Every window in `desktops`, most recently focused first.
+    /// Every window in `desktops`, most recently focused first, stowed ones last.
     public let recent: [HyprPlatform.WindowRef]
     /// The Desktop showing on `display`.
     public let currentDesktop: SpaceID?
@@ -166,7 +175,7 @@ public struct SwitcherState: Equatable, Sendable {
     }
 
     private mutating func enter(_ desktop: SwitcherSnapshot.Desktop) {
-        select(desktop.windows.first.map { .window($0.ref) } ?? .desktop(desktop.id))
+        select(desktop.firstShowing.map { .window($0.ref) } ?? .desktop(desktop.id))
     }
 
     /// Through the windows, most recent first; through the Desktops when no window is open.
@@ -209,10 +218,11 @@ public struct SwitcherState: Equatable, Sendable {
         if let wrapped = forward ? byHeight.first : byHeight.last { select(.window(wrapped.ref)) }
     }
 
-    /// The closest window in `direction`; up and down prefer one that shares a column.
+    /// The closest window in `direction`; up and down prefer one that shares a column, and reach the shelf.
     private static func neighbour(of window: SwitcherSnapshot.Window, in windows: [SwitcherSnapshot.Window],
                                   _ direction: Direction) -> SwitcherSnapshot.Window? {
         let a = window.frame
+        let isSideways = direction == .left || direction == .right
         func score(_ b: CGRect) -> CGFloat? {
             let dx = b.midX - a.midX, dy = b.midY - a.midY
             let along: CGFloat = switch direction {
@@ -222,11 +232,11 @@ public struct SwitcherState: Equatable, Sendable {
             case .down: dy
             }
             guard along > 0.05 else { return nil }
-            if direction == .left || direction == .right { return along + abs(dy) * 0.8 }
+            if isSideways { return along + abs(dy) * 0.8 }
             let sharesColumn = min(a.maxX, b.maxX) - max(a.minX, b.minX) > 0.01
             return along * 2 + abs(dx) + (sharesColumn ? 0 : 1)
         }
-        return windows.filter { $0.ref != window.ref }
+        return windows.filter { $0.ref != window.ref && (!isSideways || ($0.stowed == nil) == (window.stowed == nil)) }
             .compactMap { w in score(w.frame).map { (w, $0) } }
             .min { $0.1 < $1.1 }?.0
     }
@@ -237,6 +247,7 @@ public struct SwitcherState: Equatable, Sendable {
         func score(_ r: CGRect) -> CGFloat {
             (direction == .right ? r.minX : 1 - r.maxX) * 2 + abs(r.midY - window.frame.midY)
         }
-        return desktop.windows.min { score($0.frame) < score($1.frame) }
+        return desktop.windows.filter { ($0.stowed == nil) == (window.stowed == nil) }
+            .min { score($0.frame) < score($1.frame) }
     }
 }

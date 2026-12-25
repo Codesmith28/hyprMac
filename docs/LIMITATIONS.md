@@ -50,7 +50,8 @@ With the fallback, the window moves with the "drag" and stays focused on the new
 ⌃⌥⇧N uses a private SkyLight operation (`SLSBridgedMoveManagedSpaceToDisplayIndexOperation`), on macOS 27 or later only. It works with SIP on and may break in a macOS update. hyprMac reads the order back and says so if it didn't change. Only the current Desktop moves, only within its own display, and not while a fullscreen Space is showing.
 
 ## Window switcher
-- Minimized and hidden windows aren't listed.
+- Picking a hidden window shows all windows of its app, because macOS hides whole apps.
+- macOS doesn't say which Desktop a minimized window belongs to. If hyprMac never tiled it, it is listed on the Desktop now showing.
 - Going to another Desktop presses macOS's "Switch to Desktop N" shortcut, so it must be enabled. Desktops above 9 have no such shortcut: activating an app there is left to macOS's own switch, and an empty Desktop above 9 can't be picked.
 - Windows on Desktops hyprMac hasn't shown since it started are listed by app name only, with no title.
 - Miniatures are drawn from window positions and app icons, not live previews, so it needs only Accessibility, not Screen Recording.
