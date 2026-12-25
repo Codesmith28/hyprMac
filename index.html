@@ -87,7 +87,7 @@
             </p>
 
             <p class="hero-desc">
-              Windows tile as you open them along their longer side. hyprMac works with the Desktops you already have in Mission Control. It doesn't replace them with virtual workspaces, and it doesn't need System Integrity Protection turned off. The layout engine is C++20 behind a C API, the macOS layer is Swift, and the config is sandboxed Lua.
+              Open a window and it splits the longer side of the tile you're in. hyprMac uses the Desktops you already have in Mission Control, so there are no virtual workspaces, and System Integrity Protection stays on. You configure it in Lua.
             </p>
 
             <!-- Quickstart Install Card with 1-Click Copy -->
@@ -101,9 +101,13 @@
                 <code class="cmd-text" id="install-cmd"><span class="sh-cmd">curl</span> <span class="sh-arg">-fsSL</span> <span class="sh-arg">https://raw.githubusercontent.com/Codesmith28/hyprMac/main/<wbr>install.sh</span> <span class="pipe"><span class="syn-punct">|</span> <span class="sh-cmd">sh</span></span></code>
               </div>
             </div>
-            <div class="install-note">
-              Installs the latest release to <code>~/Applications</code>, starts it at login and adds a <code>hyprmac</code> command. Then turn hyprMac on in Privacy &amp; Security ▸ Accessibility. Every change is recorded and can be undone with <code>hyprmac --uninstall</code>. Preview it with <code>DRY_RUN=1</code>. Building from source: <code>git clone</code> the repo, then <code>make install</code>.
-            </div>
+            <ul class="item-list">
+              <li>Installs to <code>~/Applications</code>, starts at login and adds a <code>hyprmac</code> command.</li>
+              <li>Afterwards, turn hyprMac on in Privacy &amp; Security ▸ Accessibility.</li>
+              <li>To see what it would change first, end the command with <code>| DRY_RUN=1 sh</code>.</li>
+              <li>To undo everything, run <code>hyprmac --uninstall</code>.</li>
+              <li>To build it yourself, clone the repo and run <code>make install</code>.</li>
+            </ul>
           </div>
 
           <!-- Right Column: End-to-End macOS Desktop Preview -->
@@ -125,16 +129,18 @@
     <section id="features" class="features-section">
       <div class="container">
         <div class="section-label">INTERACTIONS</div>
-        <h2 class="section-title">Core Architecture &amp; Desktop Visualizations</h2>
+        <h2 class="section-title">What It Does</h2>
 
         <!-- Feature 1: Move Focus (Desc Left, Anim Right) -->
         <div class="feature-row">
           <div class="feature-text-col">
             <div class="feature-tag">01 / NAVIGATION</div>
             <h3 class="feature-heading">Move Focus</h3>
-            <p class="feature-desc">
-              Focus walks cleanly between neighboring tiles in the BSP tree using directional vim keys (H/J/K/L) or arrow keys. At the edge of a display it continues to the neighboring one. A new window splits the focused tile along its longer side and takes the second half.
-            </p>
+            <p class="feature-desc">Go to the tile on the left, right, above or below.</p>
+            <ul class="item-list">
+              <li>At the edge of a display, focus moves on to the next one.</li>
+              <li>A new window splits the focused tile along its longer side.</li>
+            </ul>
             <div class="keycap-row">
               <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">H/J/K/L</kbd>
               <span class="key-hint">(or arrow keys ← ↓ ↑ →)</span>
@@ -150,9 +156,12 @@
           <div class="feature-text-col">
             <div class="feature-tag">02 / SPACES &amp; THROWING</div>
             <h3 class="feature-heading">Throw Window</h3>
-            <p class="feature-desc">
-              Send the focused window to Desktop N across native Spaces. Because macOS lacks a public API for inter-Space window dispatch, hyprMac asks the Dock to carry the window while macOS switches Desktops. It works without a titlebar, and SIP stays on. The Dock function is private, so a macOS update could break it.
-            </p>
+            <p class="feature-desc">Send the focused window to Desktop N and follow it there.</p>
+            <ul class="item-list">
+              <li>The Dock carries it while macOS switches Desktops.</li>
+              <li>Works for windows without a titlebar, with SIP on.</li>
+              <li>The Dock function is private, so a macOS update could break it.</li>
+            </ul>
             <div class="keycap-row">
               <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">1–9</kbd> <span class="key-action-hint">switch</span>
               <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd> <span class="key-action-hint">throw</span>
@@ -168,9 +177,7 @@
           <div class="feature-text-col">
             <div class="feature-tag">03 / MOVEMENT</div>
             <h3 class="feature-heading">Swap Windows</h3>
-            <p class="feature-desc">
-              Trade places with the neighboring tile. Windows swap cleanly without altering the rest of your BSP hierarchy. At the edge of a display, the window moves to the neighboring one.
-            </p>
+            <p class="feature-desc">Trade places with the neighboring tile. The rest of the layout stays as it was. At the edge of a display, the window moves to the next one.</p>
             <div class="keycap-row">
               <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">H/J/K/L</kbd>
               <span class="key-hint">(or arrow keys ← ↓ ↑ →)</span>
@@ -186,9 +193,7 @@
           <div class="feature-text-col">
             <div class="feature-tag">04 / WINDOW STATE</div>
             <h3 class="feature-heading">Float / Tile</h3>
-            <p class="feature-desc">
-              Pop the focused window out of the layout as a floating window, or pop it back into the BSP tree. Dialogs, sheets, Calculator, and non-resizable utility panels float automatically.
-            </p>
+            <p class="feature-desc">Take the focused window out of the layout, or put it back. Dialogs, sheets, Calculator and fixed-size panels float on their own.</p>
             <div class="keycap-row">
               <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">F</kbd>
               <span class="key-hint">or <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">C</kbd> to center</span>
@@ -204,9 +209,7 @@
           <div class="feature-text-col">
             <div class="feature-tag">05 / GEOMETRY &amp; SPLITS</div>
             <h3 class="feature-heading">Re-Split &amp; Flip</h3>
-            <p class="feature-desc">
-              Flip a split between horizontal (side-by-side) and vertical (stacked) instantly, or drop a window on a tile edge. The 6pt gaps between windows and around the screen are kept automatically.
-            </p>
+            <p class="feature-desc">Switch a split between side by side and stacked, or drop a window on the edge of a tile. The 6 pt gaps are kept for you.</p>
             <div class="keycap-row">
               <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">R</kbd>
               <span class="key-hint">or <kbd class="kbd k-shift">⇧</kbd> drop on an edge</span>
@@ -222,9 +225,12 @@
           <div class="feature-text-col">
             <div class="feature-tag">06 / DESKTOP ORDER</div>
             <h3 class="feature-heading">Move Desktop</h3>
-            <p class="feature-desc">
-              Move the current Desktop to position N, windows included. On Desktop 2 of 4, <kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">4</kbd> makes it the last one, and macOS renumbers them all. Needs macOS 27 or later.
-            </p>
+            <p class="feature-desc">Move the current Desktop, windows included, to position N.</p>
+            <ul class="item-list">
+              <li>On Desktop 2 of 4, <kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">4</kbd> makes it the last one.</li>
+              <li>macOS then renumbers them all.</li>
+              <li>Needs macOS 27 or later.</li>
+            </ul>
             <div class="keycap-row">
               <kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd>
             </div>
@@ -312,11 +318,9 @@
     <!-- Authentic Monospace Cheatsheet -->
     <section id="cheatsheet" class="cheatsheet-section">
       <div class="container">
-        <div class="section-label">HUD CHEATSHEET</div>
+        <div class="section-label">CHEATSHEET</div>
         <h2 class="section-title">Keyboard Shortcuts</h2>
-        <p class="section-intro">
-          Press <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">/</kbd> (or choose <strong>Keyboard Shortcuts…</strong> from the menu bar) inside hyprMac to display this cheatsheet HUD mapped to your <code>init.lua</code> bindings.
-        </p>
+        <p class="section-intro">Press <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">/</kbd> to see your shortcuts, including the ones you set in <code>init.lua</code>. It is also in the menu bar, under <strong>Keyboard Shortcuts…</strong></p>
 
         <video class="cheatsheet-video" src="cheatsheet.mp4" poster="cheatsheet.jpg" width="1080" height="1044" autoplay muted loop playsinline aria-label="The hyprMac shortcut cheatsheet"></video>
 
@@ -333,67 +337,67 @@
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">1–9</kbd></td>
                 <td>Switch to Desktop N</td>
-                <td>macOS Mission Control shortcut; hyprMac listens passively.</td>
+                <td>This is the macOS shortcut. hyprMac only listens.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd></td>
                 <td>Throw Window to Desktop N</td>
-                <td>The Dock carries the window, so apps without a titlebar work too. You follow it.</td>
+                <td>You follow the window. Works without a titlebar too.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-ctrl">⌃</kbd><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd></td>
                 <td>Move Desktop to Position N</td>
-                <td>Moves the current Desktop and its windows within its display. macOS 27 or later.</td>
+                <td>Stays on its display. macOS 27 or later.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">H/J/K/L</kbd></td>
                 <td>Focus Left / Down / Up / Right</td>
-                <td>Continues to the neighboring display. Arrow keys (← ↓ ↑ →) also supported.</td>
+                <td>Continues to the next display. Arrow keys work too.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">H/J/K/L</kbd></td>
                 <td>Move Tile Left / Down / Up / Right</td>
-                <td>Swaps positions in the binary space partitioning tree, then moves to the neighboring display. Arrow keys (← ↓ ↑ →) also supported.</td>
+                <td>Swaps with the neighbor, then moves to the next display. Arrow keys work too.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">F</kbd></td>
                 <td>Toggle Float / Tile</td>
-                <td>Floats a tiled window or tiles a floating window.</td>
+                <td>Takes the window out of the layout, or puts it back.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd k-cmd">⌘</kbd><kbd class="kbd">F</kbd></td>
                 <td>Toggle Fullscreen</td>
-                <td>Toggles native macOS fullscreen. The window goes back to its tile afterwards.</td>
+                <td>Native macOS fullscreen. The window returns to its tile.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">R</kbd></td>
                 <td>Flip Split</td>
-                <td>Flips focused split orientation between horizontal &amp; vertical.</td>
+                <td>Side by side or stacked.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">C</kbd></td>
                 <td>Center Window</td>
-                <td>Centers the window on current display.</td>
+                <td>On the current display.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">/</kbd></td>
-                <td>Open Cheatsheet HUD</td>
-                <td>On-screen tutorial showing all active hotkeys.</td>
+                <td>Open Cheatsheet</td>
+                <td>Shows every active shortcut.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd">Drag border</kbd></td>
                 <td>Resize Split</td>
-                <td>Drag tile edge by hand; split follows.</td>
+                <td>The split follows the edge you drag.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">drop window</kbd></td>
                 <td>Re-split Tile</td>
-                <td>Drop window onto the side of another tile to partition it.</td>
+                <td>Drop it on the side of a tile to split that tile.</td>
               </tr>
               <tr>
                 <td><kbd class="kbd">drop window</kbd></td>
                 <td>Swap Tiles</td>
-                <td>Drop a tiled window by its titlebar onto another tile to swap the two.</td>
+                <td>Drag by the titlebar onto another tile.</td>
               </tr>
             </tbody>
           </table>
@@ -406,9 +410,12 @@
       <div class="container">
         <div class="section-label">CONFIGURATION</div>
         <h2 class="section-title">~/.config/hyprmac/init.lua</h2>
-        <p class="section-intro">
-          Every key is optional; with no file you get defaults. Strict schema checking rejects unknown keys. Reloads automatically on save, from the menu, or with <code>hyprmac --reload</code> (same as <code>pkill -HUP -x hyprMac</code>). Check a file with <code>hyprmac --check-config [path]</code>.
-        </p>
+        <ul class="item-list">
+          <li>Every key is optional. With no file you get the defaults below.</li>
+          <li>Unknown keys are rejected.</li>
+          <li>Reloads when you save, from the menu, or with <code>hyprmac --reload</code>.</li>
+          <li>Check a file with <code>hyprmac --check-config [path]</code>.</li>
+        </ul>
 
         <pre class="code-block"><code><span class="syn-key">config</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span>
     <span class="syn-prop">gaps</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span>
@@ -442,10 +449,8 @@
     <section id="architecture" class="arch-section">
       <div class="container">
         <div class="section-label">ENGINE ARCHITECTURE</div>
-        <h2 class="section-title">Swift + C++20 Core Design</h2>
-        <p class="section-intro">
-          Window events schedule a reconcile. The C++20 engine calculates target frames and writes them via Accessibility using one isolated serial queue per application. A hung application can never stall your desktop.
-        </p>
+        <h2 class="section-title">How It Works</h2>
+        <p class="section-intro">When a window changes, the C++20 engine works out where every tile goes and Accessibility moves them there. Each app has its own queue, so one frozen app can't hold up the rest.</p>
 
         <pre class="code-block"><code><span class="arch-comp">HyprApp</span> <span class="arch-lang">(Swift)</span>           <span class="arch-desc">menu bar, onboarding, notifications</span>
   <span class="arch-tree">└</span> <span class="arch-comp">HyprKit</span> <span class="arch-lang">(Swift)</span>       <span class="arch-desc">coordinator: one serial queue</span>
@@ -463,12 +468,12 @@
             <div class="section-label">PREREQUISITES</div>
             <h3 class="subsection-title">System Requirements</h3>
             <ul class="item-list">
-              <li>macOS 14 or later. Tested on macOS 27.2, Apple Silicon. The prebuilt app is for Apple Silicon only.</li>
-              <li>Moving a Desktop needs macOS 27 or later.</li>
+              <li>macOS 14 or later, tested on 27.2. The prebuilt app needs Apple Silicon.</li>
+              <li>macOS 27 or later to move Desktops.</li>
+              <li>"Displays have separate Spaces" on, in System Settings.</li>
+              <li>Stage Manager off; hyprMac pauses while it is on. The installer turns it off, but you need to log out or toggle it in Control Center for that to apply.</li>
+              <li><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">1–9</kbd> set to "Switch to Desktop N" in Mission Control. The installer does this.</li>
               <li>Command Line Tools (<code>xcode-select --install</code>), only to build from source.</li>
-              <li>Displays have separate Spaces enabled in System Settings.</li>
-              <li>Stage Manager is off. The installer turns it off, but macOS applies that only after you toggle it in Control Center or log out. While it is on, hyprMac pauses.</li>
-              <li><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">1–9</kbd> bound to "Switch to Desktop N" in Mission Control. The installer sets them.</li>
             </ul>
           </div>
 
@@ -476,18 +481,18 @@
             <div class="section-label">COMMANDS</div>
             <h3 class="subsection-title">Terminal Commands</h3>
             <ul class="item-list">
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">build</span></code> — Build core engine and build/hyprMac.app</li>
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">test</span></code> — Non-privileged test suite</li>
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">install</span></code> — Install to ~/Applications and start at login</li>
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">update</span></code> — Rebuild, update ~/Applications/hyprMac.app, and reload</li>
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">uninstall</span></code> — Cleanly undo all modifications</li>
-              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">verify-rollback</span></code> — Compare system state against pre-install snapshot</li>
+              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">build</span></code> — Build <code>build/hyprMac.app</code></li>
+              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">test</span></code> — Run the tests</li>
+              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">install</span></code> — Install and start at login</li>
+              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">update</span></code> — Rebuild and update the installed app</li>
+              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">uninstall</span></code> — Undo everything the install changed</li>
+              <li><code><span class="sh-cmd">make</span> <span class="sh-sub">verify-rollback</span></code> — Check that your settings match the pre-install snapshot</li>
               <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--update</span></code> — Install the latest release</li>
               <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--uninstall</span></code> — Remove hyprMac and undo what the install changed</li>
-              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--reload</span></code> — Reload <code>~/.config/hyprmac/init.lua</code></li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--reload</span></code> — Reload the config</li>
               <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--config</span></code> — Open the config in your default editor</li>
               <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--check-config</span></code> — Validate the config</li>
-              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--doctor</span></code> — Print a diagnostic report</li>
+              <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--doctor</span></code> — Print a report for troubleshooting</li>
               <li><code><span class="sh-cmd">hyprmac</span> <span class="sh-arg">--version</span></code> — Print the installed version</li>
             </ul>
           </div>
