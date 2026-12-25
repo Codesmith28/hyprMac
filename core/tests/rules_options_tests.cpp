@@ -24,7 +24,7 @@ Loaded load(const std::string &lua) {
     std::string path = dir + "/init.lua";
     std::ofstream(path, std::ios::binary) << lua;
     static char json[65536];
-    char err[512];
+    char err[512] = "";  // only written on failure
     Loaded l{HM_OK, {}, {}};
     l.status = hm_config_load_extras(path.c_str(), json, sizeof json, err, sizeof err);
     l.json = json;

@@ -37,7 +37,7 @@ struct Extras {
 Extras extras_of_file(const std::string &path) {
     Extras e{HM_OK, {}, {}};
     static char json[65536];
-    char err[512];
+    char err[512] = "";  // only written on failure
     e.status = hm_config_load_extras(path.c_str(), json, sizeof json, err, sizeof err);
     e.json = json;
     e.err = err;
