@@ -43,7 +43,7 @@ TEST_CASE("v0.3.0 options default off and absent from the JSON") {
     Loaded l = load("config = {}");
     REQUIRE(l.status == HM_OK);
     CHECK_FALSE(has(l.json, "float_title"));
-    CHECK_FALSE(has(l.json, "desktop"));
+    CHECK_FALSE(has(l.json, R"("desktop":)"));
     CHECK_FALSE(has(l.json, "smart_gaps"));
     CHECK_FALSE(has(l.json, "focus_follows_mouse"));
     CHECK_FALSE(has(l.json, "displays"));

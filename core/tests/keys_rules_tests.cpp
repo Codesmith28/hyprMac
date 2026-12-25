@@ -291,7 +291,7 @@ TEST_CASE("extras: every chord the user sets is checked against the others and t
     CHECK(err("focus_left = 'alt+shift+left'").empty());  // the arrow itself: bound once
     CHECK(has(err("center_window = 'alt+1'"), "keys.center_window: conflicts with the Desktop switch shortcut for Desktop 1"));
     CHECK(has(err("focus_up = 'alt+shift+2'"), "keys.focus_up: conflicts with the throw shortcut for Desktop 2"));
-    CHECK(has(err("toggle_float = 'ctrl+alt+shift+3'"), "keys.toggle_float: conflicts with the move Desktop shortcut for Desktop 3"));
+    CHECK(has(err("move_desktop = 'ctrl+cmd', toggle_float = 'ctrl+cmd+3'"), "keys.toggle_float: conflicts with the move Desktop shortcut for Desktop 3"));
 }
 
 TEST_CASE("extras: move_desktop takes modifiers only and differs from throw and switch") {
