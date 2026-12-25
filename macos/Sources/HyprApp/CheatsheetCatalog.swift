@@ -76,6 +76,12 @@ enum CheatsheetCatalog {
         return list
     }
 
+    /// Column-major split for the two-column card; the left column takes the odd row.
+    static func columns(_ entries: [CheatsheetEntry]) -> (left: [CheatsheetEntry], right: [CheatsheetEntry]) {
+        let half = (entries.count + 1) / 2
+        return (Array(entries.prefix(half)), Array(entries.dropFirst(half)))
+    }
+
     /// Every opt-in action in `KeyAction` order (bound ones show their keys, the rest the `keys.<name>`
     /// to set), then the mouse gestures, so nothing hyprMac can do is missing from the cheatsheet.
     static func extras(for keys: KeyBindings) -> [CheatsheetExtra] {

@@ -11,6 +11,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### 🚀 Added
 - 🪟 **Window Switcher**: `⌥Tab` (`keys.window_switcher`) shows every Desktop and its windows, minimized and hidden ones too; let go to switch, or tap to go to the previous window.
 
+### 🐛 Fixed
+- 🗂️ **Native Tabs**: Opening, switching or closing a tab (Ghostty, Finder, Terminal) keeps the window's tile. It no longer moves to another place.
+
+### 🔄 Changed
+- ⌨️ **Cheatsheet**: The shortcuts are in two columns, so they fit on small screens.
+
 ---
 
 ## [0.3.6] - 2026-12-25

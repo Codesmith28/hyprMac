@@ -13,6 +13,13 @@ struct CheatsheetCatalogTests {
         #expect(CheatsheetCatalog.entries(for: .defaults).map(\.illustration) == CheatsheetEntry.Illustration.allCases)
     }
 
+    @Test func columnsReadDownThenAcross() {
+        let all = CheatsheetCatalog.entries(for: .defaults) // 11 rows
+        let columns = CheatsheetCatalog.columns(all)
+        #expect(columns.left.count == 6)
+        #expect(columns.left + columns.right == all)
+    }
+
     @Test func defaultsRenderAsKeycaps() {
         #expect(entry(.switchDesktop)?.keys == [["⌥", "1–9"]])
         #expect(entry(.throwWindow)?.keys == [["⌥", "⇧", "1–9"]])
