@@ -173,7 +173,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             events = ev
             deps.onMain { ev.start() }
         }
-        scheduleReconcile(after: 0)
+        queue.async { [self] in scheduleReconcile(after: 0) } // its counters belong to `queue`
     }
 
     public func stop() {
