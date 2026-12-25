@@ -92,6 +92,9 @@ public final class WindowDiscovery {
         var unresponsive: [pid_t] = []
     }
 
+    /// One snapshot per display, in the order given (displays that vanished are left out).
+    public func snapshots(displays ids: [DisplayID]) -> [DiscoverySnapshot] { ids.compactMap { snapshot(display: $0) } }
+
     public func snapshot(display displayID: DisplayID) -> DiscoverySnapshot? {
         let allDisplays = displays.displays()
         guard let display = allDisplays.first(where: { $0.id == displayID }) else { return nil }

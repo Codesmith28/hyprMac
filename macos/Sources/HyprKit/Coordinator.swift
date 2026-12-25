@@ -108,6 +108,9 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     }
 
     public var isPaused: Bool { mirrorLock.lock(); defer { mirrorLock.unlock() }; return pausedMirror }
+    public var pauseReason: PauseReason? { nil }
+    public var focusedWindow: FocusedWindowStatus? { nil }
+    public func forgetSavedWindowStates() {}
     public var isSpaceKeyObserverRunning: Bool { mirrorLock.lock(); defer { mirrorLock.unlock() }; return spaceKeysRunningMirror }
     public var osdPopup: Bool { configStore.current.osdPopup }
     public var keyBindings: KeyBindings { configStore.current.keys }

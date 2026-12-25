@@ -26,6 +26,18 @@ extension SpaceProvider {
         spaces(display: display).first { $0.kind == .user && $0.index == index }
     }
 
+    /// Desktop N, on whichever display has it.
+    public func desktop(_ n: Int, displays: [DisplayID]) -> SpaceInfo? {
+        for d in displays { if let s = userSpace(index: n, display: d) { return s } }
+        return nil
+    }
+
+    /// How many Desktops exist on all `displays`, or nil when native Spaces are unavailable.
+    public func desktopCount(displays: [DisplayID]) -> Int? {
+        guard isNativeSpacesAvailable else { return nil }
+        return displays.flatMap { spaces(display: $0) }.compactMap(\.index).max() ?? 0
+    }
+
     /// Looks up a Space by id across `displays`.
     public func space(id: SpaceID, displays: [DisplayID]) -> SpaceInfo? {
         for d in displays { if let s = spaces(display: d).first(where: { $0.id == id }) { return s } }

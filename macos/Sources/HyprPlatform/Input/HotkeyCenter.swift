@@ -15,6 +15,10 @@ public protocol ThrowHotkeys: AnyObject {
     var onMoveDirection: ((Direction) -> Void)? { get set }
     /// An unbound-by-default action fired (resize, equalize, rotate, zoom, display move, pause). Set before `start`.
     var onAction: ((KeyAction) -> Void)? { get set }
+    /// `moveDesktopModifiers` + 1–9: move the current Desktop to position N. Set before `start`.
+    var onMoveDesktop: ((Int) -> Void)? { get set }
+    /// Every other shortcut that could not be registered, as shown to the user ("focus_left ⌥⇧H").
+    var failedShortcuts: [String] { get }
     /// True when the toggle-float shortcut could not be registered (taken by another app).
     var toggleFloatFailed: Bool { get }
     /// (Re-)registers the hotkeys for `bindings`, dropping the previous registrations first;
@@ -45,6 +49,8 @@ public final class HotkeyCenter: ThrowHotkeys {
     public var onFocusDirection: ((Direction) -> Void)?
     public var onMoveDirection: ((Direction) -> Void)?
     public var onAction: ((KeyAction) -> Void)?
+    public var onMoveDesktop: ((Int) -> Void)?
+    public private(set) var failedShortcuts: [String] = []
     public private(set) var toggleFloatFailed = false
     public private(set) var currentBindings: KeyBindings?
 
@@ -61,6 +67,9 @@ public final class HotkeyCenter: ThrowHotkeys {
 
     /// Base ID for the unbound-by-default actions (`KeyAction.allCases` order).
     public static let actionBaseID: UInt32 = 250
+
+    /// Base ID for "move this Desktop to position N" (id = base + N).
+    public static let moveDesktopBaseID: UInt32 = 300
 
     public static func hotkeyID(for action: KeyAction) -> UInt32 {
         actionBaseID + UInt32(KeyAction.allCases.firstIndex(of: action) ?? 0)

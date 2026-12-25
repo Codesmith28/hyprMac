@@ -84,6 +84,7 @@ public final class SpaceMover {
     private let transitions: SpaceTransitionGuard?
     let windowServer: WindowServerQuery?
     private let nativeShortcuts: NativeSwitchShortcuts?
+    private let carrier: WindowCarrier?
     private let flagsLock = NSLock()
     private var fallbackFlags: CGEventFlags = .maskAlternate
     public var configuration: Configuration
@@ -93,9 +94,10 @@ public final class SpaceMover {
     public init(ax: AXBackend, spaces: SpaceProvider, displays: DisplayProvider, poster: EventPoster,
                 clock: TimeSource = SystemTimeSource(), transitions: SpaceTransitionGuard? = nil,
                 windowServer: WindowServerQuery? = nil, nativeShortcuts: NativeSwitchShortcuts? = nil,
-                configuration: Configuration = Configuration()) {
+                carrier: WindowCarrier? = nil, configuration: Configuration = Configuration()) {
         self.windowServer = windowServer
         self.nativeShortcuts = nativeShortcuts
+        self.carrier = carrier
         self.ax = ax
         self.spaces = spaces
         self.displays = displays

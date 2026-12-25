@@ -58,6 +58,10 @@ struct NoticePresenter {
             showOSD { $0.showCentered(app: app) }
         case let .spaceSwitched(toSpace):
             showOSD { $0.showSpaceSwitch(toSpace: toSpace) }
+        case let .desktopMoved(from, to):
+            showOSD { $0.showNotice("Desktop \(from) is now Desktop \(to)") }
+        case let .desktopMoveFailed(n, reason):
+            notifier.post(title: "Couldn't move this Desktop to position \(n)", body: reason, id: "move-desktop")
         case let .windowThrown(app, fromSpace, toSpace):
             showOSD { $0.showSpaceThrow(app: app, fromSpace: fromSpace, toSpace: toSpace) }
         }
