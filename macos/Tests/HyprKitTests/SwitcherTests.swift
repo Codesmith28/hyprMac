@@ -54,7 +54,8 @@ import Testing
         h.desk.addApp(pid: 200, bundleID: "com.example.other")
         let other = h.open(2, pid: 200, focus: false)
         h.c.setPaused(true, reason: nil); h.settle()
-        #expect(Set(try snapshot(h).recent) == [a, other])
+        let listed = try snapshot(h).recent
+        #expect(Set(listed) == [a, other])
         h.c.focus(.window(other)); h.settle()
         #expect((try? h.desk.ax.bool(.focused, of: other)) == true)
         #expect(try snapshot(h).recent == [other, a])

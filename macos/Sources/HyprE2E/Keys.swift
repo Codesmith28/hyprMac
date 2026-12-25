@@ -27,11 +27,11 @@ enum Keys {
     /// `option(_:shift:)` is not.
     static func throwHeld(_ n: Int, hold: Double = 0.3) {
         guard let k = digit[n] else { return }
-        modifier(option, .maskAlternate)
-        modifier(shift, [.maskAlternate, .maskShift])
+        modifier(optionKey, .maskAlternate)
+        modifier(shiftKey, [.maskAlternate, .maskShift])
         defer {
-            modifier(shift, .maskAlternate)
-            modifier(option, [])
+            modifier(shiftKey, .maskAlternate)
+            modifier(optionKey, [])
         }
         post(k, flags: [.maskAlternate, .maskShift])
         pump(hold)
@@ -39,12 +39,12 @@ enum Keys {
 
     /// A quick ⌥Tab, ⌥ going down and up as its own events (the window switcher acts on its release).
     static func optionTab() {
-        modifier(option, .maskAlternate)
+        modifier(optionKey, .maskAlternate)
         post(48, flags: .maskAlternate) // kVK_Tab
-        modifier(option, [])
+        modifier(optionKey, [])
     }
 
-    private static let option: CGKeyCode = 58, shift: CGKeyCode = 56 // kVK_Option, kVK_Shift
+    private static let optionKey: CGKeyCode = 58, shiftKey: CGKeyCode = 56 // kVK_Option, kVK_Shift
 
     /// The modifiers are `flags` from now on; `key` is the one that went down or up.
     private static func modifier(_ key: CGKeyCode, _ flags: CGEventFlags) {

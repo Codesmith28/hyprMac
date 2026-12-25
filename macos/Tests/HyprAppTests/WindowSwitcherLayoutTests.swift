@@ -31,7 +31,7 @@ struct WindowSwitcherLayoutTests {
     @Test func stowedWindowsSitBelowTheMiniature() {
         let size = CGSize(width: 200, height: 120)
         func window(_ frame: CGRect, _ stowed: SwitcherSnapshot.Stowed?) -> SwitcherSnapshot.Window {
-            SwitcherSnapshot.Window(ref: WindowRef(pid: 1, windowID: 1), app: "A", title: "", frame: frame, stowed: stowed)
+            SwitcherSnapshot.Window(ref: HyprPlatform.WindowRef(pid: 1, windowID: 1), app: "A", title: "", frame: frame, stowed: stowed)
         }
         let tiled = SwitcherLayout.tileRect(window(CGRect(x: 0, y: 0, width: 1, height: 1), nil), hasShelf: true, in: size)
         let shelved = SwitcherLayout.tileRect(window(CGRect(x: 0, y: 1, width: 0.25, height: 0.2), .hidden), hasShelf: true, in: size)

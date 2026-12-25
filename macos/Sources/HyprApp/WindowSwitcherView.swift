@@ -183,7 +183,7 @@ private struct SwitcherCard: View {
     let height: CGFloat
     let isSelected: Bool
     let isCurrent: Bool
-    let selectedWindow: WindowRef?
+    let selectedWindow: HyprPlatform.WindowRef?
     let releaseSymbols: String
     let icons: [pid_t: NSImage]
     let onSelect: (SwitcherSelection) -> Void
