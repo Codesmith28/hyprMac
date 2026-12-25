@@ -105,19 +105,27 @@ struct KeyText {
 
 // Grammar + cross-field validation of config.keys. Messages carry their "keys.<name>:" prefix.
 std::string parse_keys(const std::vector<KeyText> &texts, hypr::Keys *out) {
+    bool move_desktop_set = false;
     for (const KeyText &kt : texts) {
         if (!kt.text.has_value()) continue;
         hypr::Chord c;
         std::string e = hypr::parse_chord(*kt.text, !kt.binding->modifiers_only, c);
         if (!e.empty()) return std::string("keys.") + kt.binding->name + ": " + e;
         out->*(kt.binding->chord) = c;
+        move_desktop_set |= kt.binding->chord == &hypr::Keys::move_desktop;
     }
     if (out->prefix.mods != 0) {
         if (out->prefix.mods != (hypr::kModAlt | hypr::kModShift)) {
             return "keys.prefix: prefix is hardcoded to Option+Shift ('opt shift' / 'alt+shift') for native macOS safety and cannot be changed";
         }
     }
-    return hypr::validate_keys(*out);
+    std::string e = hypr::validate_keys(*out);
+    // A config older than move_desktop may already use its default modifiers: leave it unbound then.
+    if (!e.empty() && !move_desktop_set) {
+        out->move_desktop.mods = 0;
+        e = hypr::validate_keys(*out);
+    }
+    return e;
 }
 
 // Checks every title pattern. On failure `needle` is the offending pattern (for the line lookup).

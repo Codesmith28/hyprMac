@@ -75,6 +75,7 @@ hm_status hm_config_load_file(const char *path, hm_config *inout, char *err, siz
  *   {"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt"},
  *    "rules":{"ignore":[...],"float":[...]}}
  * throw, switch and move_desktop are modifiers only, used with the digits 1-9, and must all differ.
+ * move_desktop is absent when it is not set and its default clashes with another shortcut.
  * Errors are reported exactly like hm_config_load_file; *json is "" then. HM_ERR_INVALID_ARGUMENT
  * when json_cap is too small (256 KB suffices for any realistic config). */
 hm_status hm_config_load_extras(const char *path, char *json, size_t json_cap, char *err, size_t err_cap);

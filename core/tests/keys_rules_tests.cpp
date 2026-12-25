@@ -303,6 +303,11 @@ TEST_CASE("extras: move_desktop takes modifiers only and differs from throw and 
           "<path>: keys.move_desktop: must differ from keys.switch (both are 'alt')");
     CHECK(has(extras("config = { keys = { move_desktop = 'alt+x' } }\n").err, "keys.move_desktop: 'x' is a key"));
     CHECK(has(extras("config = { keys = { move_destkop = 'alt' } }\n").err, "did you mean 'move_desktop'?"));
+    // The default gives way to an older config that already uses its modifiers.
+    e = extras("config = { keys = { throw = 'ctrl+alt+shift' } }\n");
+    CHECK(e.err.empty());
+    CHECK(!has(e.json, "move_desktop"));
+    CHECK(extras("config = { keys = { resize_left = 'ctrl+alt+shift+1' } }\n").err.empty());
 }
 
 TEST_CASE("chord grammar: spaces around '+', and Shift alone only with f-keys") {
