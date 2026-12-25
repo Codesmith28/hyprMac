@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 🧰 **Make Targets**: Fewer commands; `make sign-identity REMOVE=1` replaces `sign-identity-remove`.
 - 🖱️ **Desktop Setup**: Desktops are created on a fresh install only, and the helper now looks where macOS 27 keeps Mission Control.
 - 🍎 **Prebuilt App**: Apple silicon only.
+- 🔲 **Menu Bar Icon**: Larger, to match the icons around it.
 
 ### 🐛 Fixed
 - ⏸️ **Pause**: Nothing moves while paused, and a failed permission check shows in the menu.
@@ -30,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 🔄 **Config Reload**: Saving reloads for in-place saves and a symlinked `init.lua` too.
 - ⌨️ **Shortcut Checks**: Duplicate and clashing chords are config errors, and shortcuts macOS refuses are listed by name.
 - 💬 **Failed Throws**: Always say why.
+- 🏁 **Start-up**: The first layout no longer races with the rest of start-up.
 - 👀 **Missed Apps**: Apps that were not ready at launch are picked up when you switch to them.
 - 🛡️ **Config Hangs**: A runaway `init.lua` can no longer freeze the app.
 - 🧹 **Install & Uninstall**: Fixes for shared folders and for Launch at Login turned off.

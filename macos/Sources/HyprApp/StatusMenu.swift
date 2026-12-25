@@ -141,6 +141,8 @@ final class StatusMenu {
         guard let button = statusItem.button else { return }
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "hyprMac")
             ?? NSImage(systemSymbolName: "square.split.2x2", accessibilityDescription: "hyprMac")
+        // The default symbol size looks small next to other menu bar icons.
+        button.image = button.image?.withSymbolConfiguration(.init(pointSize: 16, weight: .regular))
         button.image?.isTemplate = true
     }
 }
