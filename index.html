@@ -239,6 +239,28 @@
             <div class="scene" data-scene="desktops" role="img" aria-label="Desktop 2 moves to position 4 and macOS renumbers the Desktops"></div>
           </div>
         </div>
+
+        <!-- Feature 7: Window Switcher (Desc Left, Image Right) -->
+        <div class="feature-row">
+          <div class="feature-text-col">
+            <div class="feature-tag">07 / WINDOW SWITCHER</div>
+            <h3 class="feature-heading">Switch Window</h3>
+            <p class="feature-desc">See every Desktop and its windows at once. Let go of <kbd class="kbd k-opt">⌥</kbd> to switch.</p>
+            <ul class="item-list">
+              <li>A quick tap goes back to the previous window.</li>
+              <li>Jump with the Desktop's letter and the window's number, the arrow keys or the mouse.</li>
+              <li>Minimized and hidden windows are listed too.</li>
+              <li>Needs no Screen Recording permission.</li>
+            </ul>
+            <div class="keycap-row">
+              <kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">Tab</kbd>
+              <span class="key-hint">(add <kbd class="kbd k-shift">⇧</kbd> to go backwards)</span>
+            </div>
+          </div>
+          <div class="feature-anim-col">
+            <a class="feature-shot" href="window-switcher.jpg"><img src="window-switcher.jpg" width="1800" height="937" loading="lazy" alt="The window switcher: seven Desktops as cards with the app icons of their windows, Desktop 2 selected"></a>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -333,6 +355,11 @@
                 <td>This is the macOS shortcut. hyprMac only listens.</td>
               </tr>
               <tr>
+                <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd">Tab</kbd></td>
+                <td>Switch Window</td>
+                <td>Across all Desktops. Tap for the previous window, hold to pick.</td>
+              </tr>
+              <tr>
                 <td><kbd class="kbd k-opt">⌥</kbd><kbd class="kbd k-shift">⇧</kbd><kbd class="kbd">1–9</kbd></td>
                 <td>Throw Window to Desktop N</td>
                 <td>You follow the window. Works without a titlebar too.</td>
@@ -421,6 +448,7 @@
     <span class="syn-prop">osd_popup</span> <span class="syn-punct">=</span> <span class="syn-bool">true</span><span class="syn-punct">,</span>  <span class="syn-comment">-- brief on-screen popup on window and Desktop actions</span>
     <span class="syn-prop">keys</span> <span class="syn-punct">=</span> <span class="syn-punct">{</span>           <span class="syn-comment">-- shortcuts (defaults shown)</span>
         <span class="syn-prop">throw</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift"</span><span class="syn-punct">,</span> <span class="syn-prop">move_desktop</span> <span class="syn-punct">=</span> <span class="syn-str">"ctrl+alt+shift"</span><span class="syn-punct">,</span> <span class="syn-prop">toggle_float</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+f"</span><span class="syn-punct">,</span> <span class="syn-prop">switch</span> <span class="syn-punct">=</span> <span class="syn-str">"alt"</span><span class="syn-punct">,</span>
+        <span class="syn-prop">window_switcher</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+tab"</span><span class="syn-punct">,</span>
         <span class="syn-prop">center_window</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+c"</span><span class="syn-punct">,</span>
         <span class="syn-prop">toggle_fullscreen</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+cmd+f"</span><span class="syn-punct">,</span>
         <span class="syn-prop">focus_left</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+h"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_down</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+j"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_up</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+k"</span><span class="syn-punct">,</span> <span class="syn-prop">focus_right</span> <span class="syn-punct">=</span> <span class="syn-str">"alt+shift+l"</span><span class="syn-punct">,</span>
