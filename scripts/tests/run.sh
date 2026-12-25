@@ -1578,10 +1578,10 @@ tap() { # name function
     )"
     rc=$?
     if [ "$rc" = 0 ]; then
-        echo "ok $N - $1"
+        echo "ok $N/$TOTAL - $1"
         [ -z "$out" ] || printf '%s\n' "$out"
     else
-        echo "not ok $N - $1"
+        echo "not ok $N/$TOTAL - $1"
         printf '%s\n' "$out"
         FAILED=$((FAILED + 1))
         FAILED_NAMES="$FAILED_NAMES
@@ -1589,7 +1589,9 @@ tap() { # name function
     fi
 }
 
+TOTAL="$(sed -n 's/^tap "\([^"]*\)".*/\1/p' "$HERE/run.sh" | grep -cF -- "$FILTER")"
 echo "TAP version 13"
+echo "1..$TOTAL"
 tap "1 clean install then uninstall leaves zero diff" t_clean_roundtrip
 tap "2 install twice (upgrade) then uninstall restores originals" t_upgrade
 tap "3 uninstall without install is a no-op" t_uninstall_without_install
@@ -1649,7 +1651,6 @@ tap "56 create-desktops marker: fresh install only, removed by uninstall and rol
 tap "57 hyprmac --update: same version is a no-op, failed download exits non-zero" t_hyprmac_update
 tap "58 hyprmac --doctor, --version, --check-config" t_hyprmac_doctor_version_check_config
 tap "59 curl installer refuses Intel, accepts a Rosetta shell" t_curl_installer_arch
-echo "1..$N"
 if [ "$FAILED" -gt 0 ]; then
     echo "# FAILED $FAILED of $N:$FAILED_NAMES"
     exit 1
