@@ -63,6 +63,22 @@ import Testing
         #expect(m.ref(forEngineID: b) == nil)
     }
 
+    /// A native tab takes over the id of the one it replaces, and back.
+    @Test func identityMapRebinds() {
+        let m = WindowIdentityMap()
+        let first = WindowRef(pid: 10, windowID: 77), second = WindowRef(pid: 10, windowID: 78)
+        let id = m.engineID(for: first)
+        m.rebind(engineID: id, to: second)
+        #expect(m.engineID(for: second) == id)
+        #expect(m.ref(forEngineID: id) == second)
+        #expect(m.engineID(for: first) != id) // dragged out of the tab group: a window of its own
+        m.rebind(engineID: id, to: first)
+        #expect(m.engineID(for: first) == id)
+        #expect(m.engineID(for: second) != id)
+        m.forget(engineID: id)
+        #expect(m.ref(forEngineID: id) == nil && m.engineID(for: first) != id)
+    }
+
     @Test func rectApproximateEquality() {
         let r = rect(10, 10, 100, 100)
         #expect(r.isApproximately(rect(10.4, 9.6, 100.5, 99.5), tolerance: 0.5))

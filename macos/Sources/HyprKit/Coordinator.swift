@@ -71,6 +71,8 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     var trackedFocusedRef: WindowRef? {
         didSet { if let trackedFocusedRef { focusHistory.note(trackedFocusedRef, now: deps.clock.now()) } }
     }
+    /// Tiles whose window just closed, kept until the next reconcile (Coordinator+Tabs.swift).
+    var closing: Set<HyprPlatform.WindowRef> = []
     /// Coordinator+Switcher.swift
     var focusHistory = FocusHistory()
     /// Engine Space ids shown on some display as of the last reconcile.
@@ -243,7 +245,11 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             case .destroyed:
                 if let window {
                     if trackedFocusedRef == window { trackedFocusedRef = nil }
-                    purge(window) // C7: a closed minimized/hidden window leaves no ghost
+                    if mayHandOver(window) {
+                        closing.insert(window)
+                    } else {
+                        purge(window) // C7: a closed minimized/hidden window leaves no ghost
+                    }
                 }
                 scheduleReconcile(after: tuning.debounce)
             case .moved, .resized:
@@ -322,7 +328,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     }
 
     /// Drops every trace of a window that is known to be destroyed (C4, C7).
-    private func purge(_ ref: HyprPlatform.WindowRef) {
+    func purge(_ ref: HyprPlatform.WindowRef) {
         executor.forget(ref)
         focusHistory.forget { $0 == ref }
         guard let id = idByRef.removeValue(forKey: ref) else { return }
