@@ -33,7 +33,7 @@ import Testing
         let out = ManagedSpacesParser.parse(raw, resolveDisplay: resolve)
         #expect(out.map(\.display) == [1, 2])
         #expect(out[1].currentSpace == 9)
-        #expect(out[1].spaces.map(\.index) == [1, 2])
+        #expect(out[1].spaces.map(\.index) == [3, 4]) // Desktop numbers run across displays
         #expect(out[1].spaces.allSatisfy { $0.display == 2 })
     }
 
@@ -86,6 +86,7 @@ import Testing
         let out = ManagedSpacesParser.parse(raw, resolveDisplay: resolve)
         #expect(out.count == 1)
         #expect(out[0].spaces.map(\.id) == [2, 4])
+        #expect(out[0].spaces.map(\.index) == [2, 3]) // the unnamed display's Desktop still counts
         #expect(out[0].currentSpace == nil)
     }
 
@@ -136,7 +137,8 @@ import Testing
             #expect(p.spaceCount(display: main) == nil)
             #expect(spaces == SyntheticSpaces.spaces(display: main))
         } else {
-            #expect(spaces.filter { $0.kind == .user }.map(\.index) == Array(1...spaces.filter { $0.kind == .user }.count).map { Optional($0) })
+            let numbers = spaces.compactMap(\.index) // consecutive; another display may come first
+            #expect(numbers == numbers.indices.map { numbers[0] + $0 })
         }
         #expect(PrivateAPI.isSpacesAvailable == p.isNativeSpacesAvailable)
     }

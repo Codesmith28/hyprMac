@@ -302,6 +302,36 @@ import Testing
         #expect(events.all.contains(.windowGone(old)))
     }
 
+    @Test func forgettingAnAppDropsItsQueue() {
+        let desk = makeDesk()
+        let w = desk.addWindow(pid: 100, id: 1, frame: rect(0, 25, 500, 500))
+        let (ex, _) = makeExecutor(desk)
+        ex.apply(revision: 1, placements: [(w, rect(0, 25, 600, 600))])
+        #expect(ex.waitUntilIdle())
+        #expect(ex.queueCount == 1)
+        ex.forget(pid: 100)
+        #expect(ex.queueCount == 0)
+    }
+
+    /// The app hangs between the writes and the restore: the next write switches enhanced UI back on.
+    @Test func enhancedUIIsRestoredAfterAHang() {
+        let desk = makeDesk()
+        let w = desk.addWindow(pid: 100, id: 1, frame: rect(0, 25, 500, 500))
+        desk.setEnhancedUI(pid: 100, true)
+        let (ex, _) = makeExecutor(desk, retryDelays: [])
+        desk.eventHandler = { [weak desk] e in
+            if case .window(.resized, _, _) = e { desk?.setHung(pid: 100, true) }
+        }
+        ex.apply(revision: 1, placements: [(w, rect(50, 25, 600, 600))])
+        #expect(ex.waitUntilIdle())
+        #expect(!desk.enhancedUI(pid: 100))
+        desk.eventHandler = nil
+        desk.setHung(pid: 100, false)
+        ex.apply(revision: 2, placements: [(w, rect(50, 25, 600, 600))])
+        #expect(ex.waitUntilIdle())
+        #expect(desk.enhancedUI(pid: 100))
+    }
+
     @Test func movingAcrossDisplaysWithNegativeCoordinates() {
         let desk = makeDesk()
         desk.addDisplay(2, frame: rect(-1920, -180, 1920, 1080), visibleFrame: rect(-1920, -155, 1920, 1055))

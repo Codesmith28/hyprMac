@@ -45,5 +45,35 @@ public final class DesktopMover {
         self.spaces = spaces; self.displays = displays; self.reorderer = reorderer; self.clock = clock
     }
 
-    public func move(desktopOn display: DisplayID, to n: Int) -> DesktopMoveResult { .unsupported }
+    public func move(desktopOn display: DisplayID, to n: Int) -> DesktopMoveResult {
+        let list = spaces.spaces(display: display)
+        let active = spaces.activeSpace(display: display)
+        guard let from = list.firstIndex(where: { $0.id == active }), let current = list[from].index else {
+            return .unsupported
+        }
+        guard let to = list.firstIndex(where: { $0.index == n }) else {
+            let all = displays.displays().map(\.id)
+            if spaces.desktop(n, displays: all) != nil { return .onAnotherDisplay }
+            return .noSuchDesktop(available: spaces.desktopCount(displays: all))
+        }
+        if to == from { return .alreadyThere }
+        guard let reorderer, reorderer.isAvailable else { return .unsupported }
+
+        var expected = list.map(\.id)
+        expected.remove(at: from)
+        expected.insert(active, at: to)
+        guard reorderer.move(space: active, display: display, to: to) else { return .unsupported }
+
+        // Two reads in a row. A Desktop added or closed meanwhile doesn't count as failure.
+        var matched = false
+        let deadline = clock.now() + 1
+        while clock.now() < deadline {
+            clock.sleep(0.05)
+            let actual = spaces.spaces(display: display).map(\.id)
+            let agrees = actual.contains(active) && actual.filter(expected.contains) == expected.filter(actual.contains)
+            if agrees && matched { return .moved(from: current) }
+            matched = agrees
+        }
+        return .notConfirmed
+    }
 }

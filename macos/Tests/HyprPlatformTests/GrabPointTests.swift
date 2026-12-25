@@ -83,13 +83,12 @@ import Testing
         #expect(unchecked.findGrabPoint(for: w2, frame: frame) == CGPoint(x: 300, y: 108))
     }
 
-    @Test func topmostWindowIgnoresOtherLayersAndOffscreen() {
-        let list = [OnscreenWindow(id: 9, pid: 1, layer: 25, bounds: rect(0, 0, 100, 100)),
-                    OnscreenWindow(id: 8, pid: 1, layer: 0, bounds: rect(0, 0, 100, 100), isOnscreen: false),
-                    OnscreenWindow(id: 7, pid: 1, layer: 0, bounds: rect(0, 0, 100, 100)),
-                    OnscreenWindow(id: 6, pid: 1, layer: 0, bounds: rect(0, 0, 100, 100))]
-        #expect(SpaceMover.topmostWindow(at: CGPoint(x: 5, y: 5), in: list) == 7)
-        #expect(SpaceMover.topmostWindow(at: CGPoint(x: 500, y: 5), in: list) == nil)
+    /// Another window of the same app lies with its titlebar over the target's first point.
+    @Test func otherWindowOfTheSameAppIsNeverGrabbed() {
+        let (desk, w, mover) = setup([])
+        let other = desk.addWindow(pid: 100, id: 2, frame: rect(0, 90, 550, 300))
+        #expect(mover.findGrabPoint(for: w, frame: frame) == CGPoint(x: 700, y: 108))
+        #expect(!SpaceMover.isAcceptableGrab(AXHit(role: "AXWindow", pid: 100, window: other, isWindowItself: true), for: w))
     }
 
     // MARK: #10 physical Shift

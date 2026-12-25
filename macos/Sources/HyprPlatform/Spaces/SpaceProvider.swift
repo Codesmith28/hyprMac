@@ -21,7 +21,7 @@ extension SpaceProvider {
         return spaces(display: display).filter { $0.kind == .user }.count
     }
 
-    /// The N-th (1-based) user Space of `display`. Never maps N to a raw id.
+    /// Desktop N if `display` has it. Never maps N to a raw id.
     public func userSpace(index: Int, display: DisplayID) -> SpaceInfo? {
         spaces(display: display).first { $0.kind == .user && $0.index == index }
     }
@@ -72,12 +72,18 @@ public enum ManagedSpacesParser {
     ///   - raw: the bridged array of dictionaries.
     ///   - resolveDisplay: maps `"Display Identifier"` (UUID or `"Main"`) to a display id.
     /// Entries whose display can't be resolved are dropped. Space types other than
-    /// user (0) and fullscreen (4) are ignored. User indices are 1-based in array order.
+    /// user (0) and fullscreen (4) are ignored. User indices are 1-based in array order and run
+    /// on across entries, as Mission Control numbers Desktops across all displays.
     public static func parse(_ raw: [[String: Any]], resolveDisplay: (String) -> DisplayID?) -> [ManagedDisplaySpaces] {
-        raw.compactMap { entry in
-            guard let ident = entry["Display Identifier"] as? String, let display = resolveDisplay(ident) else { return nil }
+        var index = 0
+        return raw.compactMap { entry in
+            guard let ident = entry["Display Identifier"] as? String, let display = resolveDisplay(ident) else {
+                // Still counted: macOS numbers its Desktops whether or not we can name the display.
+                index += (entry["Spaces"] as? [[String: Any]] ?? [])
+                    .filter { spaceID($0) != nil && (intValue($0["type"]) ?? userType) == userType }.count
+                return nil
+            }
             let current = (entry["Current Space"] as? [String: Any]).flatMap(spaceID)
-            var index = 0
             var out: [SpaceInfo] = []
             for s in entry["Spaces"] as? [[String: Any]] ?? [] {
                 guard let id = spaceID(s) else { continue }

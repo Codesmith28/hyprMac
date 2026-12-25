@@ -213,6 +213,45 @@ import Testing
         #expect(snap.windows.first?.minSize == CGSize(width: 500, height: 400))
     }
 
+    @Test func oneScanForAllDisplaysMatchesOneSnapshotPerDisplay() throws {
+        let desk = makeDesk(spaces: 2)
+        desk.addDisplay(2, frame: rect(1440, 0, 1920, 1080))
+        desk.addDisplay(3, frame: rect(-1920, 0, 1920, 1080))
+        desk.addWindow(pid: 100, id: 1, frame: rect(0, 25, 700, 800))
+        desk.addTabs(pid: 100, ids: [2, 3], frame: rect(1500, 25, 900, 700))
+        let minimized = desk.addWindow(pid: 100, id: 4, frame: rect(-1800, 25, 700, 800))
+        desk.setMinimized(minimized, true)
+        desk.addApp(pid: 200, bundleID: "com.example.hidden")
+        desk.addWindow(pid: 200, id: 5, frame: rect(1500, 100, 700, 800))
+        desk.setAppHidden(pid: 200, true)
+        desk.addApp(pid: 300, bundleID: "com.example.full")
+        let full = desk.addWindow(pid: 300, id: 6, frame: rect(700, 25, 700, 800))
+        let home = desk.spaces.activeSpace(display: 1)
+        desk.setFullscreen(full, true)
+        desk.setActiveSpace(home, display: 1)
+        desk.addApp(pid: 400, bundleID: "com.example.slow")
+        var q = FakeWindowQuirks(); q.notReadyCalls = 1000
+        desk.addWindow(pid: 400, id: 7, frame: rect(0, 25, 300, 300), quirks: q)
+        desk.addApp(pid: 500, bundleID: "com.example.hung")
+        desk.addWindow(pid: 500, id: 8, frame: rect(0, 25, 300, 300))
+        desk.setHung(pid: 500, true)
+        var cfg = WindowDiscovery.Configuration()
+        cfg.messagingTimeout = 0.01
+        let d = WindowDiscovery(ax: desk.ax, windowServer: desk.windowServer, spaces: desk.spaces,
+                                displays: desk.displays, apps: desk.apps, configuration: cfg)
+
+        desk.clearAXCalls()
+        let one = d.snapshot(display: 1)
+        let oneScan = desk.axCalls.count
+        let separate = [one, d.snapshot(display: 2), d.snapshot(display: 3)].compactMap { $0 }
+        desk.clearAXCalls()
+        let together = d.snapshots(displays: [1, 2, 3, 99])
+        #expect(together == separate)
+        #expect(together.count == 3)
+        #expect(desk.axCalls.count == oneScan)
+        #expect(together.allSatisfy { !$0.unresolved.isEmpty && $0.unresponsivePids.contains(500) })
+    }
+
     @Test func orderPutsOnscreenFirst() {
         let ws = (1...4).map {
             DiscoveredWindow(ref: WindowRef(pid: 1, windowID: CGWindowID($0)), state: .tiled, frame: .zero, minSize: nil, membership: .confirmed)

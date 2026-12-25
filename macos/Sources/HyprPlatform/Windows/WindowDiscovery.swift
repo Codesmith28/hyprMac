@@ -76,14 +76,11 @@ public final class WindowDiscovery {
         self.configuration = configuration
     }
 
-    /// What one `snapshot` call knows about the display and Space it is looking at.
-    private struct Context {
-        let displayID: DisplayID
-        let allDisplays: [DisplayInfo]
+    /// The display and Space one snapshot is about.
+    private struct Target {
+        let display: DisplayInfo
         let space: SpaceID
         let displaySpaces: [SpaceInfo]
-        /// On-screen windows by id, with their front-to-back index.
-        let onscreen: [CGWindowID: (index: Int, window: OnscreenWindow)]
     }
 
     private struct Scan {
@@ -92,51 +89,60 @@ public final class WindowDiscovery {
         var unresponsive: [pid_t] = []
     }
 
-    /// One snapshot per display, in the order given (displays that vanished are left out).
-    public func snapshots(displays ids: [DisplayID]) -> [DiscoverySnapshot] { ids.compactMap { snapshot(display: $0) } }
-
     public func snapshot(display displayID: DisplayID) -> DiscoverySnapshot? {
+        snapshots(displays: [displayID]).first
+    }
+
+    /// One snapshot per display, in the order given (displays that vanished are left out).
+    /// Every app is asked only once, however many displays there are.
+    public func snapshots(displays ids: [DisplayID]) -> [DiscoverySnapshot] {
         let allDisplays = displays.displays()
-        guard let display = allDisplays.first(where: { $0.id == displayID }) else { return nil }
-        let space = spaces.activeSpace(display: displayID)
-        let displaySpaces = spaces.spaces(display: displayID)
+        let targets = ids.compactMap { id in
+            allDisplays.first { $0.id == id }.map {
+                Target(display: $0, space: spaces.activeSpace(display: id), displaySpaces: spaces.spaces(display: id))
+            }
+        }
+        guard !targets.isEmpty else { return [] }
         var onscreen: [CGWindowID: (index: Int, window: OnscreenWindow)] = [:]
         for (i, w) in windowServer.onscreenWindows().enumerated() where w.isOnscreen { onscreen[w.id] = (i, w) }
-        let context = Context(displayID: displayID, allDisplays: allDisplays, space: space,
-                              displaySpaces: displaySpaces, onscreen: onscreen)
 
-        var scan = Scan()
+        var scans = Array(repeating: Scan(), count: targets.count)
         for app in apps.runningApplications() where app.activationPolicy == .regular {
             if let own = configuration.ownBundleID, app.bundleID == own { continue }
             if let b = app.bundleID, configuration.ignoreBundleIDs.contains(b) { continue }
-            scanWindows(of: app, in: context, into: &scan)
+            scanWindows(of: app, targets: targets, allDisplays: allDisplays,
+                        onscreen: { onscreen[$0]?.window }, into: &scans)
         }
 
-        let found = Self.order(Self.dedupeTabs(scan.found, isOnscreen: { onscreen[$0.windowID] != nil }),
-                               onscreenIndex: { onscreen[$0.windowID]?.index })
+        var focusedRef: WindowRef?
+        if let pid = try? ax.focusedApplication() { focusedRef = try? ax.focusedWindow(pid: pid) }
 
-        var focused: WindowRef?
-        if let pid = try? ax.focusedApplication(), let ref = try? ax.focusedWindow(pid: pid),
-           found.contains(where: { $0.ref == ref }) {
-            focused = ref
+        return zip(targets, scans).map { target, scan in
+            let found = Self.order(Self.dedupeTabs(scan.found, isOnscreen: { onscreen[$0.windowID] != nil }),
+                                   onscreenIndex: { onscreen[$0.windowID]?.index })
+            let focused = focusedRef.flatMap { ref in found.contains(where: { $0.ref == ref }) ? ref : nil }
+            return DiscoverySnapshot(display: target.display.id, space: target.space,
+                                     usable: target.display.visibleFrame, focused: focused, windows: found,
+                                     unresolved: scan.unresolved, unresponsivePids: scan.unresponsive)
         }
-        return DiscoverySnapshot(display: displayID, space: context.space, usable: display.visibleFrame,
-                                 focused: focused, windows: found, unresolved: scan.unresolved,
-                                 unresponsivePids: scan.unresponsive)
     }
 
-    /// Adds `app`'s windows that belong to the snapshot's display and Space.
-    private func scanWindows(of app: AppInfo, in context: Context, into scan: inout Scan) {
+    /// Adds `app`'s windows to the scan of the display and Space they belong to. Windows that
+    /// don't answer have no known display, so every scan lists them.
+    private func scanWindows(of app: AppInfo, targets: [Target], allDisplays: [DisplayInfo],
+                             onscreen: (CGWindowID) -> OnscreenWindow?, into scans: inout [Scan]) {
         ax.setMessagingTimeout(pid: app.pid, seconds: configuration.messagingTimeout)
         guard let refs = try? retrying({ try ax.windows(pid: app.pid) }) else {
-            scan.unresponsive.append(app.pid)
+            for i in scans.indices { scans[i].unresponsive.append(app.pid) }
             return
         }
         var failed = 0
-        for (i, ref) in refs.enumerated() {
+        for (n, ref) in refs.enumerated() {
             if failed >= configuration.maxFailedWindowsPerApp {
-                scan.unresolved.append(contentsOf: refs[i...])
-                scan.unresponsive.append(app.pid)
+                for i in scans.indices {
+                    scans[i].unresolved.append(contentsOf: refs[n...])
+                    scans[i].unresponsive.append(app.pid)
+                }
                 break
             }
             let facts: WindowFacts
@@ -144,21 +150,23 @@ public final class WindowDiscovery {
                 facts = try retrying { try ax.facts(of: ref) }
             } catch AXBackendError.cannotComplete {
                 failed += 1
-                scan.unresolved.append(ref)
+                for i in scans.indices { scans[i].unresolved.append(ref) }
                 continue
             } catch {
                 continue // gone or unreadable: not a window we can manage
             }
             if titleIsIgnored(ref: ref, title: facts.title) { continue }
-            let on = context.onscreen[ref.windowID]?.window
+            let on = onscreen(ref.windowID)
             guard let state = WindowEligibility.evaluate(
                 facts, onscreen: on, app: app, ownBundleID: configuration.ownBundleID,
                 floatBundleIDs: configuration.floatBundleIDs).state else { continue }
-            guard DisplayGeometry.display(for: facts.frame, in: context.allDisplays)?.id == context.displayID else { continue }
-            guard let membership = membership(ref: ref, state: state, isOnscreen: on != nil,
-                                              space: context.space, displaySpaces: context.displaySpaces) else { continue }
-            scan.found.append(DiscoveredWindow(ref: ref, state: state, frame: facts.frame,
-                                               minSize: facts.minSize, membership: membership, title: facts.title))
+            let displayID = DisplayGeometry.display(for: facts.frame, in: allDisplays)?.id
+            for (i, target) in targets.enumerated() where target.display.id == displayID {
+                guard let membership = membership(ref: ref, state: state, isOnscreen: on != nil,
+                                                  space: target.space, displaySpaces: target.displaySpaces) else { continue }
+                scans[i].found.append(DiscoveredWindow(ref: ref, state: state, frame: facts.frame,
+                                                       minSize: facts.minSize, membership: membership, title: facts.title))
+            }
         }
     }
 

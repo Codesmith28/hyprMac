@@ -74,9 +74,9 @@ public final class FakeSpaceKeyObserver: SpaceKeyObserving {
 }
 
 /// `EventPoster` over a `FakeDesktop` that also models the native drag trick: a left
-/// mouse-down on a draggable titlebar spot grabs the window; a posted ⌥N switches to user
-/// Space N of the cursor's display after `switchLatency` (unless a transition is animating,
-/// in which case the key is silently dropped) and carries the grabbed window along.
+/// mouse-down on a draggable titlebar spot grabs the window; a posted ⌥N switches whichever
+/// display has Desktop N after `switchLatency` (unless a transition is animating, in which case
+/// the key is silently dropped) and carries along the window held there by the mouse or the Dock.
 public final class FakeEventPoster: EventPoster {
     let desk: FakeDesktop
     /// Called after every post (outside the lock). Stored on the desk.
@@ -150,17 +150,52 @@ public final class FakeEventPoster: EventPoster {
         guard desk.nativeSwitchEnabled,
               flags.intersection(SpaceKeyFilter.relevantModifiers) == desk.nativeSwitchFlags,
               let n = DigitKeys.digit(forKeyCode: code),
-              let info = DisplayGeometry.display(containing: desk.cursor, in: desk.displayList.map(\.info)),
-              let d = desk.displayList.first(where: { $0.info.id == info.id }),
-              let target = d.spaces.first(where: { $0.kind == .user && $0.index == n }),
+              let d = desk.displayList.first(where: { $0.spaces.contains { $0.index == n } }),
+              let target = d.spaces.first(where: { $0.index == n }),
               target.id != d.active else { return }
         let now = desk.clock.now()
         if now < desk.transitionEnd || desk.pendingSwitch != nil {
             desk.droppedSwitchCount += 1
             return
         }
-        desk.pendingSwitch = (info.id, target.id, now + desk.switchLatency, desk.mouseIsDown && desk.dragEngaged ? desk.grabbed : nil)
+        var held = desk.mouseIsDown && desk.dragEngaged ? desk.grabbed : nil
+        if let id = desk.carried, !desk.dockIgnoresCarry { held = desk.windowTable.keys.first { $0.windowID == id } }
+        // A window only travels with the display it is on.
+        if let ref = held, let w = desk.windowTable[ref], desk.displayOwning(space: w.space)?.info.id != d.info.id { held = nil }
+        desk.pendingSwitch = (d.info.id, target.id, now + desk.switchLatency, held)
         desk.transitionEnd = now + desk.transitionDuration
+    }
+}
+
+public final class FakeWindowCarrier: WindowCarrier {
+    let desk: FakeDesktop
+    init(_ desk: FakeDesktop) { self.desk = desk }
+    public var isAvailable: Bool { desk.locked { desk.carrierAvailable } }
+    public func begin(_ window: CGWindowID) {
+        desk.locked { desk.carrierLog.append("begin \(window)"); desk.carried = window }
+    }
+    public func end(_ window: CGWindowID) {
+        desk.locked { desk.carrierLog.append("end \(window)"); desk.carried = nil }
+    }
+}
+
+public final class FakeDesktopReorderer: DesktopReordering {
+    let desk: FakeDesktop
+    init(_ desk: FakeDesktop) { self.desk = desk }
+    public var isAvailable: Bool { desk.locked { desk.reorderAvailable } }
+    public func move(space: SpaceID, display: DisplayID, to position: Int) -> Bool {
+        desk.locked {
+            desk.reorderLog.append(position)
+            guard desk.reorderAvailable,
+                  let d = desk.displayList.firstIndex(where: { $0.info.id == display }),
+                  let from = desk.displayList[d].spaces.firstIndex(where: { $0.id == space }),
+                  desk.displayList[d].spaces.indices.contains(position) else { return false }
+            guard !desk.reorderIgnored else { return true }
+            let moved = desk.displayList[d].spaces.remove(at: from)
+            desk.displayList[d].spaces.insert(moved, at: position)
+            desk.reindex()
+            return true
+        }
     }
 }
 

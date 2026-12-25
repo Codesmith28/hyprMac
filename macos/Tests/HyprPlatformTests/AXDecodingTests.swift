@@ -144,6 +144,17 @@ import Testing
         #expect(r?.isSelf == false)
     }
 
+    @Test func listingAnAppKeepsElementsOfOtherSpaces() {
+        let a = WindowRef(pid: 1, windowID: 1), b = WindowRef(pid: 1, windowID: 2)
+        var cache = WindowElementCache<Int>()
+        let first = cache.store([(a, 1), (b, 2), (a, 3)])
+        let second = cache.store([(b, 4)]) // `a` is on another Space now
+        #expect(first == [a, b] && second == [b])
+        #expect(cache[a] == 1 && cache[b] == 4)
+        cache.forget(pid: 1)
+        #expect(cache[a] == nil && cache[b] == nil)
+    }
+
     @Test func systemBackendInitSetsGlobalTimeoutSafely() {
         let ax = SystemAXBackend(messagingTimeout: 0.25)
         ax.setMessagingTimeout(pid: getpid(), seconds: 5) // documented no-op

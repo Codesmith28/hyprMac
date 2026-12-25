@@ -58,6 +58,8 @@ public final class GeometryExecutor: @unchecked Sendable {
     private var pending: [WindowRef: Target] = [:]
     private var scheduled = Set<WindowRef>()
     private var queues: [pid_t: DispatchQueue] = [:]
+    /// Apps whose enhanced UI we switched off and couldn't switch back on yet.
+    private var enhancedUIOwed = Set<pid_t>()
     private let group = DispatchGroup()
     private var stats = Stats()
 
@@ -114,6 +116,8 @@ public final class GeometryExecutor: @unchecked Sendable {
         lock.lock()
         newest = newest.filter { $0.key.pid != pid }
         pending = pending.filter { $0.key.pid != pid }
+        queues[pid] = nil
+        enhancedUIOwed.remove(pid)
         lock.unlock()
         echo.forget(pid: pid)
     }
@@ -128,6 +132,8 @@ public final class GeometryExecutor: @unchecked Sendable {
     }
 
     // MARK: - scheduling
+
+    var queueCount: Int { lock.lock(); defer { lock.unlock() }; return queues.count }
 
     private func queue(for pid: pid_t) -> DispatchQueue {
         if let q = queues[pid] { return q }
@@ -215,11 +221,20 @@ public final class GeometryExecutor: @unchecked Sendable {
     }
 
     /// Apps with `AXEnhancedUserInterface` on animate and undershoot resizes; switch it off for
-    /// the writes and back on afterwards, even when a write throws.
+    /// the writes and back on afterwards, even when a write throws. If switching it back on fails
+    /// (hung app), the next write tries again.
     private func withEnhancedUserInterfaceOff(pid: pid_t, _ body: () throws -> Void) throws {
-        let enhanced = (try? ax.enhancedUserInterface(pid: pid)) ?? false
+        lock.lock(); let owed = enhancedUIOwed.contains(pid); lock.unlock()
+        let enhanced = owed || ((try? ax.enhancedUserInterface(pid: pid)) ?? false)
         if enhanced { try? ax.setEnhancedUserInterface(false, pid: pid) }
-        defer { if enhanced { try? ax.setEnhancedUserInterface(true, pid: pid) } }
+        defer {
+            if enhanced {
+                let restored = (try? ax.setEnhancedUserInterface(true, pid: pid)) != nil
+                lock.lock()
+                if restored { enhancedUIOwed.remove(pid) } else { enhancedUIOwed.insert(pid) }
+                lock.unlock()
+            }
+        }
         try body()
     }
 
