@@ -154,6 +154,7 @@ html {
   color: var(--text);
   line-height: 1.6;
   scroll-behavior: smooth;
+  scroll-padding-top: 57px; /* the sticky header */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -399,7 +400,7 @@ a:hover {
 
 .hero-right-col {
   flex: 1 1 540px;
-  max-width: 580px;
+  max-width: 600px;
   display: flex;
   justify-content: center;
 }
@@ -434,8 +435,7 @@ a:hover {
 }
 
 [data-theme="dark"] .brand-icon,
-[data-theme="dark"] .hero-brand-icon,
-.menubar-icon {
+[data-theme="dark"] .hero-brand-icon {
   filter: brightness(0) invert(1);
 }
 
@@ -470,23 +470,6 @@ a:hover {
   line-height: 1.7;
   margin-bottom: 24px;
   max-width: var(--content-measure);
-}
-
-/* Desktop Preview Stage */
-.hero-desktop-preview {
-  width: 100%;
-  max-width: 580px;
-  height: 380px;
-  background-color: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-outer);
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  user-select: none;
-  box-sizing: border-box;
-  box-shadow: var(--preview-shadow);
 }
 
 /* Subtle, Craftsperson Scroll Indicator */
@@ -582,6 +565,16 @@ a:hover {
   box-shadow: 0 0 0 transparent, inset 0 1px 0 rgba(0, 0, 0, 0.1);
 }
 
+/* Keys inside a sentence */
+p .kbd,
+li .kbd {
+  --key-icon: 11px;
+  min-width: 21px;
+  height: 21px;
+  padding: 3px 5px;
+  font-size: 11px;
+}
+
 .keycap-row {
   display: flex;
   align-items: center;
@@ -656,6 +649,10 @@ a:hover {
   white-space: normal;
   overflow-wrap: anywhere;
   flex: 1;
+}
+
+.cmd-text .pipe {
+  white-space: nowrap;
 }
 
 .btn-copy {
@@ -758,7 +755,7 @@ a:hover {
 }
 
 .feature-text-col {
-  flex: 1 1 45%;
+  flex: 1 1 40%;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -790,125 +787,13 @@ a:hover {
 }
 
 .feature-anim-col {
-  flex: 1 1 55%;
+  flex: 1 1 60%;
+  max-width: 720px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.feature-anim {
-  width: 100%;
-  max-width: 540px;
-  height: 330px;
-  background-color: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-outer);
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.03);
-}
-
-/* ==========================================================================
-   macOS Window Chrome, Traffic Lights & Authentic Details
-   ========================================================================== */
-.mac-window {
-  border-radius: var(--radius-card);
-  border: 1px solid var(--win-border);
-  background-color: var(--win-body);
-}
-
-.mac-titlebar {
-  height: 24px;
-  background-color: var(--win-titlebar);
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  padding: 0 9px;
-  gap: 8px;
-  user-select: none;
-}
-
-.traffic-lights {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Refined 9px traffic lights with subtle 0.5px inner strokes */
-.traffic-lights .tl {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  display: inline-block;
-  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.35);
-}
-
-.traffic-lights .tl-red { background-color: #ff5f57; }
-.traffic-lights .tl-yellow { background-color: #febc2e; }
-.traffic-lights .tl-green { background-color: #28c840; }
-
-.win-title {
-  font-size: 10.5px;
-  color: var(--win-title-color);
-  font-family: monospace;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Code Editor in Window 3 (replacing repetitive calculator in feature 1) */
-.dummy-code {
-  background-color: var(--win-body);
-  color: var(--text);
-  font-family: monospace;
-  font-size: 9.5px;
-  line-height: 1.55;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  overflow: hidden;
-  height: 100%;
-  box-sizing: border-box;
-}
-
-.code-line {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* OSD HUD Capsules */
-.hero-osd-pill {
-  position: absolute;
-  bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--osd-bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  padding: 6px 14px;
-  font-size: 11px;
-  color: var(--text-bright);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  z-index: 30;
-  pointer-events: none;
-}
-
-.hero-space-badge,
-.menu-space-badge {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 2px 7px;
-  font-size: 9.5px;
-}
 
 /* ==========================================================================
    Comparison Matrix & Cheatsheet Tables
@@ -929,16 +814,16 @@ a:hover {
   margin-bottom: 8px;
 }
 
-.matrix-table,
 .cheatsheet-video {
   display: block;
   width: 100%;
   max-width: 760px;
   height: auto;
-  margin-bottom: 32px;
+  margin: 0 auto 32px;
   border-radius: var(--radius-card);
 }
 
+.matrix-table,
 .cheatsheet-table {
   width: 100%;
   border-collapse: collapse;
@@ -1122,7 +1007,7 @@ a:hover {
    ========================================================================== */
 
 /* Tablets & Small Laptops (<= 1040px) */
-@media (max-width: 1040px) {
+@media (max-width: 1180px) {
   .hero-section {
     padding: 44px 0 48px;
     min-height: auto;
@@ -1140,9 +1025,6 @@ a:hover {
     width: 100%;
   }
 
-  .hero-desktop-preview {
-    max-width: 100%;
-  }
 
   .hero-scroll-indicator {
     position: static;
@@ -1226,9 +1108,6 @@ a:hover {
     width: 100%;
   }
 
-  .feature-anim {
-    max-width: 100%;
-  }
 
   .targets-grid {
     grid-template-columns: 1fr;
