@@ -40,6 +40,7 @@ private enum Art {
         switch kind {
         case .switchDesktop: switchDesktop(&gc, p)
         case .throwWindow: throwWindow(&gc, p)
+        case .moveDesktop: moveDesktop(&gc, p)
         case .focus: focus(&gc, p)
         case .swap: swap(&gc, p)
         case .reSplit: reSplit(&gc, p)
@@ -133,6 +134,19 @@ private enum Art {
             layer.opacity = 0.25 * min(max(fade, 0), 1)
             layer.stroke(path, with: .color(accent), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
         }
+    }
+
+    /// The highlighted desktop moves two places along; the others shift to make room.
+    static func moveDesktop(_ gc: inout GraphicsContext, _ p: Double) {
+        let w = 22.0, h = 26.0, gap = 6.0, y = 15.0
+        let x0 = (88 - (3 * w + 2 * gap)) / 2
+        let t = seg(p, 0.2, 0.55) - seg(p, 0.78, 0.95)
+        func slot(_ i: Double) -> CGRect { CGRect(x: x0 + i * (w + gap), y: y, width: w, height: h) }
+        tile(&gc, slot(1 - t), fill: ink.opacity(0.06))
+        tile(&gc, slot(2 - t), fill: ink.opacity(0.06))
+        var r = slot(2 * t)
+        r.origin.y -= sin(t * .pi) * 9
+        hot(&gc, r)
     }
 
     /// Focus ring walks the tiles.

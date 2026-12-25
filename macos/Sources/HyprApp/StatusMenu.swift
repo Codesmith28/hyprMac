@@ -1,10 +1,13 @@
 import AppKit
+import HyprKit
 
 /// The menu-bar icon and its menu. Actions are `@objc` methods on `AppDelegate`; this type only builds
 /// the items and keeps their titles and states in step with what the delegate tells it.
 final class StatusMenu {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private weak var target: AppDelegate?
+    private let pausedRow: NSMenuItem
+    private let focusedRow: NSMenuItem
     private let pauseItem: NSMenuItem
     private let osdItem: NSMenuItem
     private let loginItem: NSMenuItem
@@ -17,9 +20,14 @@ final class StatusMenu {
         func item(_ title: String, _ action: Selector?) -> NSMenuItem {
             NSMenuItem(title: title, action: action, keyEquivalent: "")
         }
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-        let title = item("hyprMac \(version)", nil)
+        let title = item("hyprMac \(DoctorReport.appVersion)", nil)
         title.isEnabled = false
+        pausedRow = item("", nil)
+        focusedRow = item("", nil)
+        for row in [pausedRow, focusedRow] {
+            row.isEnabled = false
+            row.isHidden = true
+        }
         pauseItem = item("Pause Tiling", #selector(AppDelegate.togglePause))
         osdItem = item("OSD Popups", #selector(AppDelegate.toggleOSD))
         loginItem = item("Launch at Login", #selector(AppDelegate.toggleLogin))
@@ -31,10 +39,11 @@ final class StatusMenu {
         let menu = NSMenu()
         // No key equivalents: an accessory app's menu can never receive them.
         for entry in [
-            title, .separator(),
+            title, pausedRow, focusedRow, .separator(),
             pauseItem,
             item("Retile All Windows", #selector(AppDelegate.retile)),
             item("Flip Split of Focused Window", #selector(AppDelegate.flipSplit)),
+            item("Forget Saved Window States", #selector(AppDelegate.forgetWindowStates)),
             .separator(),
             osdItem, loginItem,
             .separator(),
@@ -42,7 +51,7 @@ final class StatusMenu {
             item("Reveal Configuration in Finder", #selector(AppDelegate.revealConfig)),
             item("Reload Configuration", #selector(AppDelegate.reloadConfig)),
             item("Keyboard Shortcuts…", #selector(AppDelegate.showShortcuts)),
-            item("Copy Log Command", #selector(AppDelegate.copyLogCommand)),
+            item("Copy Diagnostics", #selector(AppDelegate.copyDiagnostics)),
             .separator(),
             statusParent, grantInputItem,
             .separator(),
@@ -56,12 +65,43 @@ final class StatusMenu {
         setIcon("square.split.2x2")
     }
 
+    /// Why nothing is being tiled; nil while it runs.
+    static func pauseText(started: Bool, reason: PauseReason?) -> String? {
+        guard started else { return "Waiting for Accessibility" }
+        switch reason {
+        case .user: return "Paused by you"
+        case .stageManager: return "Paused: Stage Manager is on"
+        case nil: return nil
+        }
+    }
+
+    /// "Safari: tiled" / "Safari: floating (small window)".
+    static func focusedText(_ status: FocusedWindowStatus?) -> String? {
+        guard let status else { return nil }
+        let app = status.app ?? "Window"
+        guard let reason = status.floating else { return "\(app): tiled" }
+        let why = switch reason {
+        case .user: "your choice"
+        case .small: "small window"
+        case .appRule: "app rule"
+        case .titleRule: "title rule"
+        case .fights: "kept moving away"
+        case .notTileable: "dialog or fixed size"
+        }
+        return "\(app): floating (\(why))"
+    }
+
     /// Dimmed while tiling is paused or waiting for Accessibility.
     func setDimmed(_ dimmed: Bool) { statusItem.button?.appearsDisabled = dimmed }
 
     /// `controllerPaused` is nil before tiling has started: the icon then shows "paused" but the menu
     /// still offers "Pause Tiling".
-    func update(controllerPaused: Bool?, osdEnabled: Bool, login: LoginItem, snapshot: SystemSnapshot) {
+    func update(controllerPaused: Bool?, osdEnabled: Bool, login: LoginItem,
+                pauseText: String?, focusedText: String?, snapshot: SystemSnapshot) {
+        for (row, text) in [(pausedRow, pauseText), (focusedRow, focusedText)] {
+            row.title = text ?? ""
+            row.isHidden = text == nil
+        }
         pauseItem.title = (controllerPaused ?? false) ? "Resume Tiling" : "Pause Tiling"
         let paused = controllerPaused ?? true
         setDimmed(paused)

@@ -11,6 +11,17 @@ if options.checkConfig {
                          err: { FileHandle.standardError.write(Data(($0 + "\n").utf8)) }))
 }
 
+// `--version` and `--doctor` print and exit too, so they work while the app is running.
+if options.showVersion {
+    print("hyprMac \(DoctorReport.appVersion)")
+    exit(0)
+}
+if options.doctor {
+    let config = options.configPath.map { URL(fileURLWithPath: $0) } ?? ConfigStore.defaultPath
+    print(DoctorReport.current(configURL: config, appRunning: false).text, terminator: "")
+    exit(0)
+}
+
 // Enforce single instance per user session.
 let instanceLock = SingleInstanceLock()
 switch instanceLock.acquire() {

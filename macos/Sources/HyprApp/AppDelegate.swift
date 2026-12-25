@@ -76,11 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
         let c = Coordinator.live(configPath: configPath, appStateStore: stateStore)
         c.delegate = self
         controller = c
+        // Before start(), so no state callback can see "running" and overwrite the saved pause.
+        if settings.paused { c.setPaused(true, reason: "user") }
         c.start()
         if options.eventLogPath == nil {
-            SpaceCreator.ensureMinimumDesktops()
+            SpaceCreator.createDesktopsIfRequested()
         }
-        if settings.paused { c.setPaused(true, reason: "user") }
         services?.stop()
         services = BackgroundServices(controller: c, configPath: configPath)
         services?.start()
@@ -95,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
         }
     }
 
-    /// SIGHUP reloads the config; SIGTERM/SIGINT quit cleanly (tiling stopped,
+    /// SIGHUP reloads the config; SIGUSR1 writes the doctor report; SIGTERM/SIGINT quit cleanly (tiling stopped,
     /// observers and hotkeys released) instead of dying mid-write.
     private func installSignalHandlers() {
         func on(_ sig: Int32, _ handler: @escaping () -> Void) {
@@ -106,8 +107,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
             signalSources.append(src)
         }
         on(SIGHUP) { [weak self] in self?.controller?.reloadConfig() }
+        on(SIGUSR1) { [weak self] in self?.writeDoctorReport() }
         on(SIGTERM) { NSApp.terminate(nil) }
         on(SIGINT) { NSApp.terminate(nil) }
+    }
+
+    // MARK: - doctor
+
+    private func doctorReport() -> String {
+        DoctorReport.current(configURL: configURL, appRunning: true, controller: controller,
+                             inputMonitoringRequested: requestedInputMonitoring).text
+    }
+
+    /// `hyprmac --doctor` waits for this file, prints it and deletes it.
+    private func writeDoctorReport() {
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("hyprmac-doctor.txt")
+        do {
+            try doctorReport().write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            log.error("doctor report failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     // MARK: - menu
@@ -120,7 +139,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
         if CGPreflightListenEventAccess(), !spaceKeysRunning {
             controller?.retrySpaceKeyObserver()
         }
-        statusMenu.update(controllerPaused: controller?.isPaused, osdEnabled: osdEnabled, login: login,
+        let paused = controller?.isPaused
+        statusMenu.update(controllerPaused: paused, osdEnabled: osdEnabled, login: login,
+                          pauseText: StatusMenu.pauseText(started: controller != nil, reason: controller?.pauseReason),
+                          focusedText: paused == false ? StatusMenu.focusedText(controller?.focusedWindow) : nil,
                           snapshot: SystemSnapshot.current(keys: keyBindings,
                                                            spaceKeyObserverRunning: spaceKeysRunning,
                                                            inputMonitoringRequested: requestedInputMonitoring))
@@ -142,13 +164,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     /// The menu's OSD choice, else the config's `osd_popup` (true before tiling has started).
     private var osdEnabled: Bool { settings.osdEnabled(configDefault: controller?.osdPopup ?? true) }
 
-    @objc func togglePause() {
-        guard let c = controller else { return }
-        let paused = !c.isPaused
-        c.setPaused(paused, reason: "user")
-        settings.paused = paused
-        refreshMenu()
-    }
+    /// The choice is saved in `tilingStateChanged`, which also covers the `toggle_pause` hotkey.
+    @objc func togglePause() { controller?.togglePause() }
+    @objc func forgetWindowStates() { controller?.forgetSavedWindowStates() }
     @objc func retile() { controller?.retileAll() }
     @objc func flipSplit() { controller?.rotateFocusedSplit() }
     @objc func reloadConfig() { controller?.reloadConfig() }
@@ -156,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     @objc func showShortcuts() { cheatsheet.show() }
 
     @objc func toggleOSD() {
-        settings.osdPopupOverride = !osdEnabled
+        settings.toggleOSD(configDefault: controller?.osdPopup ?? true)
         refreshMenu()
     }
 
@@ -165,10 +183,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
         refreshMenu()
     }
 
-    @objc func copyLogCommand() {
+    @objc func copyDiagnostics() {
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.setString(AppDelegate.logCommand, forType: .string)
+        pb.setString("\(doctorReport())\nLog: \(AppDelegate.logCommand)\n", forType: .string)
     }
     static let logCommand = "log stream --level info --predicate 'subsystem == \"dev.codesmith28.hyprmac\"'"
 
@@ -249,7 +267,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     // dispatch_sync and traps, so always handle them on the next main-loop turn.
 
     func tilingStateChanged(_ controller: TilingController) {
-        DispatchQueue.main.async { [weak self] in self?.refreshMenu() }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, controller === self.controller else { return }
+            self.settings.rememberPause(controller.pauseReason)
+            self.refreshMenu()
+        }
     }
 
     func tiling(_ controller: TilingController, didPost notice: TilingNotice) {
@@ -258,10 +280,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
 
     private func handle(_ notice: TilingNotice, from controller: TilingController) {
         noticePresenter.present(notice)
-        if case .permissionLost = notice {
+        // Only once per controller, and no menu refresh for other notices: it spawns launchctl.
+        if case .permissionLost = notice, controller === self.controller {
             controller.stop()
+            self.controller = nil
             waitForPermission()
+            refreshMenu()
         }
-        refreshMenu()
     }
 }

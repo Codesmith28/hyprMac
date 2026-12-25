@@ -40,7 +40,7 @@ final class CheatsheetController: NSObject, NSWindowDelegate {
         let size = host.fittingSize
 
         let p = CheatsheetPanel(contentRect: NSRect(origin: .zero, size: size),
-                                styleMask: [.borderless], backing: .buffered, defer: false)
+                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.contentView = host
         p.isOpaque = false
         p.backgroundColor = .clear
@@ -55,7 +55,7 @@ final class CheatsheetController: NSObject, NSWindowDelegate {
         p.alphaValue = 0
         panel = p
 
-        NSApp.activate()
+        // No NSApp.activate(): the panel takes the keys while the user's app stays active.
         p.makeKeyAndOrderFront(nil)
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.14
