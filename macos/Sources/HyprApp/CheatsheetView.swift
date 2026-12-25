@@ -12,7 +12,7 @@ struct CheatsheetView: View {
             VStack(spacing: 0) {
                 ForEach(Array(entries.enumerated()), id: \.element.id) { i, entry in
                     CheatsheetRow(entry: entry)
-                    if i < entries.count - 1 { Divider().opacity(0.3).padding(.leading, 120) }
+                    if i < entries.count - 1 { Divider().opacity(0.3).padding(.leading, 104) }
                 }
             }
             .padding(.vertical, 4)
@@ -83,7 +83,7 @@ private struct CheatsheetRow: View {
     var body: some View {
         HStack(spacing: 16) {
             ShortcutIllustration(kind: entry.illustration)
-                .frame(width: 88, height: 56)
+                .frame(width: 72, height: 46) // all rows must fit a 13" screen
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

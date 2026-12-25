@@ -65,9 +65,7 @@ extension Coordinator {
         _ = try? deps.ax.raise(targetRef)
         activate(pid: targetRef.pid)
         if let targetFrame = lastTargets[targetId] ?? (try? deps.ax.frame(of: targetRef)) {
-            let center = CGPoint(x: targetFrame.midX, y: targetFrame.midY)
-            hoverGate.noteWarp(now: deps.clock.now()) // focus_follows_mouse must not react to our own warp
-            deps.poster.post(.warpCursor(center))
+            warpCursor(to: targetFrame)
         }
         EventLog.shared.emit("focus_direction", ["window": Int(targetRef.windowID), "direction": direction.rawValue])
     }
@@ -175,6 +173,12 @@ extension Coordinator {
         engine.space(of: id)
             ?? deps.displays.display(for: frame).flatMap { deps.spaces.activeSpace(display: $0.id) }
             ?? 0
+    }
+
+    /// Puts the cursor in the middle of `frame`.
+    func warpCursor(to frame: CGRect) {
+        hoverGate.noteWarp(now: deps.clock.now()) // focus_follows_mouse must not react to our own warp
+        deps.poster.post(.warpCursor(CGPoint(x: frame.midX, y: frame.midY)))
     }
 
     /// Brings the app to the front (`activate()` needs macOS 14).

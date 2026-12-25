@@ -30,6 +30,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
         extras: { [weak self] in CheatsheetCatalog.extras(for: self?.cheatsheetBindings ?? .defaults) })
     /// Registered apart from the tiling hotkeys, so it works while paused or before Accessibility is granted.
     private lazy var shortcutsHotkey = ShortcutsHotkey { [weak self] in self?.cheatsheet.toggle() }
+    private lazy var windowSwitcher = WindowSwitcherController(
+        takeSnapshot: { [weak self] done in
+            guard let controller = self?.controller else { return done(nil) }
+            controller.takeSwitcherSnapshot(done)
+        },
+        focus: { [weak self] in self?.controller?.focus($0) })
 
     init(options: AppOptions) { self.options = options }
 
@@ -276,6 +282,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
 
     func tiling(_ controller: TilingController, didPost notice: TilingNotice) {
         DispatchQueue.main.async { [weak self] in self?.handle(notice, from: controller) }
+    }
+
+    /// Comes straight from the hotkey handler on main, not from the coordinator queue: no async hop needed.
+    func tiling(_ controller: TilingController, didPressSwitcher trigger: KeySpec, backwards: Bool) {
+        cheatsheet.hide()
+        windowSwitcher.press(trigger, backwards: backwards)
     }
 
     private func handle(_ notice: TilingNotice, from controller: TilingController) {

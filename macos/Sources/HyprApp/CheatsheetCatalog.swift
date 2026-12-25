@@ -4,7 +4,7 @@ import HyprPlatform
 struct CheatsheetEntry: Equatable, Identifiable {
     /// Which animation illustrates the shortcut.
     enum Illustration: String, CaseIterable {
-        case switchDesktop, throwWindow, moveDesktop, focus, swap, reSplit, toggleFloat, fullscreen, center, help
+        case switchDesktop, windowSwitcher, throwWindow, moveDesktop, focus, swap, reSplit, toggleFloat, fullscreen, center, help
     }
 
     var id: Illustration { illustration }
@@ -38,6 +38,10 @@ enum CheatsheetCatalog {
         if !keys.switchModifiers.isEmpty {
             list.append(.init(illustration: .switchDesktop, title: "Switch desktop", detail: "Jump to Desktop N",
                               keys: [caps(keys.switchModifiers) + ["1–9"]]))
+        }
+        if let spec = keys.windowSwitcher {
+            let detail = "Hold \(spec.modifiers.symbols), tap \(ShortcutList.keyGlyph(spec.key)) to pick, let go to switch"
+            list.append(.init(illustration: .windowSwitcher, title: "Switch window", detail: detail, keys: [caps(spec)]))
         }
         if !keys.throwModifiers.isEmpty {
             list.append(.init(illustration: .throwWindow, title: "Throw window",

@@ -27,6 +27,10 @@ public protocol TilingController: AnyObject {
     func forgetSavedWindowStates()
     /// Re-attempts starting the native Desktop switch key observer (e.g. after Input Monitoring becomes available).
     func retrySpaceKeyObserver()
+    /// Takes the window switcher's snapshot; `done` runs on the main thread. Nil when switching isn't possible right now.
+    func takeSwitcherSnapshot(_ done: @escaping (SwitcherSnapshot?) -> Void)
+    /// Focuses what the user picked in the window switcher, showing its Desktop first.
+    func focus(_ selection: SwitcherSelection)
 }
 
 public enum PauseReason: String, Equatable, Sendable {
@@ -93,4 +97,6 @@ public enum TilingNotice: Equatable {
 public protocol TilingControllerDelegate: AnyObject {
     func tiling(_ controller: TilingController, didPost notice: TilingNotice)
     func tilingStateChanged(_ controller: TilingController)
+    /// The window switcher shortcut was pressed. On the main thread.
+    func tiling(_ controller: TilingController, didPressSwitcher trigger: KeySpec, backwards: Bool)
 }

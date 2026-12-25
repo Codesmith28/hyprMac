@@ -39,6 +39,7 @@ private enum Art {
     static func draw(_ kind: CheatsheetEntry.Illustration, in gc: inout GraphicsContext, phase p: Double) {
         switch kind {
         case .switchDesktop: switchDesktop(&gc, p)
+        case .windowSwitcher: windowSwitcher(&gc, p)
         case .throwWindow: throwWindow(&gc, p)
         case .moveDesktop: moveDesktop(&gc, p)
         case .focus: focus(&gc, p)
@@ -106,6 +107,24 @@ private enum Art {
             let on = max(0, 1 - abs(pos - Double(i)))
             let dot = Path(ellipseIn: CGRect(x: 44 - 8 + Double(i) * 8 - 1.75, y: 46, width: 3.5, height: 3.5))
             gc.fill(dot, with: .color(on > 0.5 ? accent : ink.opacity(0.22)))
+        }
+    }
+
+    /// Highlight steps across the windows of three desktop cards.
+    static func windowSwitcher(_ gc: inout GraphicsContext, _ p: Double) {
+        let cards = (0..<3).map { CGRect(x: 4 + Double($0) * 28, y: 16, width: 24, height: 24) }
+        let windows: [(card: Int, rect: CGRect)] = [
+            (0, CGRect(x: 6, y: 18, width: 9, height: 20)), (0, CGRect(x: 17, y: 18, width: 9, height: 20)),
+            (1, CGRect(x: 34, y: 18, width: 20, height: 9)), (1, CGRect(x: 34, y: 29, width: 20, height: 9)),
+            (2, CGRect(x: 62, y: 18, width: 20, height: 20)),
+        ]
+        let selected = min(Int(p * Double(windows.count)), windows.count - 1)
+        for (i, card) in cards.enumerated() {
+            let on = windows[selected].card == i
+            tile(&gc, card, fill: ink.opacity(0.04), stroke: on ? accent : ink.opacity(0.18))
+        }
+        for (i, window) in windows.enumerated() {
+            if i == selected { hot(&gc, window.rect) } else { tile(&gc, window.rect) }
         }
     }
 

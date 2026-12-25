@@ -18,6 +18,7 @@ final class ReentrantDelegate: TilingControllerDelegate, @unchecked Sendable {
         let p = controller.isPaused
         lock.lock(); seen.append((nil, p)); lock.unlock()
     }
+    func tiling(_ controller: TilingController, didPressSwitcher trigger: KeySpec, backwards: Bool) {}
     var snapshot: [(TilingNotice?, Bool)] { lock.lock(); defer { lock.unlock() }; return seen }
 }
 

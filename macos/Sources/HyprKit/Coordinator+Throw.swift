@@ -189,7 +189,7 @@ extension Coordinator {
         return deps.spaces.space(id: deps.spaces.activeSpace(display: main.id), displays: ids)?.index
     }
 
-    private func currentDisplay() -> DisplayID? {
+    func currentDisplay() -> DisplayID? {
         if let pid = try? deps.ax.focusedApplication(), let w = try? deps.ax.focusedWindow(pid: pid),
            let frame = try? deps.ax.frame(of: w), let d = deps.displays.display(for: frame) {
             return d.id

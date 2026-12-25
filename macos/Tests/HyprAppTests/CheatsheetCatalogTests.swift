@@ -28,6 +28,14 @@ struct CheatsheetCatalogTests {
         #expect(entry(.help)?.keys == [["⌥", "⇧", "/"]])
     }
 
+    @Test func windowSwitcherFollowsItsBinding() {
+        #expect(entry(.windowSwitcher)?.keys == [["⌥", "⇥"]])
+        #expect(entry(.windowSwitcher)?.detail == "Hold ⌥, tap ⇥ to pick, let go to switch")
+        var keys = KeyBindings.defaults
+        keys.windowSwitcher = nil
+        #expect(entry(.windowSwitcher, keys) == nil)
+    }
+
     @Test func followsCustomBindings() {
         var keys = KeyBindings.defaults
         keys.toggleFloat = KeySpec(parsing: "ctrl+alt+g")!
