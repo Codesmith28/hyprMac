@@ -56,10 +56,10 @@ Extras extras(const std::string &lua) {
 bool has(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 const char *kDefaultJson =
-    R"({"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt","rotate_split":"alt+shift+r"},"rules":{"ignore":[],"float":[]},"osd_popup":true})";
+    R"({"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt","window_switcher":"alt+tab","rotate_split":"alt+shift+r"},"rules":{"ignore":[],"float":[]},"osd_popup":true})";
 
 const char *kShippedExampleJson =
-    R"({"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt","center_window":"alt+shift+c","toggle_fullscreen":"alt+shift+cmd+f","focus_left":"alt+shift+h","focus_down":"alt+shift+j","focus_up":"alt+shift+k","focus_right":"alt+shift+l","move_left":"alt+shift+cmd+h","move_down":"alt+shift+cmd+j","move_up":"alt+shift+cmd+k","move_right":"alt+shift+cmd+l","rotate_split":"alt+shift+r"},"rules":{"ignore":["com.docker.docker","com.mongodb.compass"],"float":["com.apple.systempreferences","com.apple.calculator"]},"osd_popup":true})";
+    R"({"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt","window_switcher":"alt+tab","center_window":"alt+shift+c","toggle_fullscreen":"alt+shift+cmd+f","focus_left":"alt+shift+h","focus_down":"alt+shift+j","focus_up":"alt+shift+k","focus_right":"alt+shift+l","move_left":"alt+shift+cmd+h","move_down":"alt+shift+cmd+j","move_up":"alt+shift+cmd+k","move_right":"alt+shift+cmd+l","rotate_split":"alt+shift+r"},"rules":{"ignore":["com.docker.docker","com.mongodb.compass"],"float":["com.apple.systempreferences","com.apple.calculator"]},"osd_popup":true})";
 
 std::string parse_err(const char *text, bool key) {
     hypr::Chord c;
@@ -310,6 +310,23 @@ TEST_CASE("extras: move_desktop takes modifiers only and differs from throw and 
     CHECK(extras("config = { keys = { resize_left = 'ctrl+alt+shift+1' } }\n").err.empty());
 }
 
+TEST_CASE("extras: window_switcher is one chord, adds shift for backwards and its default gives way") {
+    auto e = extras("config = { keys = { window_switcher = 'Ctrl+Alt+Grave' } }\n");
+    CHECK(has(e.json, R"("window_switcher":"ctrl+alt+grave")"));
+    CHECK(extras("config = { keys = { window_switcher = 'alt+shift+tab' } }\n").err ==
+          "<path>: keys.window_switcher: must not use shift; adding shift goes backwards");
+    CHECK(extras("config = { keys = { window_switcher = 'alt+tab', resize_left = 'alt+tab' } }\n").err ==
+          "<path>: keys.resize_left: 'alt+tab' is already used by keys.window_switcher");
+    CHECK(has(extras("config = { keys = { window_switcher = 'alt+1' } }\n").err, "conflicts with the Desktop switch shortcut"));
+    for (const char *taken : {"alt+tab", "alt+shift+tab"}) {
+        CAPTURE(taken);
+        e = extras("config = { keys = { resize_left = '" + std::string(taken) + "' } }\n");
+        CHECK(e.err.empty());
+        CHECK(!has(e.json, "window_switcher"));
+        CHECK(has(e.json, "move_desktop"));
+    }
+}
+
 TEST_CASE("chord grammar: spaces around '+', and Shift alone only with f-keys") {
     hypr::Chord c;
     CHECK(hypr::parse_chord(" alt + shift +f ", true, c).empty());
@@ -340,7 +357,7 @@ TEST_CASE("extras: defaults equal the hard-coded behaviour") {
 TEST_CASE("extras: custom keys come back canonical") {
     auto e = extras("config = { keys = { throw = 'Ctrl+Alt', toggle_float = 'ALT+shift+Space', switch = 'ctrl' } }\n");
     REQUIRE(e.status == HM_OK);
-    CHECK(e.json == R"({"keys":{"throw":"ctrl+alt","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+space","switch":"ctrl","rotate_split":"alt+shift+r"},)"
+    CHECK(e.json == R"({"keys":{"throw":"ctrl+alt","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+space","switch":"ctrl","window_switcher":"alt+tab","rotate_split":"alt+shift+r"},)"
                     R"("rules":{"ignore":[],"float":[]},"osd_popup":true})");
     e = extras("config = { keys = { toggle_float = 'ctrl+alt+t' } }\n");  // partial table: others keep defaults
     REQUIRE(e.status == HM_OK);

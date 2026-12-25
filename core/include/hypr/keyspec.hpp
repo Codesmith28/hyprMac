@@ -42,6 +42,7 @@ struct Keys {
     Chord switch_to{kModAlt, ""};
     Chord move_desktop{kModCtrl | kModAlt | kModShift, ""};  // + 1-9: move the current Desktop to position N
     Chord prefix{0, ""};
+    Chord window_switcher{kModAlt, "tab"};  // + shift goes backwards
     Chord center_window{0, ""};
     Chord toggle_fullscreen{0, ""};  // empty = default (prefix + cmd + f, i.e. alt+shift+cmd+f)
     Chord focus_left{0, ""};
@@ -77,6 +78,7 @@ inline constexpr KeyBinding kBindingKeys[] = {
     {"throw", &Keys::throw_to, true},      {"move_desktop", &Keys::move_desktop, true},
     {"toggle_float", &Keys::toggle_float},
     {"switch", &Keys::switch_to, true},    {"prefix", &Keys::prefix, true},
+    {"window_switcher", &Keys::window_switcher},
     {"center_window", &Keys::center_window}, {"toggle_fullscreen", &Keys::toggle_fullscreen},
     {"focus_left", &Keys::focus_left},     {"focus_down", &Keys::focus_down},
     {"focus_up", &Keys::focus_up},         {"focus_right", &Keys::focus_right},
@@ -114,7 +116,8 @@ struct Extras {
 // shortcuts in effect (set or default) are the same. "" when fine, else a message that already carries its "keys.<name>:" prefix.
 std::string validate_keys(const Keys &keys);
 
-// Compact JSON: {"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt"},
+// Compact JSON: {"keys":{"throw":"alt+shift","move_desktop":"ctrl+alt+shift","toggle_float":"alt+shift+f","switch":"alt",
+//                        "window_switcher":"alt+tab"},
 //                "rules":{"ignore":[...],"float":[...]}}
 // v0.3.0 options appear only when set (default = absent): rules.float_title / ignore_title (lists),
 // rules.desktop ({"bundle.id":3}), and top-level "smart_gaps", "focus_follows_mouse" (true) and
