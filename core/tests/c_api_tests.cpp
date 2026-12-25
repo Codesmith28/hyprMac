@@ -48,7 +48,7 @@ std::string dump(const hm_engine *e, hm_space_id space) {
 
 TEST_SUITE("c_api") {
 
-TEST_CASE("hm_version") { CHECK(std::string(hm_version()) == "0.3.6"); }
+TEST_CASE("hm_version") { CHECK(std::string(hm_version()) == "0.3.7"); }
 
 TEST_CASE("engine create and destroy") {
     hm_engine *e = hm_engine_create(nullptr);

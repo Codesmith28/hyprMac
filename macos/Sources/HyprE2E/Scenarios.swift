@@ -12,7 +12,7 @@ enum Catalog {
         throwRapid, missingSpaceNotice, displayCache, configReload, badConfigSurvives,
         floatSmall, customKeys, userResize,
         focusLeftRight, moveSwap, centerWindow, fullscreenHotkey, rotateSplit, pauseHotkey, resizeZoom,
-        throwAndBack, throwNoTitlebar, moveDesktop, focusAcrossDisplays,
+        throwAndBack, throwNoTitlebar, moveDesktop, windowSwitcher, focusAcrossDisplays,
     ]
 
     static func named(_ name: String) -> Scenario? { all.first { $0.name == name } }

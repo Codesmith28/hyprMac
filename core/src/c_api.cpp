@@ -88,7 +88,7 @@ long hypr::diag::live_plan_buffers() { return g_live_plan_buffers.load(std::memo
 
 extern "C" {
 
-const char *hm_version(void) { return "0.3.6"; }
+const char *hm_version(void) { return "0.3.7"; }
 
 hm_engine *hm_engine_create(const hm_config *cfg) {
     try {
@@ -182,14 +182,6 @@ hm_status hm_engine_resize_step(hm_engine *engine, hm_window_id window, hm_direc
     hypr::Direction d;
     if (!to_direction(dir, d)) return HM_ERR_INVALID_ARGUMENT;
     return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.resize_step(window, d, plan); });
-}
-
-hm_status hm_engine_move_beside(hm_engine *engine, hm_window_id window, hm_window_id target, hm_direction side,
-                                hm_plan *out) {
-    if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
-    hypr::Direction d;
-    if (!to_direction(side, d)) return HM_ERR_INVALID_ARGUMENT;
-    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.move_beside(window, target, d, plan); });
 }
 
 hm_status hm_engine_equalize(hm_engine *engine, hm_space_id space, hm_plan *out) {

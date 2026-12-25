@@ -11,6 +11,7 @@ final class RecordingDelegate: TilingControllerDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var list: [TilingNotice] = []
     private var changes = 0
+    private var switcher: [Bool] = []
 
     func tiling(_ controller: TilingController, didPost notice: TilingNotice) {
         lock.lock(); list.append(notice); lock.unlock()
@@ -18,6 +19,11 @@ final class RecordingDelegate: TilingControllerDelegate, @unchecked Sendable {
     func tilingStateChanged(_ controller: TilingController) {
         lock.lock(); changes += 1; lock.unlock()
     }
+    func tiling(_ controller: TilingController, didPressSwitcher trigger: KeySpec, backwards: Bool) {
+        lock.lock(); switcher.append(backwards); lock.unlock()
+    }
+    /// The `backwards` of every window switcher press.
+    var switcherPresses: [Bool] { lock.lock(); defer { lock.unlock() }; return switcher }
     var notices: [TilingNotice] { lock.lock(); defer { lock.unlock() }; return list }
     var stateChanges: Int { lock.lock(); defer { lock.unlock() }; return changes }
     func count(_ n: TilingNotice) -> Int { notices.filter { $0 == n }.count }

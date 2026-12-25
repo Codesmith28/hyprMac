@@ -26,6 +26,13 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
         #expect(Config.parseExtras(json: "nope") == nil)
     }
 
+    @Test func windowSwitcherParsesAndIsUnboundWhenAbsent() throws {
+        let base = #"{"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"altKEYS"},"rules":{"ignore":[],"float":[]}}"#
+        let custom = base.replacingOccurrences(of: "KEYS", with: #"","window_switcher":"ctrl+tab"#)
+        #expect(try #require(Config.parseExtras(json: custom)).keys.windowSwitcher?.display == "⌃TAB")
+        #expect(try #require(Config.parseExtras(json: base.replacingOccurrences(of: "KEYS", with: ""))).keys.windowSwitcher == nil)
+    }
+
     /// Letter keys configured in init.lua keep their arrow keys (with the same modifiers).
     @Test func configuredLetterKeysKeepArrows() throws {
         let json = #"{"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","focus_left":"alt+shift+h","focus_down":"alt+shift+j","focus_up":"alt+shift+k","focus_right":"alt+shift+l","move_left":"alt+shift+cmd+h"},"rules":{"ignore":[],"float":[]}}"#
@@ -39,7 +46,7 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
     }
 
     @Test func toggleFullscreenDefaultsToPrefixCmdFAndParses() throws {
-        let base = #"{"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","move_desktop":"ctrl+alt+shift"KEYS},"rules":{"ignore":[],"float":[]}}"#
+        let base = #"{"keys":{"throw":"alt+shift","toggle_float":"alt+shift+f","switch":"alt","move_desktop":"ctrl+alt+shift","window_switcher":"alt+tab"KEYS},"rules":{"ignore":[],"float":[]}}"#
         let d = try #require(Config.parseExtras(json: base.replacingOccurrences(of: "KEYS", with: ""))).keys
         #expect(d.toggleFullscreen.display == "⌥⇧⌘F" && d == .defaults)
         let custom = base.replacingOccurrences(of: "KEYS", with: #","toggle_fullscreen":"ctrl+alt+g""#)
@@ -84,7 +91,7 @@ config = { keys = { throw = "ctrl+alt", toggle_float = "ctrl+alt+t", switch = "c
         let h = Harness(config: ctrlAltKeys); h.start()
         let b = h.hotkeys.bindings
         #expect(b?.throwModifiers == [.control, .option] && b?.toggleFloat.display == "⌃⌥T")
-        #expect(h.hotkeys.registrations.count == 38)
+        #expect(h.hotkeys.registrations.count == 40)
         #expect(h.spaceKeys.modifiers == .maskControl)
         #expect(h.recorder.notices.isEmpty)
     }

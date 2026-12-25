@@ -77,8 +77,9 @@ public struct Config: Equatable {
 
         // Defensive programming: prefix is hardcoded in the binary to Option + Shift for native macOS safety.
         keys.prefix = [.option, .shift]
-        // The core leaves it out when its default clashes with a shortcut the config already uses.
+        // The core leaves these two out when their default clashes with a shortcut the config already uses.
         keys.moveDesktopModifiers = k["move_desktop"].flatMap(KeyModifiers.init(parsing:)) ?? []
+        keys.windowSwitcher = k["window_switcher"].flatMap(KeySpec.init(parsing:))
         if let cwStr = k["center_window"], let cw = KeySpec(parsing: cwStr) {
             keys.centerWindow = cw
         }

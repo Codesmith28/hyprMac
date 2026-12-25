@@ -13,6 +13,13 @@ struct CheatsheetCatalogTests {
         #expect(CheatsheetCatalog.entries(for: .defaults).map(\.illustration) == CheatsheetEntry.Illustration.allCases)
     }
 
+    @Test func columnsReadDownThenAcross() {
+        let all = CheatsheetCatalog.entries(for: .defaults) // 10 rows
+        let columns = CheatsheetCatalog.columns(all)
+        #expect(columns.left.count == 5)
+        #expect(columns.left + columns.right == all)
+    }
+
     @Test func defaultsRenderAsKeycaps() {
         #expect(entry(.switchDesktop)?.keys == [["⌥", "1–9"]])
         #expect(entry(.throwWindow)?.keys == [["⌥", "⇧", "1–9"]])
@@ -24,8 +31,15 @@ struct CheatsheetCatalogTests {
         #expect(entry(.center)?.keys == [["⌥", "⇧", "C"]])
         #expect(entry(.focus)?.keys == [["⌥", "⇧", "H/J/K/L"], ["⌥", "⇧", "←/↓/↑/→"]])
         #expect(entry(.swap)?.keys == [["⌥", "⇧", "⌘", "H/J/K/L"], ["⌥", "⇧", "⌘", "←/↓/↑/→"]])
-        #expect(entry(.reSplit)?.keys == [["⇧", "Drop"]])
         #expect(entry(.help)?.keys == [["⌥", "⇧", "/"]])
+    }
+
+    @Test func windowSwitcherFollowsItsBinding() {
+        #expect(entry(.windowSwitcher)?.keys == [["⌥", "⇥"]])
+        #expect(entry(.windowSwitcher)?.detail == "Hold ⌥, tap ⇥ to pick, let go to switch")
+        var keys = KeyBindings.defaults
+        keys.windowSwitcher = nil
+        #expect(entry(.windowSwitcher, keys) == nil)
     }
 
     @Test func followsCustomBindings() {
@@ -71,7 +85,7 @@ struct CheatsheetCatalogTests {
 
     @Test func extrasIncludeMouseGestures() {
         #expect(extra("Resize a tile") == .gesture("drag its edge"))
-        #expect(extra("Swap tiles") == .gesture("drop on a tile"))
+        #expect(extra("Swap tiles") == .gesture("drag its titlebar"))
     }
 
     @Test func helpShortcutIsPrefixSlash() {

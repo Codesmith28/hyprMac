@@ -6,12 +6,15 @@ public final class FakeWindowServer: WindowServerQuery {
     let desk: FakeDesktop
     init(_ desk: FakeDesktop) { self.desk = desk }
 
-    public func onscreenWindows() -> [OnscreenWindow] {
+    public func onscreenWindows() -> [OnscreenWindow] { allWindows().filter(\.isOnscreen) }
+
+    public func allWindows() -> [OnscreenWindow] {
         desk.locked {
             desk.resolvePendingSwitch()
             return desk.zOrder.compactMap { r in
-                guard let w = desk.windowTable[r], desk.onscreen(w) else { return nil }
-                return OnscreenWindow(id: r.windowID, pid: r.pid, layer: w.layer, bounds: w.frame, alpha: w.alpha)
+                guard let w = desk.windowTable[r] else { return nil }
+                return OnscreenWindow(id: r.windowID, pid: r.pid, layer: w.layer, bounds: w.frame, alpha: w.alpha,
+                                      isOnscreen: desk.onscreen(w))
             }
         }
     }

@@ -39,11 +39,11 @@ private enum Art {
     static func draw(_ kind: CheatsheetEntry.Illustration, in gc: inout GraphicsContext, phase p: Double) {
         switch kind {
         case .switchDesktop: switchDesktop(&gc, p)
+        case .windowSwitcher: windowSwitcher(&gc, p)
         case .throwWindow: throwWindow(&gc, p)
         case .moveDesktop: moveDesktop(&gc, p)
         case .focus: focus(&gc, p)
         case .swap: swap(&gc, p)
-        case .reSplit: reSplit(&gc, p)
         case .toggleFloat: toggleFloat(&gc, p)
         case .fullscreen: fullscreen(&gc, p)
         case .center: center(&gc, p)
@@ -109,6 +109,24 @@ private enum Art {
         }
     }
 
+    /// Highlight steps across the windows of three desktop cards.
+    static func windowSwitcher(_ gc: inout GraphicsContext, _ p: Double) {
+        let cards = (0..<3).map { CGRect(x: 4 + Double($0) * 28, y: 16, width: 24, height: 24) }
+        let windows: [(card: Int, rect: CGRect)] = [
+            (0, CGRect(x: 6, y: 18, width: 9, height: 20)), (0, CGRect(x: 17, y: 18, width: 9, height: 20)),
+            (1, CGRect(x: 34, y: 18, width: 20, height: 9)), (1, CGRect(x: 34, y: 29, width: 20, height: 9)),
+            (2, CGRect(x: 62, y: 18, width: 20, height: 20)),
+        ]
+        let selected = min(Int(p * Double(windows.count)), windows.count - 1)
+        for (i, card) in cards.enumerated() {
+            let on = windows[selected].card == i
+            tile(&gc, card, fill: ink.opacity(0.04), stroke: on ? accent : ink.opacity(0.18))
+        }
+        for (i, window) in windows.enumerated() {
+            if i == selected { hot(&gc, window.rect) } else { tile(&gc, window.rect) }
+        }
+    }
+
     /// A window leaves one desktop and lands on another.
     static func throwWindow(_ gc: inout GraphicsContext, _ p: Double) {
         let a = CGRect(x: 8, y: 8, width: 30, height: 40)
@@ -168,28 +186,6 @@ private enum Art {
         let other = lerp(bsp[1], bsp[0], t)
         tile(&gc, other)
         hot(&gc, moving)
-    }
-
-    /// A tile is dragged onto the bottom edge of its neighbour; the pair re-splits from side by side to stacked.
-    static func reSplit(_ gc: inout GraphicsContext, _ p: Double) {
-        screenFrame(&gc)
-        let m = seg(p, 0.38, 0.56) - seg(p, 0.78, 0.94)
-        let a = lerp(CGRect(x: 14, y: 10, width: 29, height: 36), CGRect(x: 14, y: 29, width: 60, height: 17), m)
-        let b = lerp(CGRect(x: 47, y: 10, width: 27, height: 36), CGRect(x: 14, y: 10, width: 60, height: 17), m)
-        tile(&gc, b)
-        // Drop zone on the neighbour's bottom edge, lit while the dragged tile hovers there.
-        let drag = seg(p, 0.08, 0.3) * (1 - seg(p, 0.34, 0.4))
-        if drag > 0.01 {
-            var zone = gc
-            zone.opacity = drag
-            zone.fill(round(CGRect(x: 47, y: 37, width: 27, height: 9), 3), with: .color(accent.opacity(0.35)))
-            let from = CGPoint(x: a.midX, y: a.midY), to = CGPoint(x: 60.5, y: 38)
-            let c = CGPoint(x: lerp(from.x, to.x, drag), y: lerp(from.y, to.y, drag))
-            hot(&zone, CGRect(x: c.x - 9, y: c.y - 6, width: 18, height: 12))
-            tile(&gc, a, fill: ink.opacity(0.04), stroke: ink.opacity(0.12))
-        } else {
-            hot(&gc, a)
-        }
     }
 
     /// One tile pops out as a floating window and drops back in.

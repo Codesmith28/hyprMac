@@ -29,6 +29,10 @@ extension Coordinator {
             deps.hotkeys.onFocusDirection = { [weak self] dir in self?.focus(direction: dir) }
             deps.hotkeys.onMoveDirection = { [weak self] dir in self?.move(direction: dir) }
             deps.hotkeys.onMoveDesktop = { [weak self] n in self?.moveCurrentDesktop(to: n) }
+            deps.hotkeys.onWindowSwitcher = { [weak self] backwards in
+                guard let self, let trigger = keys.windowSwitcher else { return }
+                delegate?.tiling(self, didPressSwitcher: trigger, backwards: backwards)
+            }
             let failed = deps.hotkeys.start(bindings: effective) { [weak self] n in self?.throwFocusedWindow(toSpace: n) }
             var unavailable: [String] = []
             if !failed.isEmpty {

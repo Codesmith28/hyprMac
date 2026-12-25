@@ -156,6 +156,9 @@ std::string validate_keys(const Keys &k) {
             return std::string("keys.move_desktop: must differ from keys.") + d.name + " (both are '" +
                    format_chord(k.move_desktop) + "')";
 
+    if (k.window_switcher.mods & kModShift)
+        return "keys.window_switcher: must not use shift; adding shift goes backwards";
+
     // Every shortcut in effect, under the name the user knows it by.
     std::vector<std::pair<std::string, Chord>> all;
     const Chord prefix{kModAlt | kModShift, ""};
@@ -170,6 +173,10 @@ std::string validate_keys(const Keys &k) {
     all.push_back({"the shortcuts cheatsheet", Chord{prefix.mods, "slash"}});
     add("center_window", k.center_window, prefix.mods, "c");
     add("toggle_fullscreen", k.toggle_fullscreen, moves, "f");
+    if (const Chord &w = k.window_switcher; !w.key.empty()) {
+        all.push_back({"keys.window_switcher", w});
+        all.push_back({"keys.window_switcher (with shift, backwards)", Chord{w.mods | kModShift, w.key}});
+    }
 
     const struct { const char *name; const Chord *set; unsigned mods; } groups[] = {
         {"focus", &k.focus_left, prefix.mods}, {"move", &k.move_left, moves}};

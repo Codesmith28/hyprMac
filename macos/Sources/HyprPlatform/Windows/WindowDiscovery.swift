@@ -209,16 +209,21 @@ public final class WindowDiscovery {
 
     /// Native tabs: several AX windows of one pid with an identical frame (±0.5 pt) where at
     /// most one is on screen collapse to the on-screen one (or the first, if none is).
-    /// Ghost-state windows are left alone.
+    /// So do the windows of one pid on a fullscreen Space showing only one of them. Other ghosts are left alone.
     public static func dedupeTabs(_ windows: [DiscoveredWindow], isOnscreen: (WindowRef) -> Bool) -> [DiscoveredWindow] {
         var drop = Set<WindowRef>()
-        for (i, w) in windows.enumerated() where !w.state.isGhost && !drop.contains(w.ref) {
+        for (i, w) in windows.enumerated() where !drop.contains(w.ref) {
+            let isFullscreen = w.state == .fullscreen && w.membership == .confirmed
+            guard isFullscreen || !w.state.isGhost else { continue }
             let group = windows[i...].filter {
-                !$0.state.isGhost && $0.ref.pid == w.ref.pid && $0.frame.isApproximately(w.frame, tolerance: 0.5)
+                guard $0.ref.pid == w.ref.pid else { return false }
+                if isFullscreen { return $0.state == .fullscreen && $0.membership == .confirmed }
+                return !$0.state.isGhost && $0.frame.isApproximately(w.frame, tolerance: 0.5)
             }
             guard group.count > 1 else { continue }
             let on = group.filter { isOnscreen($0.ref) }
             guard on.count <= 1 else { continue } // genuinely separate, overlapping windows
+            if isFullscreen, on.isEmpty { continue } // mid-animation
             let keep = on.first?.ref ?? group[0].ref
             for g in group where g.ref != keep { drop.insert(g.ref) }
         }

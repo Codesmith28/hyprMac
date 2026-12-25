@@ -26,6 +26,10 @@ The C++ core does the layout math and never touches Accessibility. HyprPlatform 
 - The outer gap is applied once, to the usable rectangle. A single window fills that rectangle minus the outer gap.
 - Each display and each native Space has its own tree.
 - Fullscreen, minimized and hidden windows leave a ghost slot in the tree and return to it later.
+- A native tab is its own window to macOS. The tab now showing takes over the engine id of the one it replaced (`Coordinator+Tabs.swift`), so the tree doesn't change.
+
+## Window switcher
+A Carbon hotkey opens it. The Coordinator takes one frozen snapshot on its queue: the window server list, the Space of each window and the Accessibility titles. It also keeps the focus history. A pure `SwitcherState` in HyprKit handles all keys. While the overlay is open, `KeyGrabber`, an active event tap that needs only Accessibility, takes the keys, and a timer watches for the modifier release. A commit shows the Desktop with SpaceMover's native shortcut press, then raises the window.
 
 ## Throws
 1. The Dock takes hold of the window (`CoreDockSendDragWindowMessage`).

@@ -249,6 +249,29 @@ public final class FakeDesktop: @unchecked Sendable {
         return refs
     }
 
+    /// ⌘T: a new window joins `ref`'s tab group, selected and focused.
+    @discardableResult
+    public func openTab(in ref: WindowRef, id: CGWindowID) -> WindowRef {
+        locked {
+            guard let host = windowTable[ref] else { return ref }
+            if host.tabGroup == nil { nextTabGroup += 1; windowTable[ref]!.tabGroup = nextTabGroup }
+            let tab = addWindow(pid: ref.pid, id: id, frame: host.frame, space: host.space)
+            windowTable[tab]!.tabGroup = windowTable[ref]!.tabGroup
+            windowTable[tab]!.fullscreen = host.fullscreen
+            windowTable[tab]!.beforeFullscreen = host.beforeFullscreen
+            selectTab(tab)
+            return tab
+        }
+    }
+
+    public func selectTab(_ ref: WindowRef) {
+        locked {
+            guard let group = windowTable[ref]?.tabGroup else { return }
+            for (r, w) in windowTable where w.tabGroup == group { windowTable[r]!.selectedTab = r == ref }
+            focus(ref)
+        }
+    }
+
     // MARK: mutations
 
     public func updateQuirks(_ ref: WindowRef, _ change: (inout FakeWindowQuirks) -> Void) {
@@ -312,6 +335,12 @@ public final class FakeDesktop: @unchecked Sendable {
             }
             w.inTransition = false
             windowTable[ref] = w
+            for (r, tab) in windowTable where r != ref && w.tabGroup != nil && tab.tabGroup == w.tabGroup {
+                windowTable[r]!.space = w.space
+                windowTable[r]!.frame = w.frame
+                windowTable[r]!.fullscreen = w.fullscreen
+                windowTable[r]!.beforeFullscreen = w.beforeFullscreen
+            }
             emit(.window(.resized, pid: ref.pid, window: ref))
             emit(.activeSpaceChanged)
         }
@@ -325,9 +354,11 @@ public final class FakeDesktop: @unchecked Sendable {
 
     public func closeWindow(_ ref: WindowRef) {
         locked {
-            guard windowTable.removeValue(forKey: ref) != nil else { return }
+            guard let closed = windowTable.removeValue(forKey: ref) else { return }
             zOrder.removeAll { $0 == ref }
             if focusedRef == ref { focusedRef = nil }
+            if closed.selectedTab, let group = closed.tabGroup,
+               let next = zOrder.first(where: { windowTable[$0]?.tabGroup == group }) { selectTab(next) }
             emit(.window(.destroyed, pid: ref.pid, window: ref))
         }
     }

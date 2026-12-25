@@ -7,6 +7,7 @@ hyprMac lives in the menu bar (the 2×2 grid icon). It has no Dock icon. After `
 | Keys | Action |
 |---|---|
 | ⌥1 … ⌥9 | Switch to Desktop N. macOS does this. hyprMac only listens, to warn you when Desktop N doesn't exist. |
+| ⌥Tab | Open the [window switcher](#window-switcher) (`window_switcher`). |
 | ⌥⇧1 … ⌥⇧9 | Move the focused window to Desktop N. You follow it, and it keeps focus. |
 | ⌃⌥⇧1 … ⌃⌥⇧9 | Move the current Desktop to position N (`move_desktop`, macOS 27 or later). On Desktop 2 of 1 2 3 4 5, pressing 4 gives 1 3 4 2 5, and macOS renumbers them. A Desktop can't move to another display. |
 | ⌥⇧F | Float or tile the focused window. Floating restores the size hyprMac first saw, centred. The choice sticks until you toggle again or close the window. Fullscreen windows are ignored. |
@@ -22,7 +23,7 @@ hyprMac lives in the menu bar (the 2×2 grid icon). It has no Dock icon. After `
 | *unbound* `move_display_next` / `prev` | Move the focused window to the next / previous display (left to right, wrapping), into that display's current Space. |
 | *unbound* `toggle_pause` | Pause or resume tiling, like the menu item. |
 
-These are the built-in defaults. The rows marked *unbound* have no shortcut until you set one under `keys`; `config/init.lua.example` has suggested ⌥⇧ bindings. You can change them under [keys](#keys-and-app-rules). The example config lists the H/J/K/L keys explicitly. Each arrow key stays bound next to its letter key, with the same modifiers. The menu's **Keyboard Shortcuts…** (or ⌥⇧/) opens an animated cheatsheet of your active shortcuts. Its **More** section lists every opt-in action too: bound ones show their keys, and unbound ones are listed with the `keys.` entry that binds them, and the mouse gestures (drag an edge to resize, drop a titlebar to swap, ⇧-drop to re-split) are there as well.
+These are the built-in defaults. The rows marked *unbound* have no shortcut until you set one under `keys`; `config/init.lua.example` has suggested ⌥⇧ bindings. You can change them under [keys](#keys-and-app-rules). The example config lists the H/J/K/L keys explicitly. Each arrow key stays bound next to its letter key, with the same modifiers. The menu's **Keyboard Shortcuts…** (or ⌥⇧/) opens an animated cheatsheet of your active shortcuts. Its **More** section lists every opt-in action too: bound ones show their keys, and unbound ones are listed with the `keys.` entry that binds them, and the mouse gestures (drag an edge to resize, drag a titlebar to swap) are there as well.
 
 Desktop numbers run across all displays, as in Mission Control. A fresh install creates Desktops until the main display has 5; hyprMac never adds any after that.
 
@@ -35,12 +36,35 @@ Drag a tiled window's edge and let go. hyprMac keeps the new size.
 - Ratios stay between 10 % and 90 %, and within the windows' minimum sizes.
 - An edge on the screen boundary, or a window with no split on that axis, snaps back.
 - Dragging a tiled window by its titlebar and dropping it onto another tile swaps the two tiles in the tree.
-- Holding **⇧** when you let go re-splits instead of swapping. The window lands on the side of the tile under the cursor (left, right, top or bottom), so dropping one of two side-by-side windows on the bottom of the other stacks them, and dropping it on a side puts them side by side again. The middle of a tile still swaps.
 - Dragging a floating window keeps its new position without snapping back.
 - Moving a tiled window within its own tile snaps it back.
 - A window that resizes itself, without the mouse, still counts as a fight.
 
 The log line is `{"event":"user_resize",...}`.
+
+## Window switcher
+⌥Tab opens an overlay on the active display. Every Desktop is a card with a miniature of its windows. The previously focused window is preselected.
+
+- A quick tap switches straight to the previous window.
+- Letting go of ⌥ switches. Return and Space do too.
+- Esc or a click outside cancels. Focus only changes when you switch.
+- Click a window or a Desktop card to go there.
+- The more windows a Desktop has, the wider its card (up to 6 windows).
+- Minimized and hidden windows are the dimmed icons at the bottom of their card. Picking one brings it back. They come last when you press Tab.
+- Empty Desktops are shown and can be picked. More than 6 Desktops use two rows. Fullscreen Spaces get a card too, with no letter.
+- It works while tiling is paused. It lists apps in `rules.ignore` too, and only focuses them.
+
+While ⌥ is held:
+
+| Key | Action |
+|---|---|
+| Tab / ⇧Tab | Next / previous window, most recently used first |
+| A S D F G H J K L ; | Desktop 1–10 |
+| 1–9 | Window N on the selected Desktop |
+| ← ↓ ↑ → | Nearest window or Desktop |
+| Home / End | First / last |
+
+Letter keys go by physical position (US layout). See [limitations](LIMITATIONS.md#window-switcher).
 
 ## Menu
 
@@ -95,6 +119,7 @@ config = {
     osd_popup = true,  -- brief on-screen popup on window and Desktop actions
     keys = {           -- shortcuts (defaults shown)
         throw = "alt+shift", move_desktop = "ctrl+alt+shift", toggle_float = "alt+shift+f", switch = "alt",
+        window_switcher = "alt+tab",
         center_window = "alt+shift+c",
         toggle_fullscreen = "alt+shift+cmd+f",
         focus_left = "alt+shift+h", focus_down = "alt+shift+j", focus_up = "alt+shift+k", focus_right = "alt+shift+l",
@@ -127,6 +152,7 @@ config = {
         move_desktop = "ctrl+alt+shift",  -- modifiers + 1–9: move this Desktop to position N
         toggle_float = "alt+shift+f",     -- modifiers + one key: float / tile the focused window
         switch       = "alt",             -- modifiers hyprMac watches for with 1–9 (see below)
+        window_switcher = "alt+tab",      -- open the window switcher; adding shift goes backwards
         center_window = "alt+shift+c",    -- center the focused window
         toggle_fullscreen = "alt+shift+cmd+f", -- toggle native macOS fullscreen
         focus_left  = "alt+shift+h",      -- focus_left / _down / _up / _right: move focus
@@ -147,6 +173,7 @@ config = {
 
 - **Names** are joined with `+` and are not case-sensitive. Modifiers: `alt` (`opt`, `option`), `shift`, `ctrl` (`control`), `cmd` (`command`). Keys: `a`–`z`, `0`–`9`, `f1`–`f12`, `space`, `tab`, `return`, `escape`, `grave`, `minus`, `equal`, `comma`, `period`, `slash`.
 - `throw`, `switch` and `move_desktop` are modifiers only. `move_desktop` can't equal `throw` or `switch`. Two shortcuts can't share a chord. `toggle_float`, `center_window`, `toggle_fullscreen`, `focus_*` and `move_*` need at least one modifier and exactly one key. Setting any `focus_*` (or `move_*`) key replaces that group's default letter keys. The arrow key for that direction stays bound, with the same modifiers. `throw` must differ from `switch`, and no other shortcut can be a throw or Desktop-move digit chord like `alt+shift+3`.
+- `window_switcher` takes modifiers plus one key, without `shift`: adding `shift` goes backwards, so neither chord can be used by another shortcut. If you don't set it and your config already uses `alt+tab` or `alt+shift+tab`, the switcher is left unbound.
 - **`switch` doesn't switch Desktops.** macOS does that, with the shortcuts under Mission Control. `switch` only tells hyprMac which keys to watch for the missing-Desktop notice. A throw reads the modifiers from macOS's own shortcut (`com.apple.symbolichotkeys`, read only) and uses `switch` only if that can't be read.
 - **More actions** (`resize_left`, `resize_down`, `resize_up`, `resize_right`, `equalize`, `rotate_split`, `toggle_zoom`, `move_display_next`, `move_display_prev`, `toggle_pause`) take modifiers plus one key like `toggle_float`, and can't reuse another configured or default shortcut or a Desktop digit chord.
 - **macOS conflicts.** On every load, each shortcut except the throw prefix is compared with the enabled shortcuts in System Settings. A match isn't registered, and a notice says which (for example `⌥⇧F conflicts with a macOS shortcut (Spotlight)`). Nothing in System Settings is changed.

@@ -13,6 +13,14 @@ Windows tile as you open them. hyprMac works with the Desktops you already have 
 
 ![hyprMac tiling new windows across native Spaces](demo/demo.gif)
 
+**⌥Tab** shows every Desktop and its windows, minimized and hidden ones too. Let go of ⌥ to switch, or tap quickly for the previous window. [More](docs/USAGE.md#window-switcher)
+
+![The hyprMac window switcher with seven Desktops](demo/window-switcher.jpg)
+
+**⌥⇧/** shows your keyboard shortcuts, including any you changed in `init.lua`.
+
+![The hyprMac keyboard shortcuts cheatsheet](demo/hyprMac_tutorial.gif)
+
 ## Install
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Codesmith28/hyprMac/main/install.sh | sh
@@ -50,6 +58,7 @@ It lives in `~/.local/bin`. If that isn't on your `PATH`, the installer tells yo
 | Keys | Action |
 |---|---|
 | ⌥1–⌥9 | Switch to Desktop N (macOS does this) |
+| ⌥Tab | Switch windows, across all Desktops |
 | ⌥⇧1–⌥⇧9 | Move the focused window to Desktop N |
 | ⌥⇧H/J/K/L | Move focus, also to the next display (arrows work too) |
 | ⌥⇧⌘H/J/K/L | Move the window, also to the next display |
@@ -58,13 +67,9 @@ It lives in `~/.local/bin`. If that isn't on your `PATH`, the installer tells yo
 | ⌥⇧⌘F | Toggle fullscreen. The window returns to its tile. |
 | ⌥⇧C | Center the window |
 | ⌥⇧R | Flip the split (side by side or stacked) |
-| ⌥⇧/ | Show the shortcut cheatsheet |
+| ⌥⇧/ | Show the shortcut cheatsheet (also in the menu, under **Keyboard Shortcuts…**) |
 
-Press ⌥⇧/ (or **Keyboard Shortcuts…** in the menu) to see yours, including any you changed in `init.lua`.
-
-![hyprMac shortcut cheatsheet tutorial](demo/hyprMac_tutorial.gif)
-
-You can also drag a tile's edge to resize, and ⇧-drop a window on another tile's edge to re-split. All shortcuts, the menu and troubleshooting are in [docs/USAGE.md](docs/USAGE.md).
+You can also drag a tile's edge to resize it, or drag a window by its titlebar onto another tile to swap them. All shortcuts, the menu and troubleshooting are in [docs/USAGE.md](docs/USAGE.md).
 
 ## What it does
 - A new window splits the focused tile along its longer side.

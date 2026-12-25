@@ -42,6 +42,8 @@ config = {
     keys = {
         -- Native desktop switch modifiers (System Settings ▸ Keyboard Shortcuts ▸ Mission Control)
         switch = "alt",
+        -- Window switcher: overlay of every Desktop and its windows; add shift to go backwards (⌥Tab)
+        window_switcher = "alt+tab",
 
         -- Window management shortcuts (Neovim notation like "<M-S-f>" also supported)
         throw = prefix,                        -- + 1–9: throw window to Desktop N (⌥⇧1..9)

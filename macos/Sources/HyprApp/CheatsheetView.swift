@@ -9,23 +9,32 @@ struct CheatsheetView: View {
         VStack(spacing: 0) {
             header
             Divider().opacity(0.5)
-            VStack(spacing: 0) {
-                ForEach(Array(entries.enumerated()), id: \.element.id) { i, entry in
-                    CheatsheetRow(entry: entry)
-                    if i < entries.count - 1 { Divider().opacity(0.3).padding(.leading, 120) }
-                }
+            HStack(alignment: .top, spacing: 0) {
+                column(CheatsheetCatalog.columns(entries).left)
+                column(CheatsheetCatalog.columns(entries).right)
             }
             .padding(.vertical, 4)
             if !extras.isEmpty { extrasSection }
             Divider().opacity(0.5)
             footer
         }
-        .frame(width: 720)
+        .frame(width: 1000)
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Keyboard shortcuts")
+    }
+
+    private func column(_ rows: [CheatsheetEntry]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { i, entry in
+                CheatsheetRow(entry: entry)
+                if i < rows.count - 1 { Divider().opacity(0.3).padding(.leading, 120) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain) // VoiceOver reads down one column, then the other
     }
 
     private var header: some View {
@@ -46,7 +55,7 @@ struct CheatsheetView: View {
             Divider().opacity(0.5)
             Text("More").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                 .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 6)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20, alignment: .leading), count: 3),
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20, alignment: .leading), count: 4),
                       alignment: .leading, spacing: 4) {
                 ForEach(shown) { ExtraCell(extra: $0) }
             }
@@ -90,6 +99,7 @@ private struct CheatsheetRow: View {
                 Text(entry.title).font(.system(size: 13, weight: .medium))
                 Text(entry.detail).font(.system(size: 11)).foregroundStyle(.secondary)
             }
+            .fixedSize(horizontal: false, vertical: true) // wrap, never truncate
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 5) {
                 ForEach(Array(entry.keys.enumerated()), id: \.offset) { _, caps in
@@ -98,6 +108,7 @@ private struct CheatsheetRow: View {
                     }
                 }
             }
+            .fixedSize() // long key caps keep their size; the text wraps instead
         }
         .padding(.horizontal, 16).padding(.vertical, 4)
         .accessibilityElement(children: .ignore)

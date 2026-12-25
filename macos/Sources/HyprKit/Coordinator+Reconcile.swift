@@ -26,10 +26,12 @@ extension Coordinator {
         activeSpaces.removeAll()
         syncGaps(displays: displays)
         ensurePinBaseline()
-        for var snap in discovery.snapshots(displays: displays.map(\.id)) {
-            if activeCount[snap.space, default: 0] > 1 {
-                snap.space = Self.perDisplaySpaceID(space: snap.space, display: snap.display)
-            }
+        var snaps = discovery.snapshots(displays: displays.map(\.id))
+        for i in snaps.indices where activeCount[snaps[i].space, default: 0] > 1 {
+            snaps[i].space = Self.perDisplaySpaceID(space: snaps[i].space, display: snaps[i].display)
+        }
+        followTabs(snaps)
+        for snap in snaps {
             activeSpaces.insert(snap.space)
             var (entries, seen) = windowEntries(for: snap, display: snap.display)
             keepUnansweredWindows(snap, seen: &seen, entries: &entries)

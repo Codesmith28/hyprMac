@@ -68,7 +68,13 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     var lastTargets: [UInt64: CGRect] = [:]
     var lastStates: [UInt64: Engine.TileState] = [:]
     /// Tracked focused window ref on the active Space, used as a fallback when AX focusedApplication/Window fails.
-    var trackedFocusedRef: WindowRef?
+    var trackedFocusedRef: WindowRef? {
+        didSet { if let trackedFocusedRef { focusHistory.note(trackedFocusedRef, now: deps.clock.now()) } }
+    }
+    /// Tiles whose window just closed, kept until the next reconcile (Coordinator+Tabs.swift).
+    var closing: Set<HyprPlatform.WindowRef> = []
+    /// Coordinator+Switcher.swift
+    var focusHistory = FocusHistory()
     /// Engine Space ids shown on some display as of the last reconcile.
     var activeSpaces: Set<UInt64> = []
     /// When each tracked window first went missing from its Space's snapshot with no Space of its own
@@ -239,7 +245,11 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             case .destroyed:
                 if let window {
                     if trackedFocusedRef == window { trackedFocusedRef = nil }
-                    purge(window) // C7: a closed minimized/hidden window leaves no ghost
+                    if mayHandOver(window) {
+                        closing.insert(window)
+                    } else {
+                        purge(window) // C7: a closed minimized/hidden window leaves no ghost
+                    }
                 }
                 scheduleReconcile(after: tuning.debounce)
             case .moved, .resized:
@@ -251,6 +261,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         case let .appTerminated(pid):
             for id in idsByPid.removeValue(forKey: pid) ?? [] { forgetEngineWindow(id) }
             idByRef = idByRef.filter { $0.key.pid != pid }
+            focusHistory.forget { $0.pid == pid }
             pins.forget(pid: pid)
             executor.forget(pid: pid)
             deps.ax.forget(pid: pid)
@@ -317,8 +328,9 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     }
 
     /// Drops every trace of a window that is known to be destroyed (C4, C7).
-    private func purge(_ ref: HyprPlatform.WindowRef) {
+    func purge(_ ref: HyprPlatform.WindowRef) {
         executor.forget(ref)
+        focusHistory.forget { $0 == ref }
         guard let id = idByRef.removeValue(forKey: ref) else { return }
         idsByPid[ref.pid]?.remove(id)
         forgetEngineWindow(id)

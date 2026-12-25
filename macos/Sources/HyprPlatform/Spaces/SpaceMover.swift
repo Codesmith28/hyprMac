@@ -204,6 +204,18 @@ public final class SpaceMover {
         return drag(window, to: target, desktop: n, key: key)
     }
 
+    /// Shows Desktop `n` on its display with the native shortcut. False when it doesn't exist or never came up.
+    public func show(desktop n: Int) -> Bool {
+        guard let target = spaces.desktop(n, displays: displays.displays().map(\.id)),
+              let key = DigitKeys.keyCode(forDigit: n) else { return false }
+        if spaces.activeSpace(display: target.display) == target.id { return true }
+        if let transitions { clock.sleep(transitions.remaining(now: clock.now())) } // a ⌥N during one is dropped
+        pressSwitch(n, key: key)
+        guard awaitSwitch(to: target.id, on: target.display) else { return false }
+        clock.sleep(configuration.settle)
+        return true
+    }
+
     private var isCarrierRejected: Bool {
         get { flagsLock.lock(); defer { flagsLock.unlock() }; return carrierRejected }
         set { flagsLock.lock(); carrierRejected = newValue; flagsLock.unlock() }
