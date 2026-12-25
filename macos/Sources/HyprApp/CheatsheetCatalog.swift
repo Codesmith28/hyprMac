@@ -4,7 +4,7 @@ import HyprPlatform
 struct CheatsheetEntry: Equatable, Identifiable {
     /// Which animation illustrates the shortcut.
     enum Illustration: String, CaseIterable {
-        case switchDesktop, windowSwitcher, throwWindow, moveDesktop, focus, swap, reSplit, toggleFloat, fullscreen, center, help
+        case switchDesktop, windowSwitcher, throwWindow, moveDesktop, focus, swap, toggleFloat, fullscreen, center, help
     }
 
     var id: Illustration { illustration }
@@ -62,9 +62,6 @@ enum CheatsheetCatalog {
             list.append(.init(illustration: .swap, title: "Swap windows",
                               detail: "Trade places with the neighbouring tile", keys: move))
         }
-        list.append(.init(illustration: .reSplit, title: "Re-split a tile",
-                          detail: "Drop on a tile's edge: side by side or stacked. Menu: Flip Split",
-                          keys: [["⇧", "Drop"]]))
         list.append(.init(illustration: .toggleFloat, title: "Float / tile",
                           detail: "Pop the window out of the layout, or back in", keys: [caps(keys.toggleFloat)]))
         list.append(.init(illustration: .fullscreen, title: "Fullscreen",
@@ -91,7 +88,7 @@ enum CheatsheetCatalog {
         }
         return actions + [
             CheatsheetExtra(title: "Resize a tile", binding: .gesture("drag its edge")),
-            CheatsheetExtra(title: "Swap tiles", binding: .gesture("drop on a tile")),
+            CheatsheetExtra(title: "Swap tiles", binding: .gesture("drag its titlebar")),
         ]
     }
 

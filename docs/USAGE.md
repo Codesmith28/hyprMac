@@ -23,7 +23,7 @@ hyprMac lives in the menu bar (the 2×2 grid icon). It has no Dock icon. After `
 | *unbound* `move_display_next` / `prev` | Move the focused window to the next / previous display (left to right, wrapping), into that display's current Space. |
 | *unbound* `toggle_pause` | Pause or resume tiling, like the menu item. |
 
-These are the built-in defaults. The rows marked *unbound* have no shortcut until you set one under `keys`; `config/init.lua.example` has suggested ⌥⇧ bindings. You can change them under [keys](#keys-and-app-rules). The example config lists the H/J/K/L keys explicitly. Each arrow key stays bound next to its letter key, with the same modifiers. The menu's **Keyboard Shortcuts…** (or ⌥⇧/) opens an animated cheatsheet of your active shortcuts. Its **More** section lists every opt-in action too: bound ones show their keys, and unbound ones are listed with the `keys.` entry that binds them, and the mouse gestures (drag an edge to resize, drop a titlebar to swap, ⇧-drop to re-split) are there as well.
+These are the built-in defaults. The rows marked *unbound* have no shortcut until you set one under `keys`; `config/init.lua.example` has suggested ⌥⇧ bindings. You can change them under [keys](#keys-and-app-rules). The example config lists the H/J/K/L keys explicitly. Each arrow key stays bound next to its letter key, with the same modifiers. The menu's **Keyboard Shortcuts…** (or ⌥⇧/) opens an animated cheatsheet of your active shortcuts. Its **More** section lists every opt-in action too: bound ones show their keys, and unbound ones are listed with the `keys.` entry that binds them, and the mouse gestures (drag an edge to resize, drag a titlebar to swap) are there as well.
 
 Desktop numbers run across all displays, as in Mission Control. A fresh install creates Desktops until the main display has 5; hyprMac never adds any after that.
 
@@ -36,7 +36,6 @@ Drag a tiled window's edge and let go. hyprMac keeps the new size.
 - Ratios stay between 10 % and 90 %, and within the windows' minimum sizes.
 - An edge on the screen boundary, or a window with no split on that axis, snaps back.
 - Dragging a tiled window by its titlebar and dropping it onto another tile swaps the two tiles in the tree.
-- Holding **⇧** when you let go re-splits instead of swapping. The window lands on the side of the tile under the cursor (left, right, top or bottom), so dropping one of two side-by-side windows on the bottom of the other stacks them, and dropping it on a side puts them side by side again. The middle of a tile still swaps.
 - Dragging a floating window keeps its new position without snapping back.
 - Moving a tiled window within its own tile snaps it back.
 - A window that resizes itself, without the mouse, still counts as a fight.

@@ -65,7 +65,7 @@ Press ⌥⇧/ (or **Keyboard Shortcuts…** in the menu) to see yours, including
 
 ![hyprMac shortcut cheatsheet tutorial](demo/hyprMac_tutorial.gif)
 
-You can also drag a tile's edge to resize, and ⇧-drop a window on another tile's edge to re-split. All shortcuts, the menu and troubleshooting are in [docs/USAGE.md](docs/USAGE.md).
+You can also drag a tile's edge to resize it, or drag a window by its titlebar onto another tile to swap them. All shortcuts, the menu and troubleshooting are in [docs/USAGE.md](docs/USAGE.md).
 
 ## Window switcher
 Hold ⌥ and press Tab to see every Desktop and its windows, minimized and hidden ones too. Let go to switch. A quick tap goes back to the previous window.
