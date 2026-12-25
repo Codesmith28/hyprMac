@@ -811,7 +811,7 @@ li .kbd {
 .cheatsheet-video {
   display: block;
   width: 100%;
-  max-width: 760px;
+  max-width: 1080px;
   height: auto;
   margin: 0 auto 32px;
   border-radius: var(--radius-card);
