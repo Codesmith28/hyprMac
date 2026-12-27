@@ -194,3 +194,4 @@ Only a real Mac can check these. Run `make test` first.
 7. No highlight while resizing by an edge, selecting text across tiles, or paused.
 8. Hold a window and switch Desktops with ⌥N: the highlight disappears and the window is tiled on the new Desktop.
 9. Drag a tile somewhere else, then put the cursor on another tile and press ⌘N: the tile under the cursor splits. With the cursor in the menu bar, the newest tile splits.
+10. ⌥Tab, then open and close a few windows and press it again each time: the overlay gets bigger and smaller, and nothing is cut off with many windows.

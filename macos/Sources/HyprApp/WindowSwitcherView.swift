@@ -19,7 +19,8 @@ enum SwitcherLayout {
     /// Narrower cards show "3" instead of "Desktop 3".
     static let nameThreshold: CGFloat = 125
     static let minTile = CGSize(width: 33, height: 26)
-    static let preferredWidth: CGFloat = 290
+    /// The width of a Desktop with two windows, when the screen has room.
+    static let preferredUnit: CGFloat = 280
     /// The strip under the miniature for minimized and hidden windows, with the space above it.
     static let shelfHeight: CGFloat = 30
     static let shelfSpacing: CGFloat = 3
@@ -40,7 +41,7 @@ enum SwitcherLayout {
     /// Relative card width. It stops growing at 6 windows, so one full Desktop can't crush the others.
     static func share(windows: Int) -> CGFloat { windows == 0 ? 0.6 : min(2, 0.5 + 0.25 * CGFloat(windows)) }
 
-    /// The largest cards (up to `preferredWidth` on average) with which everything fits on `screen`.
+    /// Cards at `preferredUnit`, so the panel grows and shrinks with the open windows; smaller if `screen` is.
     /// `rows` holds the window count of each Desktop.
     static func cards(rows: [[Int]], aspect: CGFloat, screen: CGSize) -> Cards {
         let aspect = max(aspect, 0.5)
@@ -52,7 +53,7 @@ enum SwitcherLayout {
         let rowHeight = (screen.height - screenMargin - chromeHeight - gap * CGFloat(rows.count - 1)) / CGFloat(max(1, rows.count))
         let chrome = cardHeader + cardSpacing + cardMargin * 2
         let byHeight = ((rowHeight - chrome) * aspect + cardMargin * 2) / mean
-        let unit = max(1, min(preferredWidth / mean, byWidth, byHeight))
+        let unit = max(1, min(preferredUnit, byWidth, byHeight))
         // The average card keeps the display's proportions; wider and narrower ones stretch their miniature.
         return Cards(unit: unit, height: max(0, unit * mean - cardMargin * 2) / aspect + chrome)
     }

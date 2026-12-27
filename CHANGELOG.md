@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### 🔄 Changed
 - 🖱️ **Drag to Move**: Dropping a window on another tile now splits that tile, like Hyprland, instead of swapping. The side nearest the cursor (left, right, top or bottom) decides the half. `⌥⇧⌘H/J/K/L` still swaps.
 - 🪟 **New Windows**: A new window splits the tile under the mouse cursor, instead of always the newest one, so windows no longer pile up in one corner.
+- 📐 **Switcher Size**: The `⌥Tab` overlay grows and shrinks with the number of open windows.
 
 ---
 

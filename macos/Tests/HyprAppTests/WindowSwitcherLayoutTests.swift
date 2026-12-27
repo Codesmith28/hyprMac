@@ -28,6 +28,17 @@ struct WindowSwitcherLayoutTests {
         }
     }
 
+    @Test func thePanelGrowsAndShrinksWithTheOpenWindows() {
+        let screen = CGSize(width: 1440, height: 900)
+        func cards(_ row: [Int]) -> (width: CGFloat, height: CGFloat, empty: CGFloat) {
+            let c = SwitcherLayout.cards(rows: [row], aspect: 1.6, screen: screen)
+            return (c.rowWidth(row), c.height, c.width(windows: 0))
+        }
+        let few = cards([0, 1, 1]), more = cards([0, 1, 4])
+        #expect(few.width < more.width && few.height < more.height)
+        #expect(few.empty == more.empty) // the other Desktops keep their width
+    }
+
     @Test func stowedWindowsSitBelowTheMiniature() {
         let size = CGSize(width: 200, height: 120)
         func window(_ frame: CGRect, _ stowed: SwitcherSnapshot.Stowed?) -> SwitcherSnapshot.Window {
