@@ -342,8 +342,10 @@ hm_status Engine::check_drop(WindowId w, WindowId target, double x, double y) co
 std::pair<Orientation, bool> Engine::drop_split(const Space &space, WindowId target, double x, double y) const {
     const LayoutResult l = layout(space, false);
     const Rect r = find_frame(l, target).value_or(l.root);
-    const Orientation o = dwindle_orientation(r);
-    return {o, o == Orientation::Vertical ? x < r.x + r.w / 2 : y < r.y + r.h / 2};
+    // The tile's diagonals cut it into four triangles, one per side (Hyprland's smart_split).
+    const double dx = (x - r.x) / r.w - 0.5, dy = (y - r.y) / r.h - 0.5;
+    if (std::abs(dx) >= std::abs(dy)) return {Orientation::Vertical, dx < 0};
+    return {Orientation::Horizontal, dy < 0};
 }
 
 hm_status Engine::drop(WindowId w, WindowId target, double x, double y, Plan &out) {

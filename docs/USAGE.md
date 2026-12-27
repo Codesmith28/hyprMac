@@ -35,7 +35,7 @@ Drag a tiled window's edge and let go. hyprMac keeps the new size.
 - The split next to that edge moves with it, and the neighbours reflow. The new ratio sticks for later layouts.
 - Ratios stay between 10 % and 90 %, and within the windows' minimum sizes.
 - An edge on the screen boundary, or a window with no split on that axis, snaps back.
-- Drag a tiled window by its titlebar and drop it on another tile to move it there. That tile splits along its longer side, and the window takes the half under the cursor; a highlight shows the spot while you drag. The tiles it left fill its old place. To swap two tiles instead, use ⌥⇧⌘ with a direction.
+- Drag a tiled window by its titlebar and drop it on another tile to move it there. That tile splits in two, and the window takes the left, right, top or bottom half, whichever side the cursor is nearest. A highlight shows the spot while you drag. The tiles it left fill its old place. To swap two tiles instead, use ⌥⇧⌘ with a direction.
 - Dragging a floating window keeps its new position without snapping back.
 - Moving a tiled window within its own tile snaps it back.
 - A window that resizes itself, without the mouse, still counts as a fight.

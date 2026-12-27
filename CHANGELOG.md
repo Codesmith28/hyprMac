@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 🎯 **Drop Preview**: While you drag a tile, a highlight shows where it will land.
 
 ### 🔄 Changed
-- 🖱️ **Drag to Move**: Dropping a window on another tile now splits that tile at the cursor, like Hyprland, instead of swapping. `⌥⇧⌘H/J/K/L` still swaps.
+- 🖱️ **Drag to Move**: Dropping a window on another tile now splits that tile, like Hyprland, instead of swapping. The side nearest the cursor (left, right, top or bottom) decides the half. `⌥⇧⌘H/J/K/L` still swaps.
 
 ---
 

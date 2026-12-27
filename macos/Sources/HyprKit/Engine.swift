@@ -167,7 +167,7 @@ public final class Engine {
     }
 
     /// The user dropped `window` on `target`'s tile with the cursor at `point`: `window` leaves its place
-    /// and gets the half of that tile the cursor is in, split along its longer side. Throws
+    /// and gets the left, right, top or bottom half of that tile, whichever side the cursor is nearest. Throws
     /// `.unknownWindow` unless both are tiled, `.invalidArgument` for the same window or different Spaces.
     public func drop(window: UInt64, onto target: UInt64, at point: CGPoint) throws -> Plan {
         try plan { hm_engine_drop(handle, window, target, Double(point.x), Double(point.y), $0) }

@@ -68,7 +68,7 @@ import Testing
         h.send(.userDragBegan(CGPoint(x: 100, y: 45)))
         h.desk.setFrame(a, rect(800, 37, 704, 851))
         h.send(.window(.moved, pid: 100, window: a))
-        h.send(.userDragEnded(CGPoint(x: 800, y: 45)))
+        h.send(.userDragEnded(CGPoint(x: 1300, y: 450)))
 
         #expect(h.frame(a) == rightHalf)
         #expect(h.frame(b) == leftHalf)
@@ -110,16 +110,18 @@ import Testing
             h.send(.userDragMoved(CGPoint(x: x, y: y)))
         }
         let top = rect(12, 37, 704, 421.5), bottom = rect(12, 466.5, 704, 421.5)
+        let left = rect(12, 37, 348, 851)
         move(900, 600) // still over its own tile
         #expect(h.recorder.dropPreviews.isEmpty)
         move(300, 60)
         move(320, 80) // the same place: not posted again
         move(720, 400) // in the gap
         move(300, 700)
-        #expect(h.recorder.dropPreviews == [top, nil, bottom])
-        h.send(.userDragEnded(CGPoint(x: 300, y: 700)))
-        #expect(h.recorder.dropPreviews == [top, nil, bottom, nil])
-        #expect(h.frame(c) == bottom)
+        move(40, 460) // near the left side: side by side, though the tile is tall
+        #expect(h.recorder.dropPreviews == [top, nil, bottom, left])
+        h.send(.userDragEnded(CGPoint(x: 40, y: 460)))
+        #expect(h.recorder.dropPreviews == [top, nil, bottom, left, nil])
+        #expect(h.frame(c) == left)
     }
 
     @Test func noPreviewWhileResizingSelectingOrPaused() {
@@ -140,11 +142,11 @@ import Testing
         let a = h.open(1), b = h.open(2)
         h.send(.userDragBegan(CGPoint(x: 100, y: 45)))
         h.desk.setFrame(a, rect(912, 37, 704, 851))
-        h.send(.userDragMoved(CGPoint(x: 1000, y: 45)))
+        h.send(.userDragMoved(CGPoint(x: 1300, y: 450)))
         h.send(.window(.moved, pid: 100, window: a))
         h.send(.activeSpaceChanged)
         #expect(h.recorder.dropPreviews == [rightHalf, nil])
-        h.send(.userDragEnded(CGPoint(x: 1000, y: 45)))
+        h.send(.userDragEnded(CGPoint(x: 1300, y: 450)))
         #expect(h.frame(a) == leftHalf && h.frame(b) == rightHalf) // the fake kept it here: it snaps back
     }
 
@@ -153,7 +155,7 @@ import Testing
         let h = Harness(); h.start()
         let a = h.open(1), b = h.open(2)
         h.send(.userDragBegan(CGPoint(x: 100, y: 45)))
-        h.c.queue.sync { h.c.handle(.userDragEnded(CGPoint(x: 1000, y: 45))) }
+        h.c.queue.sync { h.c.handle(.userDragEnded(CGPoint(x: 1300, y: 450))) }
         h.desk.setFrame(a, rect(912, 37, 704, 851))
         h.send(.window(.moved, pid: 100, window: a))
         #expect(h.frame(a) == rightHalf)

@@ -247,13 +247,35 @@ TEST_CASE("the bottom-right tile dropped on the left one splits it; the top-righ
     }
 }
 
-TEST_CASE("a pair trades places: the target is measured after it took the room") {
-    Engine e = legacy_engine();
-    open(e, 2); // 1 | 2
-    Plan p;
-    REQUIRE(e.drop(1, 2, 730, 60, p) == HM_OK); // left part of 2's old tile, right half of its new one
-    CHECK_RECT(frame(p, 2), 12, 12, 704, 876);
-    CHECK_RECT(frame(p, 1), 724, 12, 704, 876);
+TEST_CASE("a pair trades places or stacks: the target is measured after it took the room") {
+    const auto drop = [](double x, double y) {
+        Engine e = legacy_engine();
+        open(e, 2); // 1 | 2
+        Plan p;
+        REQUIRE(e.drop(1, 2, x, y, p) == HM_OK);
+        return p;
+    };
+    const Plan right = drop(730, 450); // left edge of 2's old tile, right half of its new one
+    CHECK_RECT(frame(right, 2), 12, 12, 704, 876);
+    CHECK_RECT(frame(right, 1), 724, 12, 704, 876);
+    const Plan top = drop(1080, 60);
+    CHECK_RECT(frame(top, 1), 12, 12, 1416, 434);
+    CHECK_RECT(frame(top, 2), 12, 454, 1416, 434);
+    const Plan bottom = drop(1080, 840);
+    CHECK_RECT(frame(bottom, 2), 12, 12, 1416, 434);
+    CHECK_RECT(frame(bottom, 1), 12, 454, 1416, 434);
+}
+
+TEST_CASE("a tall target splits side by side when the cursor is near its left or right side") {
+    for (const bool left : {true, false}) {
+        Engine e = legacy_engine();
+        open(e, 3); // 1 | (2 / 3)
+        Plan p;
+        REQUIRE(e.drop(3, 1, left ? 40 : 690, 450, p) == HM_OK);
+        CHECK_RECT(frame(p, left ? 3 : 1), 12, 12, 348, 876);
+        CHECK_RECT(frame(p, left ? 1 : 3), 368, 12, 348, 876);
+        CHECK_RECT(frame(p, 2), 724, 12, 704, 876);
+    }
 }
 
 TEST_CASE("a wide target splits side by side on the cursor's half") {

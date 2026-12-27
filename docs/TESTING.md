@@ -185,8 +185,8 @@ Only a real Mac can check these. Run `make test` and `make test-e2e E2E_ARGS="--
 ## v0.3.8 manual checklist
 Only a real Mac can check these. Run `make test` first.
 
-1. Three tiles, one left and two right. Drag the bottom-right window by its titlebar to the top of the left tile: it takes the top half there, and the top-right window grows to full height. Repeat on the bottom half.
-2. Two tiles side by side: drag one onto the other and they trade places.
+1. Three tiles, one left and two right. Drag the bottom-right window by its titlebar to the top of the left tile: it takes the top half there, and the top-right window grows to full height. Repeat on the bottom half, then near the left and right sides: the tiles end up side by side.
+2. Two tiles side by side: drag one onto the other. Near the far side they trade places; near the top or bottom they stack.
 3. Drop a window on its own tile or in a gap: it snaps back.
 4. Repeat 1 with a fast flick, and with Chrome, Ghostty and an Electron app.
 5. Drag a tiled window to a second display, and a floating window over tiles: both behave as in v0.3.7.

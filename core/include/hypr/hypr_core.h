@@ -180,8 +180,9 @@ void hm_engine_reset_min_sizes(hm_engine *engine);
 hm_status hm_engine_swap(hm_engine *engine, hm_window_id a, hm_window_id b, hm_plan *out);
 
 /* The user dropped `window` on `target`'s tile with the cursor at (x, y) (v0.3.8, additive). `window`
- * leaves its place, whose sibling takes the room; then target's tile is split along its longer side at
- * config.split_ratio and `window` gets the half the cursor is in. HM_ERR_UNKNOWN_WINDOW unless both are
+ * leaves its place, whose sibling takes the room; then target's tile is split at config.split_ratio
+ * and `window` gets the half (left, right, top or bottom) whose side the cursor is nearest, relative to
+ * the tile's size. HM_ERR_UNKNOWN_WINDOW unless both are
  * tiled leaves; HM_ERR_INVALID_ARGUMENT for the same window, different spaces or a non-finite point.
  * Clears zoom. */
 hm_status hm_engine_drop(hm_engine *engine, hm_window_id window, hm_window_id target, double x, double y,

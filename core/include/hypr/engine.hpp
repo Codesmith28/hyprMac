@@ -100,7 +100,8 @@ public:
     void reset_min_sizes();
     hm_status swap(WindowId a, WindowId b, Plan &out);
     // The user dropped `w` on `target` with the cursor at (x, y): take `w` out of its place, then split
-    // target's reflowed tile along its longer side; `w` gets the half the cursor is in.
+    // target's reflowed tile; `w` gets the half (left, right, top or bottom) whose side the cursor is nearest,
+    // relative to the tile's size.
     hm_status drop(WindowId w, WindowId target, double x, double y, Plan &out);
     // The frame `drop` would give `w`; changes nothing.
     hm_status preview_drop(WindowId w, WindowId target, double x, double y, Rect &out) const;
