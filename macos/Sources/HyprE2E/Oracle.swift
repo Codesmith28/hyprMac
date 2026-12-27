@@ -14,8 +14,8 @@ struct Gaps: Equatable, CustomStringConvertible {
 ///
 /// Spec: the outer gap is applied once to the usable rect; every split obeys
 /// `L1 + L2 + inner = L` and cuts along the longer axis (ties go side by
-/// side); dwindle insertion splits the most recently focused tile, which for
-/// windows opened one after another is the newest one, and the new window
+/// side); with the cursor on no tile (`Runner` parks it), dwindle insertion splits
+/// the newest one of windows opened one after another, and the new window
 /// takes the second half.
 enum Oracle {
     /// How the first child's length is derived; the core works in doubles, the

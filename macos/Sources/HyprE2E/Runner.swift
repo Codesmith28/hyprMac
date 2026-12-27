@@ -48,6 +48,10 @@ enum Runner {
             let dir = base.appendingPathComponent(s.name, isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let ctx = Context(name: s.name, options: options, session: session, workDir: dir)
+            // New windows split the tile under the cursor; the oracle expects it on none: park it in the menu bar.
+            let cursor = Keys.cursor, usable = Screens.screen(containing: nil).visible
+            CGWarpMouseCursorPosition(CGPoint(x: usable.midX, y: usable.minY - 3))
+            defer { CGWarpMouseCursorPosition(cursor) }
             let start = Date()
             var outcome: Outcome
             do {

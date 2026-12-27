@@ -138,6 +138,7 @@ hm_status hm_engine_reconcile(hm_engine *engine, const hm_space_snapshot *snapsh
         s.space = snapshot->space;
         s.usable = hypr::Rect::from_c(snapshot->usable);
         s.focused = snapshot->focused;
+        s.under_cursor = snapshot->under_cursor;
         s.windows.reserve(snapshot->window_count);
         for (std::size_t i = 0; i < snapshot->window_count; ++i) {
             const hm_window_info &w = snapshot->windows[i];

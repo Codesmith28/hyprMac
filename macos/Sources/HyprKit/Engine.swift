@@ -105,7 +105,7 @@ public final class Engine {
     }
 
     public func reconcile(display: UInt32, space: UInt64, usable: CGRect, focused: UInt64?,
-                          windows: [WindowEntry]) throws -> Plan {
+                          underCursor: UInt64? = nil, windows: [WindowEntry]) throws -> Plan {
         let infos = windows.map { w in
             hm_window_info(id: w.id, state: w.state.c, frame: hm_rect(Self.sanitized(w.frame)),
                            min_w: Self.sanitizedMin(w.minSize.width), min_h: Self.sanitizedMin(w.minSize.height))
@@ -114,7 +114,7 @@ public final class Engine {
             infos.withUnsafeBufferPointer { buf in
                 var snap = hm_space_snapshot(display: display, space: space, usable: hm_rect(usable),
                                              focused: focused ?? 0, windows: buf.baseAddress,
-                                             window_count: buf.count)
+                                             window_count: buf.count, under_cursor: underCursor ?? 0)
                 return hm_engine_reconcile(handle, &snap, out)
             }
         }

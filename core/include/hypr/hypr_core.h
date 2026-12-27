@@ -137,6 +137,7 @@ typedef struct hm_space_snapshot {
     hm_window_id focused;    /* 0 if no focused window on this space */
     const hm_window_info *windows;
     size_t window_count;
+    hm_window_id under_cursor; /* window whose tile the cursor is on, 0 if none (v0.3.8, additive) */
 } hm_space_snapshot;
 
 typedef struct hm_placement {
@@ -157,8 +158,9 @@ typedef struct hm_plan {
 void hm_plan_free(hm_plan *plan); /* safe on zeroed / already-freed plan */
 
 /* Diff the snapshot against the stored tree for snapshot->space, mutate the
- * tree (insert new TILED windows dwindle-style at the focused leaf, remove
- * missing ones, ghost/restore MINIMIZED/FULLSCREEN/HIDDEN ones) and write the
+ * tree (insert new TILED windows dwindle-style at the leaf under the cursor,
+ * else the focused one, remove missing ones, ghost/restore
+ * MINIMIZED/FULLSCREEN/HIDDEN ones) and write the
  * full target geometry of every TILED window on that space into *out. */
 hm_status hm_engine_reconcile(hm_engine *engine, const hm_space_snapshot *snapshot, hm_plan *out);
 

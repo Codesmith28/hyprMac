@@ -189,7 +189,8 @@ Only a real Mac can check these. Run `make test` first.
 2. Two tiles side by side: drag one onto the other. Near the far side they trade places; near the top or bottom they stack.
 3. Drop a window on its own tile or in a gap: it snaps back.
 4. Repeat 1 with a fast flick, and with Chrome, Ghostty and an Electron app.
-5. Drag a tiled window to a second display, and a floating window over tiles: both behave as in v0.3.7.
+5. Drag a tiled window to a second display: it splits the tile under the cursor there. Drag a floating window over tiles: nothing changes.
 6. While dragging, the highlight follows the cursor, matches where the window lands, and is gone after the drop. Check it on a second display too.
 7. No highlight while resizing by an edge, selecting text across tiles, or paused.
 8. Hold a window and switch Desktops with ⌥N: the highlight disappears and the window is tiled on the new Desktop.
+9. Drag a tile somewhere else, then put the cursor on another tile and press ⌘N: the tile under the cursor splits. With the cursor in the menu bar, the newest tile splits.

@@ -165,7 +165,8 @@ Space *Engine::tiled_space(WindowId w) {
 WindowId Engine::choose_target(const Space &space, const Snapshot &s,
                                const std::unordered_set<WindowId> &pending) const {
     const LayoutTree &t = space.tree;
-    if (s.focused != 0 && !pending.count(s.focused) && t.contains(s.focused)) return s.focused;
+    for (WindowId w : {s.under_cursor, s.focused})
+        if (w != 0 && !pending.count(w) && t.contains(w)) return w;
     if (space.last_inserted != 0 && t.contains(space.last_inserted)) return space.last_inserted;
     for (const WindowInfo &w : s.windows)
         if (t.contains(w.id)) return w.id;
@@ -258,6 +259,7 @@ hm_status Engine::reconcile(const Snapshot &s, Plan &out) {
     snap.space = s.space;
     snap.usable = s.usable;
     snap.focused = s.focused;
+    snap.under_cursor = s.under_cursor;
     snap.windows.reserve(s.windows.size());
     {
         std::unordered_set<WindowId> seen;

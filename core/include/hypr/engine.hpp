@@ -23,9 +23,9 @@
 //  * A ghost whose window shows up TILED in a DIFFERENT space's snapshot is
 //    dropped and the window is dwindle-inserted there.
 //  * A FLOATING window drops its ghost slot (it is visible and untiled).
-//  * Dwindle target, evaluated before each insertion: the focused window if it
-//    is a leaf of this space and not inserted in this reconcile; otherwise the
-//    most recently inserted window of this space if it is still a leaf;
+//  * Dwindle target, evaluated before each insertion: the window under the
+//    cursor, else the focused one, if it is a leaf of this space and not
+//    inserted in this reconcile; otherwise the most recently inserted window of this space if it is still a leaf;
 //    otherwise the front-most snapshot window that is a leaf; otherwise the
 //    first leaf in tree order. Orientation uses the target's current computed
 //    rectangle (with the snapshot's usable rect).
@@ -72,6 +72,7 @@ struct Snapshot {
     Rect usable;
     WindowId focused = 0;
     std::vector<WindowInfo> windows; // front to back
+    WindowId under_cursor = 0;       // the window whose tile the cursor is on
 };
 
 struct Plan {

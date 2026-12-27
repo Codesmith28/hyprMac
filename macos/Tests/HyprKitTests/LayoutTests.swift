@@ -30,6 +30,25 @@ import Testing
         #expect(h.frame(c)!.minY - h.frame(b)!.maxY == 8)
     }
 
+    /// Also after a drop, which makes the dropped window the newest one.
+    @Test func aNewWindowSplitsTheTileUnderTheCursor() {
+        let h = Harness(); h.start()
+        let a = h.open(1), b = h.open(2)
+        h.desk.poster.setCursor(CGPoint(x: 300, y: 400)) // on a
+        let c = h.open(3)
+        #expect(h.frame(a) == rect(12, 37, 704, 421.5))
+        #expect(h.frame(c) == rect(12, 466.5, 704, 421.5))
+        #expect(h.frame(b) == rightHalf)
+        h.desk.poster.setCursor(CGPoint(x: 1000, y: 400)) // on b
+        let d = h.open(4)
+        #expect(h.frame(b) == rect(724, 37, 704, 421.5))
+        #expect(h.frame(d) == rect(724, 466.5, 704, 421.5))
+        h.desk.poster.setCursor(CGPoint(x: 720, y: 10)) // menu bar: the newest tile
+        let e = h.open(5)
+        #expect(h.frame(d) == rect(724, 466.5, 348, 421.5))
+        #expect(h.frame(e) == rect(1080, 466.5, 348, 421.5))
+    }
+
     @Test func fourWindowsDwindle() {
         let h = Harness(); h.start()
         let ws = (1...4).map { h.open(CGWindowID($0)) }

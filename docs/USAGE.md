@@ -27,7 +27,7 @@ These are the built-in defaults. The rows marked *unbound* have no shortcut unti
 
 Desktop numbers run across all displays, as in Mission Control. A fresh install creates Desktops until the main display has 5; hyprMac never adds any after that.
 
-New windows split the focused window along its longer side and take the second half. Close, minimize, hide or fullscreen a window and the rest reflow. When it comes back, it gets its old tile.
+New windows split the tile under the mouse cursor along its longer side and take the second half. If the cursor isn't on a tile (menu bar, Dock, a gap), the focused or newest tile splits. Close, minimize, hide or fullscreen a window and the rest reflow. When it comes back, it gets its old tile.
 
 ### Resizing by hand
 Drag a tiled window's edge and let go. hyprMac keeps the new size.

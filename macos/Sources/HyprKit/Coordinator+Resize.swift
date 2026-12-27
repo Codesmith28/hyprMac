@@ -74,7 +74,12 @@ extension Coordinator {
     private func dropTarget(of id: UInt64, tile: CGRect, at point: CGPoint) -> UInt64? {
         // Other windows can move during a drag too; only the dragged one is dropped, and only once.
         guard let dragStart, tile.contains(dragStart), let space = engine.space(of: id) else { return nil }
-        return lastTargets.first { otherId, rect in
+        return tiledWindow(at: point, space: space, except: id)
+    }
+
+    /// The window of `space` whose tile contains `point`.
+    func tiledWindow(at point: CGPoint, space: UInt64, except id: UInt64? = nil) -> UInt64? {
+        lastTargets.first { otherId, rect in
             otherId != id && lastStates[otherId] == .tiled && engine.space(of: otherId) == space && rect.contains(point)
         }?.key
     }

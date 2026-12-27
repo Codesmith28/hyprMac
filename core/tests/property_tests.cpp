@@ -132,6 +132,7 @@ public:
             snap.focused = 0;
         else
             snap.focused = random_window();
+        if (chance(0.5)) snap.under_cursor = random_window();
         return snap;
     }
 
@@ -454,7 +455,7 @@ TEST_CASE("random operations through the C API leak nothing") {
                 c.min_h = w.min_h;
                 ws.push_back(c);
             }
-            hm_space_snapshot cs{s.display, s.space, s.usable.to_c(), s.focused, ws.data(), ws.size()};
+            hm_space_snapshot cs{s.display, s.space, s.usable.to_c(), s.focused, ws.data(), ws.size(), s.under_cursor};
             hm_plan p{};
             REQUIRE(hm_engine_reconcile(e, &cs, &p) == HM_OK);
             known.insert(s.space);
