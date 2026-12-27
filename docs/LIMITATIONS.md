@@ -53,7 +53,7 @@ With the fallback, the window moves with the "drag" and stays focused on the new
 - Picking a hidden window shows all windows of its app, because macOS hides whole apps.
 - macOS doesn't say which Desktop a minimized window belongs to. If hyprMac never tiled it, it is listed on the Desktop now showing.
 - Going to another Desktop presses macOS's "Switch to Desktop N" shortcut, so it must be enabled. Desktops above 9 have no such shortcut: activating an app there is left to macOS's own switch, and an empty Desktop above 9 can't be picked.
-- Windows on Desktops hyprMac hasn't shown since it started are listed by app name only, with no title.
+- Windows on Desktops hyprMac hasn't shown since it started are listed by app name only, with no title. An app's invisible helper window can show up among them until you visit that Desktop. After that, a window that opens there while you are elsewhere is listed once you go back.
 - Miniatures are drawn from window positions and app icons, not live previews, so it needs only Accessibility, not Screen Recording.
 - Letter keys go by physical position (US layout).
 

@@ -47,6 +47,19 @@ import Testing
         #expect([tab, last].contains(s.desktops[1].windows[0].ref))
     }
 
+    /// The window server keeps listing some closed windows, on the Desktop they were on.
+    @Test func closedWindowsAreNotListedOnceTheirDesktopWasShown() throws {
+        let h = Harness(); h.start()
+        let a = h.open(1)
+        var quirks = FakeWindowQuirks()
+        quirks.unknownToAX = true
+        let ghost = h.open(2, frame: rect(200, 200, 120, 600), space: h.s2, focus: false, quirks: quirks)
+        #expect(try snapshot(h).recent == [a, ghost]) // could be a real window: its Desktop was never shown
+        h.c.focus(.desktop(h.s2)); h.settle()
+        h.c.focus(.desktop(h.s1)); h.settle()
+        #expect(try snapshot(h).recent == [a])
+    }
+
     /// Ignored apps are never moved, but ⌥Tab must still reach them; and nothing here depends on tiling.
     @Test func worksWhilePausedAndForIgnoredApps() throws {
         let h = Harness(config: "config = { rules = { ignore = { 'com.example.other' } } }\n"); h.start()

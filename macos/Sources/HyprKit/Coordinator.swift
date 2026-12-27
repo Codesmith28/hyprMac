@@ -83,6 +83,8 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     var focusHistory = FocusHistory()
     /// Engine Space ids shown on some display as of the last reconcile.
     var activeSpaces: Set<UInt64> = []
+    /// Native Spaces a reconcile has scanned since launch: Accessibility has named every window there.
+    var scannedSpaces: Set<SpaceID> = []
     /// When each tracked window first went missing from its Space's snapshot with no Space of its own
     /// (Coordinator+Fullscreen.swift).
     var limboSince: [UInt64: TimeInterval] = [:]

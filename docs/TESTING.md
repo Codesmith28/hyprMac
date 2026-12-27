@@ -195,3 +195,4 @@ Only a real Mac can check these. Run `make test` first.
 8. Hold a window and switch Desktops with ⌥N: the highlight disappears and the window is tiled on the new Desktop.
 9. Drag a tile somewhere else, then put the cursor on another tile and press ⌘N: the tile under the cursor splits. With the cursor in the menu bar, the newest tile splits.
 10. ⌥Tab, then open and close a few windows and press it again each time: the overlay gets bigger and smaller, and nothing is cut off with many windows.
+11. Close a Chrome window on Desktop 2, go to Desktop 1 and press ⌥Tab twice: the closed window is not listed.

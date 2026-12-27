@@ -44,6 +44,8 @@ public struct FakeWindowQuirks: Equatable, Sendable {
     public var titlebarRegions: [FakeTitlebarRegion] = []
     /// Real macOS: a minimized standard window reports subrole "AXDialog" (observed on macOS 26/27).
     public var minimizedReportsDialog = true
+    /// Only the window server lists it: a closed window's leftover, or an app's helper (`unknownWindow`).
+    public var unknownToAX = false
     public init() {}
 }
 

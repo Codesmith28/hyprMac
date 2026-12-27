@@ -141,9 +141,12 @@ extension Coordinator {
             let ref = WindowRef(pid: w.pid, windowID: w.id)
             let current = currentSpace(of: w, known: known, showing: showing)
             let isElsewhere = current.map { !showing.contains($0) } ?? false
+            // Accessibility never had the chance to name it: discovery skips ignored apps and Desktops not shown yet.
+            let isUnseen = isElsewhere && (current.map { !scannedSpaces.contains($0) } ?? false
+                || app.bundleID.map(discovery.configuration.ignoreBundleIDs.contains) ?? false)
             // Off screen here, or without a Space: stowed, or a background tab, a helper or closed. AX lists the first.
             if !w.isOnscreen, !isElsewhere, !isListed(ref, &answers) { continue }
-            guard let (title, stowed) = describe(w, app: app, isElsewhere: isElsewhere, &answers),
+            guard let (title, stowed) = describe(w, app: app, isUnseen: isUnseen, &answers),
                   stowed != nil || isElsewhere || (w.isOnscreen && current != nil),
                   let space = current ?? homeSpaces(of: ref).first(where: known.contains) ?? spaceShowing(at: w.bounds)
             else { continue }
@@ -195,8 +198,8 @@ extension Coordinator {
     }
 
     /// The window's title ("" when unknown) and whether it is stowed; nil when it doesn't belong in the switcher
-    /// (dialogs, popovers…). `isElsewhere`: it is on a Desktop that isn't showing.
-    private func describe(_ window: OnscreenWindow, app: AppInfo, isElsewhere: Bool,
+    /// (dialogs, popovers, closed windows…). `isUnseen`: Accessibility can't be expected to know it.
+    private func describe(_ window: OnscreenWindow, app: AppInfo, isUnseen: Bool,
                           _ answers: inout Answers) -> (title: String, stowed: SwitcherSnapshot.Stowed?)? {
         let ref = WindowRef(pid: window.pid, windowID: window.id)
         let whenShowing: SwitcherSnapshot.Stowed? = app.isHidden ? .hidden : nil
@@ -209,12 +212,14 @@ extension Coordinator {
                 answers.silent.insert(ref.pid)
             } catch AXBackendError.invalidUIElement {
                 return nil // closed
+            } catch AXBackendError.unknownWindow where !isUnseen {
+                return nil // closed earlier, or a helper: the window server can keep listing those
             } catch {}
         }
         if let state = idByRef[ref].flatMap({ lastStates[$0] }) { return ("", state == .minimized ? .minimized : whenShowing) }
         // shortcut: AX can't describe a window whose Desktop hasn't been shown since launch, so go by size;
         // an app's invisible helper window of that size would be listed too.
-        return isElsewhere && window.bounds.width >= 100 && window.bounds.height >= 100 ? ("", whenShowing) : nil
+        return isUnseen && window.bounds.width >= 100 && window.bounds.height >= 100 ? ("", whenShowing) : nil
     }
 
     /// Tiled windows first, so floating ones are drawn over them; each group left to right, then top to bottom.

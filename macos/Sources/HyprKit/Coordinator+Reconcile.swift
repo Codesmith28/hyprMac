@@ -27,6 +27,7 @@ extension Coordinator {
         syncGaps(displays: displays)
         ensurePinBaseline()
         var snaps = discovery.snapshots(displays: displays.map(\.id))
+        scannedSpaces.formUnion(snaps.map(\.space))
         for i in snaps.indices where activeCount[snaps[i].space, default: 0] > 1 {
             snaps[i].space = Self.perDisplaySpaceID(space: snaps[i].space, display: snaps[i].display)
         }
