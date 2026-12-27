@@ -15,21 +15,23 @@ enum SwitcherLayout {
     static let cardHeader: CGFloat = 26
     static let cardSpacing: CGFloat = 6
     /// Narrower cards drop the window count.
-    static let countThreshold: CGFloat = 220
+    static let countThreshold: CGFloat = 190
     /// Narrower cards show "3" instead of "Desktop 3".
     static let nameThreshold: CGFloat = 125
     static let minTile = CGSize(width: 33, height: 26)
-    /// The width of a Desktop with two windows, when the screen has room.
+    /// The width of a Desktop with two windows showing, when the screen has room.
     static let preferredUnit: CGFloat = 280
-    /// The strip under the miniature for minimized and hidden windows, with the space above it.
-    static let shelfHeight: CGFloat = 30
+    /// A row of minimized and hidden windows under the miniature, with the space above it.
+    static let shelfRow: CGFloat = 30
     static let shelfSpacing: CGFloat = 3
 
-    /// The card sizes of one switcher: a card is as wide as its share of windows, and all are equally high.
+    /// The card sizes of one switcher: a card is as wide as its share of showing windows, and all are equally high.
     struct Cards {
         /// The width of a card with share 1.
         let unit: CGFloat
         let height: CGFloat
+        /// The height of one row of stowed windows.
+        let shelfRow: CGFloat
 
         func width(windows: Int) -> CGFloat { (unit * SwitcherLayout.share(windows: windows)).rounded(.down) }
 
@@ -38,12 +40,17 @@ enum SwitcherLayout {
         }
     }
 
+    /// The windows that decide how wide a card is. Stowed ones only make it taller, but a card with some isn't "empty".
+    static func windowsForWidth(_ desktop: SwitcherSnapshot.Desktop) -> Int {
+        desktop.windows.isEmpty ? 0 : max(1, desktop.showingCount)
+    }
+
     /// Relative card width. It stops growing at 6 windows, so one full Desktop can't crush the others.
     static func share(windows: Int) -> CGFloat { windows == 0 ? 0.6 : min(2, 0.5 + 0.25 * CGFloat(windows)) }
 
     /// Cards at `preferredUnit`, so the panel grows and shrinks with the open windows; smaller if `screen` is.
-    /// `rows` holds the window count of each Desktop.
-    static func cards(rows: [[Int]], aspect: CGFloat, screen: CGSize) -> Cards {
+    /// `rows` holds `windowsForWidth` of each Desktop, `shelfRows` the most rows of stowed windows on one.
+    static func cards(rows: [[Int]], shelfRows: Int = 0, aspect: CGFloat, screen: CGSize) -> Cards {
         let aspect = max(aspect, 0.5)
         let shares: [CGFloat] = rows.map { $0.reduce(0) { $0 + share(windows: $1) } }
         let count = CGFloat(max(1, rows.reduce(0) { $0 + $1.count }))
@@ -52,10 +59,13 @@ enum SwitcherLayout {
         let byWidth = zip(rows, shares).map { (available - gap * CGFloat($0.count - 1)) / max(0.6, $1) }.min() ?? available
         let rowHeight = (screen.height - screenMargin - chromeHeight - gap * CGFloat(rows.count - 1)) / CGFloat(max(1, rows.count))
         let chrome = cardHeader + cardSpacing + cardMargin * 2
-        let byHeight = ((rowHeight - chrome) * aspect + cardMargin * 2) / mean
+        // The shelf gets at most half of a card; past that its rows shrink.
+        let shelfRow = min(Self.shelfRow, max(0, rowHeight - chrome) / 2 / CGFloat(max(1, shelfRows)))
+        let shelf = shelfRow * CGFloat(shelfRows)
+        let byHeight = ((rowHeight - chrome - shelf) * aspect + cardMargin * 2) / mean
         let unit = max(1, min(preferredUnit, byWidth, byHeight))
         // The average card keeps the display's proportions; wider and narrower ones stretch their miniature.
-        return Cards(unit: unit, height: max(0, unit * mean - cardMargin * 2) / aspect + chrome)
+        return Cards(unit: unit, height: max(0, unit * mean - cardMargin * 2) / aspect + shelf + chrome, shelfRow: shelfRow)
     }
 
     /// A window's tile in a viewport of `size`: at its fractional frame, never too small to click, never outside.
@@ -67,13 +77,12 @@ enum SwitcherLayout {
         return CGRect(x: x, y: y, width: width, height: height)
     }
 
-    /// Where `window` is drawn in a viewport of `size`; `hasShelf`: its Desktop has stowed windows.
-    static func tileRect(_ window: SwitcherSnapshot.Window, hasShelf: Bool, in size: CGSize) -> CGRect {
-        let map = CGSize(width: size.width, height: max(0, size.height - (hasShelf ? shelfHeight : 0)))
-        guard window.stowed != nil else { return tileRect(window.frame, in: map) }
-        let slot = CGRect(x: window.frame.minX, y: 0, width: window.frame.width, height: 1)
-        return tileRect(slot, in: CGSize(width: size.width, height: shelfHeight - shelfSpacing))
-            .offsetBy(dx: 0, dy: map.height + shelfSpacing)
+    /// Where `window` is drawn in a viewport of `size`, over a shelf of `shelfRows` rows, each `shelfRow` high.
+    static func tileRect(_ window: SwitcherSnapshot.Window, shelfRows: Int, shelfRow: CGFloat, in size: CGSize) -> CGRect {
+        let map = CGSize(width: size.width, height: max(0, size.height - CGFloat(shelfRows) * shelfRow))
+        guard let row = window.shelfRow else { return tileRect(window.frame, in: map) }
+        return CGRect(x: window.frame.minX * size.width, y: map.height + CGFloat(row) * shelfRow + shelfSpacing,
+                      width: max(0, window.frame.width * size.width - shelfSpacing), height: max(0, shelfRow - shelfSpacing))
     }
 }
 
@@ -106,10 +115,11 @@ struct WindowSwitcherView: View {
     private var layout: SwitcherLayout.Cards {
         // The tallest display decides, so mixed displays fit too.
         let aspect = state.snapshot.desktops.map(\.aspect).min() ?? 1.6
-        return SwitcherLayout.cards(rows: rowCounts, aspect: aspect, screen: screen)
+        let shelfRows = state.snapshot.desktops.map(\.shelfRows).max() ?? 0
+        return SwitcherLayout.cards(rows: rowCounts, shelfRows: shelfRows, aspect: aspect, screen: screen)
     }
 
-    private var rowCounts: [[Int]] { state.rows.map { $0.map(\.windows.count) } }
+    private var rowCounts: [[Int]] { state.rows.map { $0.map(SwitcherLayout.windowsForWidth) } }
 
     private func contentWidth(_ layout: SwitcherLayout.Cards) -> CGFloat {
         let available = screen.width - SwitcherLayout.screenMargin - SwitcherLayout.padding * 2
@@ -147,7 +157,8 @@ struct WindowSwitcherView: View {
     private func cardRow(_ row: ArraySlice<SwitcherSnapshot.Desktop>, layout: SwitcherLayout.Cards) -> some View {
         HStack(spacing: SwitcherLayout.gap) {
             ForEach(row) { desktop in
-                SwitcherCard(desktop: desktop, width: layout.width(windows: desktop.windows.count), height: layout.height,
+                SwitcherCard(desktop: desktop, width: layout.width(windows: SwitcherLayout.windowsForWidth(desktop)),
+                             height: layout.height, shelfRow: layout.shelfRow,
                              isSelected: state.selectedDesktop?.id == desktop.id,
                              isCurrent: state.snapshot.currentDesktop == desktop.id,
                              selectedWindow: state.selectedWindow?.ref,
@@ -182,6 +193,7 @@ private struct SwitcherCard: View {
     let desktop: SwitcherSnapshot.Desktop
     let width: CGFloat
     let height: CGFloat
+    let shelfRow: CGFloat
     let isSelected: Bool
     let isCurrent: Bool
     let selectedWindow: HyprPlatform.WindowRef?
@@ -273,10 +285,10 @@ private struct SwitcherCard: View {
     }
 
     private func tiles(in size: CGSize) -> some View {
-        let hasShelf = desktop.windows.contains { $0.stowed != nil }
+        let shelfRows = desktop.shelfRows
         return ZStack(alignment: .topLeading) {
             ForEach(Array(desktop.windows.enumerated()), id: \.element.id) { index, window in
-                let rect = SwitcherLayout.tileRect(window, hasShelf: hasShelf, in: size)
+                let rect = SwitcherLayout.tileRect(window, shelfRows: shelfRows, shelfRow: shelfRow, in: size)
                 SwitcherTile(window: window, number: index + 1, size: rect.size,
                              isSelected: window.ref == selectedWindow, icon: icons[window.ref.pid],
                              onSelect: onSelect)
@@ -313,7 +325,9 @@ private struct SwitcherTile: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-        let iconSide = max(0, min(36, size.width - 8, size.height - 8))
+        // On the narrow shelf tiles the icon goes beside the number, not under it.
+        let inset: CGFloat = window.stowed != nil && number <= 9 && size.width >= 40 ? 17 : 0
+        let iconSide = max(0, min(36, size.width - inset - 8, size.height - 8))
         return ZStack(alignment: .topLeading) {
             // Opaque under the tint, so overlapping floating windows stay readable.
             shape.fill(Color(nsColor: .windowBackgroundColor))
@@ -321,7 +335,8 @@ private struct SwitcherTile: View {
             SwitcherIcon(icon: icon)
                 .frame(width: iconSide, height: iconSide)
                 .opacity(window.stowed == nil ? 1 : 0.5)
-                .frame(width: size.width, height: size.height)
+                .frame(width: max(0, size.width - inset), height: size.height)
+                .padding(.leading, inset)
             if number <= 9 { badge }
         }
         .frame(width: size.width, height: size.height)

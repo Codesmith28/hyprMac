@@ -196,3 +196,4 @@ Only a real Mac can check these. Run `make test` first.
 9. Drag a tile somewhere else, then put the cursor on another tile and press ⌘N: the tile under the cursor splits. With the cursor in the menu bar, the newest tile splits.
 10. ⌥Tab, then open and close a few windows and press it again each time: the overlay gets bigger and smaller, and nothing is cut off with many windows.
 11. Close a Chrome, a Teams and a LocalSend window on Desktop 2, go to Desktop 1 and press ⌥Tab twice: none of them is listed. Windows still open on Desktop 2 are, also one you threw or dragged there.
+12. Minimize one window, then six or more on one Desktop: the card doesn't get wider, the icons wrap into rows, every card gets taller, and ↓ ↑ reach each row.

@@ -153,6 +153,11 @@ extension Coordinator {
                   let space = current ?? homeSpaces(of: ref).first(where: known.contains) ?? spaceShowing(at: w.bounds)
             else { continue }
             found.append(Listed(ref: ref, space: space, bounds: w.bounds, title: title, stowed: stowed, isOnscreen: w.isOnscreen))
+            if isElsewhere { // tells a closed window that is still listed from an open one
+                let facts = "\(app.name ?? "?") \(w.id) on Space \(space), \(w.bounds), \(stowed?.rawValue ?? "open"), "
+                    + "last listed in scan \(listedAt[ref] ?? 0), its Desktop last scanned in \(lastScan ?? 0)"
+                logger.info("switcher lists \(facts, privacy: .public)")
+            }
         }
         let rank = Dictionary(uniqueKeysWithValues: focusHistory.refs.enumerated().map { ($1, $0) })
         func order(_ i: Int) -> (Int, Int, Int, Int) {
@@ -250,10 +255,8 @@ extension Coordinator {
         }
         let showing = windows.filter { $0.stowed == nil }.sorted { order($0) < order($1) }
         let stowed = windows.filter { $0.stowed != nil }
-        let slot = 1 / CGFloat(max(4, stowed.count)) // a few stay small instead of filling the shelf
-        return showing.map { ($0, frame($0)) } + stowed.enumerated().map { i, w in
-            (w, CGRect(x: CGFloat(i) * slot, y: 1, width: slot, height: 0.2))
-        }
+        return showing.map { ($0, frame($0)) }
+            + zip(stowed, SwitcherSnapshot.shelfFrames(stowed.count, showing: showing.count))
     }
 
     /// Titles come from other apps: without control and text-direction characters they can't garble the panel.

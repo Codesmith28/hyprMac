@@ -47,6 +47,18 @@ import Testing
         #expect([tab, last].contains(s.desktops[1].windows[0].ref))
     }
 
+    @Test func manyStowedWindowsWrapIntoRows() throws {
+        let h = Harness(); h.start()
+        h.open(1)
+        for id in 2...6 { h.desk.setMinimized(h.open(CGWindowID(id)), true) }
+        h.settle()
+        let desktop = try snapshot(h).desktops[0]
+        #expect(desktop.showingCount == 1)
+        #expect(desktop.windows.map(\.shelfRow) == [nil, 0, 0, 0, 0, 1])
+        #expect(desktop.shelfRows == 2)
+        #expect(SwitcherSnapshot.shelfFrames(5, showing: 2).allSatisfy { $0.minY == 1 }) // a wider card fits more
+    }
+
     /// The window server keeps listing some closed windows, on the Desktop they were on.
     @Test func closedWindowsAreNotListedOnceTheirDesktopWasShown() throws {
         let h = Harness(); h.start()

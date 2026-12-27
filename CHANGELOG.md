@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 🖱️ **Drag to Move**: Dropping a window on another tile now splits that tile, like Hyprland, instead of swapping. The side nearest the cursor (left, right, top or bottom) decides the half. `⌥⇧⌘H/J/K/L` still swaps.
 - 🪟 **New Windows**: A new window splits the tile under the mouse cursor, instead of always the newest one, so windows no longer pile up in one corner.
 - 📐 **Switcher Size**: The `⌥Tab` overlay grows and shrinks with the number of open windows.
+- 🗄️ **Minimized Windows**: In the `⌥Tab` overlay they take about half the width and wrap into rows. They make the overlay taller, not wider.
 
 ### 🐛 Fixed
 - 👻 **Phantom Windows**: `⌥Tab` no longer lists windows that were already closed, also of apps that keep running and only hide them (Teams, LocalSend).

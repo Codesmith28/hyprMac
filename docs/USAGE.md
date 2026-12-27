@@ -49,8 +49,8 @@ The log line is `{"event":"user_resize",...}`.
 - Letting go of ⌥ switches. Return and Space do too.
 - Esc or a click outside cancels. Focus only changes when you switch.
 - Click a window or a Desktop card to go there.
-- The more windows a Desktop has, the wider its card (up to 6 windows). The overlay grows and shrinks with them, as far as the screen allows.
-- Minimized and hidden windows are the dimmed icons at the bottom of their card. Picking one brings it back. They come last when you press Tab.
+- The more open windows a Desktop has, the wider its card (up to 6 windows). The overlay grows and shrinks with them, as far as the screen allows.
+- Minimized and hidden windows are the small dimmed icons at the bottom of their card, in as many rows as they need. They make the overlay taller, not wider. Picking one brings it back. They come last when you press Tab.
 - Empty Desktops are shown and can be picked. More than 6 Desktops use two rows. Fullscreen Spaces get a card too, with no letter.
 - It works while tiling is paused. It lists apps in `rules.ignore` too, and only focuses them.
 

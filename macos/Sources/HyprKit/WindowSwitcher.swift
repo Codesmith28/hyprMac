@@ -13,10 +13,12 @@ public struct SwitcherSnapshot: Equatable, Sendable {
         public let app: String
         public let title: String
         /// Where it sits on its display, as fractions (0…1) of the usable area, top-left origin.
-        /// Stowed windows sit side by side on a shelf below it (y ≥ 1).
+        /// Stowed windows sit in rows on a shelf below it: row N is at y = 1 + N × `shelfRowHeight`.
         public let frame: CGRect
         /// Nil for a normal window; picking a stowed one brings it back.
         public let stowed: Stowed?
+        /// Which row of the shelf it is in; nil for a window that is showing.
+        public var shelfRow: Int? { stowed == nil ? nil : Int(((frame.minY - 1) / SwitcherSnapshot.shelfRowHeight).rounded()) }
         public init(ref: HyprPlatform.WindowRef, app: String, title: String, frame: CGRect, stowed: Stowed? = nil) {
             self.ref = ref; self.app = app; self.title = title; self.frame = frame; self.stowed = stowed
         }
@@ -33,8 +35,23 @@ public struct SwitcherSnapshot: Equatable, Sendable {
         public let windows: [Window]
         /// What going to this Desktop selects; nil when nothing shows there.
         public var firstShowing: Window? { windows.first { $0.stowed == nil } }
+        public var showingCount: Int { windows.filter { $0.stowed == nil }.count }
+        /// Rows of stowed windows.
+        public var shelfRows: Int { windows.compactMap(\.shelfRow).max().map { $0 + 1 } ?? 0 }
         public init(id: SpaceID, number: Int?, aspect: CGFloat, windows: [Window]) {
             self.id = id; self.number = number; self.aspect = aspect; self.windows = windows
+        }
+    }
+
+    /// The height of a shelf row in `Window.frame`.
+    static let shelfRowHeight: CGFloat = 0.2
+
+    /// Where the stowed windows of a Desktop go, in order. Cards are wider with more windows showing, so more fit in a row.
+    static func shelfFrames(_ count: Int, showing: Int) -> [CGRect] {
+        let columns = 3 + min(6, max(1, showing))
+        return (0..<count).map { i in
+            CGRect(x: CGFloat(i % columns) / CGFloat(columns), y: 1 + CGFloat(i / columns) * shelfRowHeight,
+                   width: 1 / CGFloat(columns), height: shelfRowHeight)
         }
     }
 
