@@ -97,6 +97,9 @@ public enum TilingNotice: Equatable {
 public protocol TilingControllerDelegate: AnyObject {
     func tiling(_ controller: TilingController, didPost notice: TilingNotice)
     func tilingStateChanged(_ controller: TilingController)
+    /// Where the window being dragged would land (top-left coordinates); nil when it would snap back or the
+    /// drag ended.
+    func tiling(_ controller: TilingController, didPreviewDrop frame: CGRect?)
     /// The window switcher shortcut was pressed. On the main thread.
     func tiling(_ controller: TilingController, didPressSwitcher trigger: KeySpec, backwards: Bool)
 }

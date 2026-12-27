@@ -330,6 +330,47 @@ hm_status Engine::swap(WindowId a, WindowId b, Plan &out) {
     return HM_OK;
 }
 
+hm_status Engine::check_drop(WindowId w, WindowId target, double x, double y) const {
+    if (w == 0 || target == 0 || w == target || !is_valid_scalar(x) || !is_valid_scalar(y))
+        return HM_ERR_INVALID_ARGUMENT;
+    const SpaceId sid = model_.tree_space_of(w);
+    const SpaceId target_sid = model_.tree_space_of(target);
+    if (sid == 0 || target_sid == 0) return HM_ERR_UNKNOWN_WINDOW;
+    return sid == target_sid ? HM_OK : HM_ERR_INVALID_ARGUMENT;
+}
+
+std::pair<Orientation, bool> Engine::drop_split(const Space &space, WindowId target, double x, double y) const {
+    const LayoutResult l = layout(space, false);
+    const Rect r = find_frame(l, target).value_or(l.root);
+    const Orientation o = dwindle_orientation(r);
+    return {o, o == Orientation::Vertical ? x < r.x + r.w / 2 : y < r.y + r.h / 2};
+}
+
+hm_status Engine::drop(WindowId w, WindowId target, double x, double y, Plan &out) {
+    if (hm_status st = check_drop(w, target, x, y); st != HM_OK) return st;
+    Space &space = *tiled_space(w);
+    space.zoomed = 0;
+    model_.remove(w, false);
+    const auto [o, first] = drop_split(space, target, x, y);
+    model_.split_leaf(space, target, w, o, cfg_.split_ratio, first);
+    make_plan(space, out);
+    return HM_OK;
+}
+
+hm_status Engine::preview_drop(WindowId w, WindowId target, double x, double y, Rect &out) const {
+    if (hm_status st = check_drop(w, target, x, y); st != HM_OK) return st;
+    const Space &space = *model_.find_space(model_.tree_space_of(w));
+    Space trial;
+    trial.display = space.display;
+    trial.usable = space.usable;
+    trial.tree = space.tree.clone();
+    trial.tree.remove(w);
+    const auto [o, first] = drop_split(trial, target, x, y);
+    trial.tree.split_leaf(target, w, o, cfg_.split_ratio, first);
+    out = find_frame(layout(trial), w).value_or(Rect{});
+    return HM_OK;
+}
+
 hm_status Engine::equalize(SpaceId id, Plan &out) {
     Space *space = model_.find_space(id);
     if (!space) return HM_ERR_UNKNOWN_SPACE;

@@ -2,10 +2,11 @@ import CoreGraphics
 import Foundation
 import HyprPlatform
 
-/// Hyprland-style user resize and drag-to-move/swap.
+/// Hyprland-style user resize and drag-to-move.
 /// - A drag that changed a tiled window's SIZE is adopted on mouse-up: the engine moves the adjacent
 ///   split ratios (`Engine.resize`) and the neighbours reflow.
-/// - A drag of a tiled window onto another tile's region swaps them (`Engine.swap`).
+/// - A tiled window dropped with the cursor on another tile splits that tile and takes the cursor's half;
+///   the tiles it left take its room (`Engine.drop`).
 /// - A drag of a floating window updates its recorded position (`firstSeenFrame`).
 /// - Anything else snaps back through the normal reconcile. A user drag is never a fight: `handle`
 ///   returns before `noteFight` while dragging.
@@ -31,15 +32,21 @@ extension Coordinator {
             // The zoomed frame is not a tile: adopting a drag of it would wreck the splits underneath.
             // The reconcile snaps it back.
             if let space = engine.space(of: id), engine.zoomedWindow(space: space) == id { continue }
-            let sizeChanged = abs(frame.width - target.width) > Self.resizeTolerance
-                || abs(frame.height - target.height) > Self.resizeTolerance
-            if sizeChanged {
+            if Self.resized(frame, from: target) {
                 if adoptResize(window, id: id, frame: frame) { adopted = true }
-            } else if hypot(frame.midX - target.midX, frame.midY - target.midY) > 20 {
-                if adoptDrop(window, id: id, frame: frame) { adopted = true }
+            } else if Self.moved(frame, from: target) {
+                if adoptDrop(window, id: id, tile: target) { adopted = true }
             }
         }
         return adopted
+    }
+
+    private static func resized(_ frame: CGRect, from tile: CGRect) -> Bool {
+        abs(frame.width - tile.width) > resizeTolerance || abs(frame.height - tile.height) > resizeTolerance
+    }
+
+    private static func moved(_ frame: CGRect, from tile: CGRect) -> Bool {
+        hypot(frame.midX - tile.midX, frame.midY - tile.midY) > 20
     }
 
     /// The engine moves the adjacent split ratios to match the window's new size.
@@ -52,18 +59,38 @@ extension Coordinator {
         return true
     }
 
-    /// A window dropped on another tile swaps with it.
-    private func adoptDrop(_ window: HyprPlatform.WindowRef, id: UInt64, frame: CGRect) -> Bool {
-        guard let currentSpace = engine.space(of: id) else { return false }
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        let target = lastTargets.first { otherId, rect in
-            otherId != id && lastStates[otherId] == .tiled && engine.space(of: otherId) == currentSpace
-                && rect.contains(center)
-        }?.key
-        guard let target, let plan = try? engine.swap(window: id, with: target) else { return false }
+    /// The window the drag began on (its tile is `tile`) splits the tile under the cursor.
+    private func adoptDrop(_ window: HyprPlatform.WindowRef, id: UInt64, tile: CGRect) -> Bool {
+        guard let target = dropTarget(of: id, tile: tile, at: dragEnd),
+              let plan = try? engine.drop(window: id, onto: target, at: dragEnd) else { return false }
+        self.dragStart = nil
         activity += 1
         apply(plan)
         EventLog.shared.emit("user_drag_move", ["window": Int(window.windowID), "target": Int(target)])
         return true
+    }
+
+    /// The other tile of the same Space under `point`, if the drag began on `id`'s tile.
+    private func dropTarget(of id: UInt64, tile: CGRect, at point: CGPoint) -> UInt64? {
+        // Other windows can move during a drag too; only the dragged one is dropped, and only once.
+        guard let dragStart, tile.contains(dragStart), let space = engine.space(of: id) else { return nil }
+        return lastTargets.first { otherId, rect in
+            otherId != id && lastStates[otherId] == .tiled && engine.space(of: otherId) == space && rect.contains(point)
+        }?.key
+    }
+
+    /// Where the dragged window would land if the user let go at `point`; nil if it would snap back.
+    /// On `queue`, for every mouse move of a drag: it asks the window server, since a hung app would block.
+    func previewDrop(at point: CGPoint) -> CGRect? {
+        guard !paused, !throwInFlight else { return nil }
+        for (window, id) in idByRef {
+            guard lastStates[id] == .tiled, floatOverride[id] != true, let tile = lastTargets[id],
+                  let target = dropTarget(of: id, tile: tile, at: point),
+                  let space = engine.space(of: id), activeSpaces.contains(space), engine.zoomedWindow(space: space) == nil,
+                  let frame = deps.windowServer.bounds(of: window.windowID),
+                  !Self.resized(frame, from: tile), Self.moved(frame, from: tile) else { continue }
+            return engine.previewDrop(window: id, onto: target, at: point)
+        }
+        return nil
     }
 }

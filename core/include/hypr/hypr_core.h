@@ -175,9 +175,21 @@ hm_status hm_engine_report_min_size(hm_engine *engine, hm_window_id window, doub
  * reconcile/relayout. */
 void hm_engine_reset_min_sizes(hm_engine *engine);
 
-/* Swap the tiles of two windows on the same space (used by future keybinds and
- * by drag-to-swap). Returns HM_ERR_UNKNOWN_WINDOW if either isn't tiled. */
+/* Swap the tiles of two windows on the same space (used by the move keys).
+ * Returns HM_ERR_UNKNOWN_WINDOW if either isn't tiled. */
 hm_status hm_engine_swap(hm_engine *engine, hm_window_id a, hm_window_id b, hm_plan *out);
+
+/* The user dropped `window` on `target`'s tile with the cursor at (x, y) (v0.3.8, additive). `window`
+ * leaves its place, whose sibling takes the room; then target's tile is split along its longer side at
+ * config.split_ratio and `window` gets the half the cursor is in. HM_ERR_UNKNOWN_WINDOW unless both are
+ * tiled leaves; HM_ERR_INVALID_ARGUMENT for the same window, different spaces or a non-finite point.
+ * Clears zoom. */
+hm_status hm_engine_drop(hm_engine *engine, hm_window_id window, hm_window_id target, double x, double y,
+                         hm_plan *out);
+
+/* The frame hm_engine_drop would give `window` (v0.3.8, additive); same statuses, changes nothing. */
+hm_status hm_engine_preview_drop(const hm_engine *engine, hm_window_id window, hm_window_id target, double x,
+                                 double y, hm_rect *out);
 
 /* The user dragged `window`'s edges so it now occupies `desired`. For every edge that moved, the
  * nearest ancestor split on that axis (window in the SECOND child for left/top, FIRST child for
@@ -215,7 +227,7 @@ hm_status hm_engine_rotate_split(hm_engine *engine, hm_window_id window, hm_plan
 /* Monocle: toggle zoom for `window`. A zoomed window is placed on the space's whole usable area
  * minus the outer gap; the other tiles keep their tree frames underneath. Zoom is per space and
  * clears when the window leaves the tree, when other windows join or the layout is edited
- * (resize, rotate, equalize, swap), and with hm_engine_clear_zoom. */
+ * (resize, rotate, equalize, swap, drop), and with hm_engine_clear_zoom. */
 hm_status hm_engine_toggle_zoom(hm_engine *engine, hm_window_id window, hm_plan *out);
 
 /* The zoomed window of `space`, or 0. */
@@ -247,7 +259,7 @@ size_t hm_engine_tiled_count(const hm_engine *engine, hm_space_id space);
  * Returns the number of bytes that would have been written (snprintf style). */
 size_t hm_engine_debug_dump(const hm_engine *engine, hm_space_id space, char *buf, size_t cap);
 
-/* Library version string, e.g. "0.3.7". */
+/* Library version string, e.g. "0.3.8". */
 const char *hm_version(void);
 
 #ifdef __cplusplus

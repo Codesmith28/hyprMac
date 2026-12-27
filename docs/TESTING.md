@@ -181,3 +181,15 @@ Only a real Mac can check these. Run `make test` and `make test-e2e E2E_ARGS="--
 12. Desktops with 0, 1 and 5 windows: the cards get wider, are equally high, and nothing is cut off.
 13. Tile Ghostty beside another app. Open a tab (⌘T), switch tabs, close tabs, drag a tab out: only the last one changes the layout. Then open, switch and close tabs in fullscreen: it returns to the same tile.
 14. ⌥⇧/: the cheatsheet has two columns and fits the screen.
+
+## v0.3.8 manual checklist
+Only a real Mac can check these. Run `make test` first.
+
+1. Three tiles, one left and two right. Drag the bottom-right window by its titlebar to the top of the left tile: it takes the top half there, and the top-right window grows to full height. Repeat on the bottom half.
+2. Two tiles side by side: drag one onto the other and they trade places.
+3. Drop a window on its own tile or in a gap: it snaps back.
+4. Repeat 1 with a fast flick, and with Chrome, Ghostty and an Electron app.
+5. Drag a tiled window to a second display, and a floating window over tiles: both behave as in v0.3.7.
+6. While dragging, the highlight follows the cursor, matches where the window lands, and is gone after the drop. Check it on a second display too.
+7. No highlight while resizing by an edge, selecting text across tiles, or paused.
+8. Hold a window and switch Desktops with ⌥N: the highlight disappears and the window is tiled on the new Desktop.

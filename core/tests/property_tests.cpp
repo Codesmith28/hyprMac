@@ -263,7 +263,15 @@ TEST_CASE("random operations keep every invariant (C++ engine)") {
                 const WindowId a = world.random_window(), b = world.random_window();
                 const SpaceId sa = e.model().tree_space_of(a), sb = e.model().tree_space_of(b);
                 Plan p;
-                const hm_status st = e.swap(a, b, p);
+                const bool drop = world.uniform(0, 1) == 1 && a != b;
+                const double x = world.real(0, 1440), y = world.real(0, 900);
+                Rect preview;
+                const std::string before = drop ? e.debug_dump(sa) : "";
+                const hm_status previewed = drop ? e.preview_drop(a, b, x, y, preview) : HM_OK;
+                if (drop) REQUIRE(e.debug_dump(sa) == before);
+                const hm_status st = drop ? e.drop(a, b, x, y, p) : e.swap(a, b, p);
+                if (drop) REQUIRE(previewed == st);
+                if (drop && st == HM_OK) REQUIRE(frame(p, a) == preview);
                 if (!sa || !sb) {
                     REQUIRE(st == HM_ERR_UNKNOWN_WINDOW);
                 } else if (sa != sb) {

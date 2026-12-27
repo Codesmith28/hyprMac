@@ -48,7 +48,7 @@ std::string dump(const hm_engine *e, hm_space_id space) {
 
 TEST_SUITE("c_api") {
 
-TEST_CASE("hm_version") { CHECK(std::string(hm_version()) == "0.3.7"); }
+TEST_CASE("hm_version") { CHECK(std::string(hm_version()) == "0.3.8"); }
 
 TEST_CASE("engine create and destroy") {
     hm_engine *e = hm_engine_create(nullptr);
@@ -143,6 +143,11 @@ TEST_CASE("null pointers are rejected everywhere") {
     CHECK(hm_engine_relayout(g.e, 5, nullptr) == HM_ERR_INVALID_ARGUMENT);
     CHECK(hm_engine_swap(nullptr, 1, 2, &p) == HM_ERR_INVALID_ARGUMENT);
     CHECK(hm_engine_swap(g.e, 1, 2, nullptr) == HM_ERR_INVALID_ARGUMENT);
+    CHECK(hm_engine_drop(nullptr, 1, 2, 0, 0, &p) == HM_ERR_INVALID_ARGUMENT);
+    CHECK(hm_engine_drop(g.e, 1, 2, 0, 0, nullptr) == HM_ERR_INVALID_ARGUMENT);
+    hm_rect r{};
+    CHECK(hm_engine_preview_drop(nullptr, 1, 2, 0, 0, &r) == HM_ERR_INVALID_ARGUMENT);
+    CHECK(hm_engine_preview_drop(g.e, 1, 2, 0, 0, nullptr) == HM_ERR_INVALID_ARGUMENT);
     CHECK(hm_engine_set_config(nullptr, &c) == HM_ERR_INVALID_ARGUMENT);
     CHECK(hm_engine_set_config(g.e, nullptr) == HM_ERR_INVALID_ARGUMENT);
     CHECK(hm_engine_report_min_size(nullptr, 1, 1, 1) == HM_ERR_INVALID_ARGUMENT);

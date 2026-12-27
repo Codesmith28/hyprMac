@@ -12,6 +12,7 @@ final class RecordingDelegate: TilingControllerDelegate, @unchecked Sendable {
     private var list: [TilingNotice] = []
     private var changes = 0
     private var switcher: [Bool] = []
+    private var drops: [CGRect?] = []
 
     func tiling(_ controller: TilingController, didPost notice: TilingNotice) {
         lock.lock(); list.append(notice); lock.unlock()
@@ -22,6 +23,11 @@ final class RecordingDelegate: TilingControllerDelegate, @unchecked Sendable {
     func tiling(_ controller: TilingController, didPressSwitcher trigger: KeySpec, backwards: Bool) {
         lock.lock(); switcher.append(backwards); lock.unlock()
     }
+    func tiling(_ controller: TilingController, didPreviewDrop frame: CGRect?) {
+        lock.lock(); drops.append(frame); lock.unlock()
+    }
+    /// Every change of the drop preview.
+    var dropPreviews: [CGRect?] { lock.lock(); defer { lock.unlock() }; return drops }
     /// The `backwards` of every window switcher press.
     var switcherPresses: [Bool] { lock.lock(); defer { lock.unlock() }; return switcher }
     var notices: [TilingNotice] { lock.lock(); defer { lock.unlock() }; return list }

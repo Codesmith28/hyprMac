@@ -21,6 +21,25 @@ long LayoutTree::live_node_count() { return g_live_nodes.load(std::memory_order_
 
 const char *to_string(Orientation o) { return o == Orientation::Vertical ? "V" : "H"; }
 
+LayoutTree LayoutTree::clone() const {
+    LayoutTree out;
+    std::function<std::unique_ptr<Node>(const Node *, Node *)> copy = [&](const Node *n, Node *parent) {
+        auto c = std::make_unique<Node>();
+        c->parent = parent;
+        c->window = n->window;
+        c->orientation = n->orientation;
+        c->ratio = n->ratio;
+        if (n->is_leaf()) {
+            out.index_.emplace(n->window, c.get());
+        } else {
+            for (int i : {0, 1}) c->child[i] = copy(n->child[i].get(), c.get());
+        }
+        return c;
+    };
+    if (root_) out.root_ = copy(root_.get(), nullptr);
+    return out;
+}
+
 const Node *LayoutTree::find(WindowId w) const {
     auto it = index_.find(w);
     return it == index_.end() ? nullptr : it->second;

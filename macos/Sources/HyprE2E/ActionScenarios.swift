@@ -128,7 +128,7 @@ extension Catalog {
         guard ev.string("reason") == "user" else { throw HarnessError("paused for the wrong reason", details: [ev.raw]) }
         let c = log.cursor
         let start = CGPoint(x: a.midX, y: a.minY + 8)
-        let delta = CGPoint(x: b.midX - a.midX, y: 60) // onto the other tile: a running hyprMac would swap
+        let delta = CGPoint(x: b.midX - a.midX, y: 60) // onto the other tile: a running hyprMac would re-tile
         mouseDrag(from: start, to: CGPoint(x: start.x + delta.x, y: start.y + delta.y))
         pump(1.5)
         try ctx.expect(r, variants: [[a.offsetBy(dx: delta.x, dy: delta.y), b]], "windows stay where dropped")

@@ -166,6 +166,20 @@ public final class Engine {
         return (Plan(to), Plan(from))
     }
 
+    /// The user dropped `window` on `target`'s tile with the cursor at `point`: `window` leaves its place
+    /// and gets the half of that tile the cursor is in, split along its longer side. Throws
+    /// `.unknownWindow` unless both are tiled, `.invalidArgument` for the same window or different Spaces.
+    public func drop(window: UInt64, onto target: UInt64, at point: CGPoint) throws -> Plan {
+        try plan { hm_engine_drop(handle, window, target, Double(point.x), Double(point.y), $0) }
+    }
+
+    /// The frame `drop` would give `window`, nil where `drop` would throw. Changes nothing.
+    public func previewDrop(window: UInt64, onto target: UInt64, at point: CGPoint) -> CGRect? {
+        var r = hm_rect()
+        guard hm_engine_preview_drop(handle, window, target, Double(point.x), Double(point.y), &r) == HM_OK else { return nil }
+        return CGRect(x: r.x, y: r.y, width: r.w, height: r.h)
+    }
+
     /// Swaps the tree positions of two tiled windows on the same Space and returns the
     /// resulting plan. Throws `.unknownWindow` if either is not tiled, `.invalidArgument` if
     /// they are on different Spaces.

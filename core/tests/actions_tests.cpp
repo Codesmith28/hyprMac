@@ -1,4 +1,4 @@
-// Keyboard actions: resize_step, equalize, rotate_split, toggle_zoom, move_to_space.
+// User actions: resize_step, equalize, drop, rotate_split, toggle_zoom, move_to_space.
 #include "engine_support.hpp"
 
 #include "hypr/hypr_core.h"
@@ -228,6 +228,63 @@ TEST_CASE("equalize on an empty space or one window is fine") {
     Plan p;
     CHECK(e.equalize(S, p) == HM_OK);
     CHECK(p.placements.empty());
+}
+
+} // TEST_SUITE
+
+TEST_SUITE("engine: drop") {
+
+TEST_CASE("the bottom-right tile dropped on the left one splits it; the top-right one takes the room") {
+    for (const bool top : {true, false}) {
+        Engine e = legacy_engine();
+        open(e, 3); // 1 | (2 / 3)
+        Plan p;
+        REQUIRE(e.drop(3, 1, 100, top ? 60 : 800, p) == HM_OK);
+        CHECK_RECT(frame(p, top ? 3 : 1), 12, 12, 704, 434);
+        CHECK_RECT(frame(p, top ? 1 : 3), 12, 454, 704, 434);
+        CHECK_RECT(frame(p, 2), 724, 12, 704, 876);
+        CHECK(e.model().check_invariants());
+    }
+}
+
+TEST_CASE("a pair trades places: the target is measured after it took the room") {
+    Engine e = legacy_engine();
+    open(e, 2); // 1 | 2
+    Plan p;
+    REQUIRE(e.drop(1, 2, 730, 60, p) == HM_OK); // left part of 2's old tile, right half of its new one
+    CHECK_RECT(frame(p, 2), 12, 12, 704, 876);
+    CHECK_RECT(frame(p, 1), 724, 12, 704, 876);
+}
+
+TEST_CASE("a wide target splits side by side on the cursor's half") {
+    for (const bool left : {true, false}) {
+        Engine e = legacy_engine();
+        open(e, 3);
+        Plan p;
+        REQUIRE(e.drop(1, 3, left ? 100 : 1300, 700, p) == HM_OK); // 2 / (1 | 3) or 2 / (3 | 1)
+        CHECK_RECT(frame(p, 2), 12, 12, 1416, 434);
+        CHECK_RECT(frame(p, left ? 1 : 3), 12, 454, 704, 434);
+        CHECK_RECT(frame(p, left ? 3 : 1), 724, 454, 704, 434);
+    }
+}
+
+TEST_CASE("bad arguments leave the tree alone; a drop ends zoom") {
+    Engine e = legacy_engine();
+    open(e, 3);
+    open(e, 1, S2, 2, 10);
+    const std::string before = e.debug_dump(S);
+    Plan p;
+    CHECK(e.drop(0, 2, 0, 0, p) == HM_ERR_INVALID_ARGUMENT);
+    CHECK(e.drop(1, 0, 0, 0, p) == HM_ERR_INVALID_ARGUMENT);
+    CHECK(e.drop(1, 1, 0, 0, p) == HM_ERR_INVALID_ARGUMENT);
+    CHECK(e.drop(1, 2, std::nan(""), 0, p) == HM_ERR_INVALID_ARGUMENT);
+    CHECK(e.drop(1, 10, 0, 0, p) == HM_ERR_INVALID_ARGUMENT);
+    CHECK(e.drop(1, 9, 0, 0, p) == HM_ERR_UNKNOWN_WINDOW);
+    CHECK(e.drop(9, 1, 0, 0, p) == HM_ERR_UNKNOWN_WINDOW);
+    CHECK(e.debug_dump(S) == before);
+    REQUIRE(e.toggle_zoom(2, p) == HM_OK);
+    REQUIRE(e.drop(1, 3, 0, 0, p) == HM_OK);
+    CHECK(e.zoomed_window(S) == 0);
 }
 
 } // TEST_SUITE

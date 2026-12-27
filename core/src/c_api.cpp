@@ -88,7 +88,7 @@ long hypr::diag::live_plan_buffers() { return g_live_plan_buffers.load(std::memo
 
 extern "C" {
 
-const char *hm_version(void) { return "0.3.7"; }
+const char *hm_version(void) { return "0.3.8"; }
 
 hm_engine *hm_engine_create(const hm_config *cfg) {
     try {
@@ -170,6 +170,23 @@ void hm_engine_reset_min_sizes(hm_engine *engine) {
 hm_status hm_engine_swap(hm_engine *engine, hm_window_id a, hm_window_id b, hm_plan *out) {
     if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
     return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.swap(a, b, plan); });
+}
+
+hm_status hm_engine_drop(hm_engine *engine, hm_window_id window, hm_window_id target, double x, double y,
+                         hm_plan *out) {
+    if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
+    return plan_call(out, [&](hypr::Plan &plan) { return engine->impl.drop(window, target, x, y, plan); });
+}
+
+hm_status hm_engine_preview_drop(const hm_engine *engine, hm_window_id window, hm_window_id target, double x,
+                                 double y, hm_rect *out) {
+    if (!engine || !out) return HM_ERR_INVALID_ARGUMENT;
+    return guarded([&] {
+        hypr::Rect r;
+        const hm_status st = engine->impl.preview_drop(window, target, x, y, r);
+        if (st == HM_OK) *out = r.to_c();
+        return st;
+    });
 }
 
 hm_status hm_engine_resize(hm_engine *engine, hm_window_id window, hm_rect desired, hm_plan *out) {

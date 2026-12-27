@@ -45,6 +45,12 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     /// Windows that got non-echo moved/resized events during the current drag (Coordinator+Resize.swift).
     var dragTouched: Set<HyprPlatform.WindowRef> = []
     private var lastDragEnd: TimeInterval?
+    /// Where the current or last drag began and ended; `dragStart` is nil once a drop was adopted.
+    var dragStart: CGPoint?
+    var dragEnd = CGPoint.zero
+    private var dropPreview: CGRect? {
+        didSet { if dropPreview != oldValue { dropPreviewChanged(dropPreview) } }
+    }
     var throwInFlight = false
     /// A throw requested while another was in flight; runs when that one finishes.
     var pendingThrow: Int?
@@ -267,16 +273,23 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             deps.ax.forget(pid: pid)
             scheduleReconcile(after: tuning.debounce)
         case .activeSpaceChanged:
+            // A window carried to another Desktop mid-drag is placed there by the reconcile, not dropped here.
+            if dragging { dragStart = nil; dropPreview = nil }
             transitions.noteTransition(at: deps.clock.now())
             checkSystemState()
             scheduleReconcile(after: tuning.debounce)
         case .screenParametersChanged:
             checkSeparateSpaces()
             scheduleReconcile(after: 0.15) // displays settle a little after the notification
-        case .userDragBegan:
+        case let .userDragBegan(point):
             dragging = true
-        case .userDragEnded:
+            dragStart = point
+        case let .userDragMoved(point):
+            dropPreview = dragging ? previewDrop(at: point) : nil
+        case let .userDragEnded(point):
             dragging = false
+            dropPreview = nil
+            dragEnd = point
             lastDragEnd = deps.clock.now()
             let touched = dragTouched
             dragTouched.removeAll()
@@ -310,7 +323,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
         // Paused: nothing moves. A throw or pin moves windows itself and reconciles when done.
         guard !paused, !throwInFlight else { return }
         if let end = lastDragEnd, deps.clock.now() - end <= tuning.dragGrace {
-            // Late notification from the user's drag: adopt a resize, else snap back; no fight.
+            // Late notification from the user's drag: adopt a resize or drop, else snap back; no fight.
             adoptUserResizes([window])
         } else if let id = idByRef[window], lastStates[id] == .tiled, let target = lastTargets[id], let frame {
             guard strays(frame, from: target) else { return } // rewriting it would loop

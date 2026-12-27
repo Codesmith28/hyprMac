@@ -99,6 +99,11 @@ public:
     hm_status report_min_size(WindowId w, double min_w, double min_h);
     void reset_min_sizes();
     hm_status swap(WindowId a, WindowId b, Plan &out);
+    // The user dropped `w` on `target` with the cursor at (x, y): take `w` out of its place, then split
+    // target's reflowed tile along its longer side; `w` gets the half the cursor is in.
+    hm_status drop(WindowId w, WindowId target, double x, double y, Plan &out);
+    // The frame `drop` would give `w`; changes nothing.
+    hm_status preview_drop(WindowId w, WindowId target, double x, double y, Rect &out) const;
     // The user resized `w` to `desired`: move the adjacent split boundaries (see engine_resize.cpp) and
     // return the plan for the window's space. HM_ERR_UNKNOWN_WINDOW unless `w` is a tiled leaf.
     hm_status resize(WindowId w, const Rect &desired, Plan &out);
@@ -135,6 +140,9 @@ private:
     Config effective_config(const Space &space, bool smart) const;
     MinSize subtree_min(const Node *n, double gap) const;
     double clamp_to_child_mins(const Node *split, bool vertical, double avail, double gap, double l1) const;
+    hm_status check_drop(WindowId w, WindowId target, double x, double y) const;
+    // How target's tile splits for a window dropped at (x, y), once that window has left `space`.
+    std::pair<Orientation, bool> drop_split(const Space &space, WindowId target, double x, double y) const;
     Space *tiled_space(WindowId w); // space whose tree holds w, or nullptr
     void make_plan(Space &space, Plan &out);
     void restore(Space &space, WindowId w, const Snapshot &s, const std::unordered_set<WindowId> &pending);

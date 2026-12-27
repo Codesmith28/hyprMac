@@ -39,6 +39,8 @@ public:
     LayoutTree(const LayoutTree &) = delete;
     LayoutTree &operator=(const LayoutTree &) = delete;
 
+    LayoutTree clone() const; // a deep copy, for trying an edit out
+
     bool empty() const { return !root_; }
     std::size_t leaf_count() const { return index_.size(); }
     const Node *root() const { return root_.get(); }

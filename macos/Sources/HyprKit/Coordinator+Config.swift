@@ -72,6 +72,13 @@ extension Coordinator {
         }
     }
 
+    func dropPreviewChanged(_ frame: CGRect?) {
+        deliver { [weak self] in
+            guard let self else { return }
+            self.delegate?.tiling(self, didPreviewDrop: frame)
+        }
+    }
+
     private func deliver(_ block: @escaping () -> Void) {
         let onMain = deps.onMain
         deliveryQueue.async { onMain(block) }
