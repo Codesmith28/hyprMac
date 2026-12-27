@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [0.3.8] - Unreleased
+## [0.3.8] - 2026-12-27
 
 ### 🚀 Added
 - 🎯 **Drop Preview**: While you drag a tile, a highlight shows where it will land.
