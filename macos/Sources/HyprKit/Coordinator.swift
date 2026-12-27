@@ -83,8 +83,10 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     var focusHistory = FocusHistory()
     /// Engine Space ids shown on some display as of the last reconcile.
     var activeSpaces: Set<UInt64> = []
-    /// Native Spaces a reconcile has scanned since launch: Accessibility has named every window there.
-    var scannedSpaces: Set<SpaceID> = []
+    /// Which scan last listed each window, and last asked each app while a Space was showing (Coordinator+Switcher.swift).
+    var scanCount = 0
+    var listedAt: [HyprPlatform.WindowRef: Int] = [:]
+    var scannedAt: [SpaceID: [pid_t: Int]] = [:]
     /// When each tracked window first went missing from its Space's snapshot with no Space of its own
     /// (Coordinator+Fullscreen.swift).
     var limboSince: [UInt64: TimeInterval] = [:]
@@ -270,6 +272,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
             for id in idsByPid.removeValue(forKey: pid) ?? [] { forgetEngineWindow(id) }
             idByRef = idByRef.filter { $0.key.pid != pid }
             focusHistory.forget { $0.pid == pid }
+            listedAt = listedAt.filter { $0.key.pid != pid }
             pins.forget(pid: pid)
             executor.forget(pid: pid)
             deps.ax.forget(pid: pid)
@@ -346,6 +349,7 @@ public final class Coordinator: TilingController, GeometryExecutorDelegate {
     func purge(_ ref: HyprPlatform.WindowRef) {
         executor.forget(ref)
         focusHistory.forget { $0 == ref }
+        listedAt[ref] = nil
         guard let id = idByRef.removeValue(forKey: ref) else { return }
         idsByPid[ref.pid]?.remove(id)
         forgetEngineWindow(id)

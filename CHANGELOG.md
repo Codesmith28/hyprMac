@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 📐 **Switcher Size**: The `⌥Tab` overlay grows and shrinks with the number of open windows.
 
 ### 🐛 Fixed
-- 👻 **Phantom Windows**: `⌥Tab` no longer lists windows that were already closed.
+- 👻 **Phantom Windows**: `⌥Tab` no longer lists windows that were already closed, also of apps that keep running and only hide them (Teams, LocalSend).
 
 ---
 

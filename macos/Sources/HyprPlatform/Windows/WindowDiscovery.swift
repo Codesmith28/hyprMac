@@ -65,6 +65,8 @@ public final class WindowDiscovery {
     public var configuration: Configuration
     /// Sticky `ignore_title` decision per window (made once, from the first non-empty title).
     private var titleIgnored: [WindowRef: Bool] = [:]
+    /// Every window Accessibility listed for each app that answered the last scan, managed or not.
+    public private(set) var listed: [pid_t: [WindowRef]] = [:]
 
     public init(ax: AXBackend, windowServer: WindowServerQuery, spaces: SpaceProvider,
                 displays: DisplayProvider, apps: AppProvider, configuration: Configuration = Configuration()) {
@@ -96,6 +98,7 @@ public final class WindowDiscovery {
     /// One snapshot per display, in the order given (displays that vanished are left out).
     /// Every app is asked only once, however many displays there are.
     public func snapshots(displays ids: [DisplayID]) -> [DiscoverySnapshot] {
+        listed.removeAll()
         let allDisplays = displays.displays()
         let targets = ids.compactMap { id in
             allDisplays.first { $0.id == id }.map {
@@ -136,6 +139,7 @@ public final class WindowDiscovery {
             for i in scans.indices { scans[i].unresponsive.append(app.pid) }
             return
         }
+        listed[app.pid] = refs
         var failed = 0
         for (n, ref) in refs.enumerated() {
             if failed >= configuration.maxFailedWindowsPerApp {

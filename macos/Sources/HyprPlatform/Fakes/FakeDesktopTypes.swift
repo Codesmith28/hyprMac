@@ -46,6 +46,8 @@ public struct FakeWindowQuirks: Equatable, Sendable {
     public var minimizedReportsDialog = true
     /// Only the window server lists it: a closed window's leftover, or an app's helper (`unknownWindow`).
     public var unknownToAX = false
+    /// The app put it away on close: off screen and not listed, but it still answers and keeps its Space.
+    public var orderedOut = false
     public init() {}
 }
 

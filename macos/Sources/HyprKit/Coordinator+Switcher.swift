@@ -141,9 +141,11 @@ extension Coordinator {
             let ref = WindowRef(pid: w.pid, windowID: w.id)
             let current = currentSpace(of: w, known: known, showing: showing)
             let isElsewhere = current.map { !showing.contains($0) } ?? false
-            // Accessibility never had the chance to name it: discovery skips ignored apps and Desktops not shown yet.
-            let isUnseen = isElsewhere && (current.map { !scannedSpaces.contains($0) } ?? false
-                || app.bundleID.map(discovery.configuration.ignoreBundleIDs.contains) ?? false)
+            let lastScan = isElsewhere ? current.flatMap { scannedAt[$0]?[w.pid] } : nil
+            // Its Desktop was showing after it was last listed: closed or put away, though it may still answer.
+            if let lastScan, lastScan > listedAt[ref] ?? 0 { continue }
+            // Accessibility never had the chance to name it: scans skip ignored apps and Desktops not shown yet.
+            let isUnseen = isElsewhere && lastScan == nil
             // Off screen here, or without a Space: stowed, or a background tab, a helper or closed. AX lists the first.
             if !w.isOnscreen, !isElsewhere, !isListed(ref, &answers) { continue }
             guard let (title, stowed) = describe(w, app: app, isUnseen: isUnseen, &answers),
@@ -163,6 +165,17 @@ extension Coordinator {
                 $0.ref.pid == w.ref.pid && $0.space == w.space && $0.bounds.isApproximately(w.bounds, tolerance: 0.5)
             }
         }.map(\.element)
+    }
+
+    /// After each scan. Accessibility lists only the windows on the Desktops showing, and none that were closed,
+    /// even if they still answer (apps that keep running hide theirs) and still have a Space.
+    func noteListedWindows(_ snaps: [DiscoverySnapshot]) {
+        scanCount += 1
+        for ref in discovery.listed.values.joined() { listedAt[ref] = scanCount }
+        // Not if the Desktop changed during the scan: the lists may be the next one's.
+        for snap in snaps where deps.spaces.activeSpace(display: snap.display) == snap.space {
+            for pid in discovery.listed.keys { scannedAt[snap.space, default: [:]][pid] = scanCount }
+        }
     }
 
     /// The Space a window is on, the visible one if it is on several. Nil for minimized and closed windows.

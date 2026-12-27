@@ -60,6 +60,33 @@ import Testing
         #expect(try snapshot(h).recent == [a])
     }
 
+    /// Teams and LocalSend only hide their window when it is closed: it still answers, with its last tile's frame.
+    @Test func windowsPutAwayOnCloseAreNotListed() throws {
+        let h = Harness(); h.start()
+        let a = h.open(1)
+        h.c.focus(.desktop(h.s2)); h.settle()
+        let b = h.open(2)
+        h.c.focus(.desktop(h.s1)); h.settle()
+        #expect(try Set(snapshot(h).recent) == [a, b])
+        h.c.focus(.desktop(h.s2)); h.settle()
+        h.desk.updateQuirks(b) { $0.orderedOut = true }
+        h.reconcile()
+        h.c.focus(.desktop(h.s1)); h.settle()
+        #expect(try snapshot(h).recent == [a])
+    }
+
+    /// Accessibility stops listing a window that moves to a Desktop that isn't showing; it is still there.
+    @Test func aWindowMovedToADesktopShownBeforeIsListed() throws {
+        let h = Harness(); h.start()
+        let a = h.open(1), b = h.open(2)
+        h.c.focus(.desktop(h.s2)); h.settle()
+        h.c.focus(.desktop(h.s1)); h.settle()
+        h.desk.moveWindow(b, toSpace: h.s2)
+        h.desk.updateQuirks(b) { $0.orderedOut = true }
+        h.reconcile()
+        #expect(try Set(snapshot(h).recent) == [a, b])
+    }
+
     /// Ignored apps are never moved, but ⌥Tab must still reach them; and nothing here depends on tiling.
     @Test func worksWhilePausedAndForIgnoredApps() throws {
         let h = Harness(config: "config = { rules = { ignore = { 'com.example.other' } } }\n"); h.start()

@@ -15,6 +15,7 @@ extension Coordinator {
             return
         }
         checkSystemState()
+        if paused { scannedAt.removeAll() } // nothing is scanned while paused, so what it says goes stale
         guard actionsAllowed() else { return updateFocusedMirror() }
         activity += 1
 
@@ -27,7 +28,7 @@ extension Coordinator {
         syncGaps(displays: displays)
         ensurePinBaseline()
         var snaps = discovery.snapshots(displays: displays.map(\.id))
-        scannedSpaces.formUnion(snaps.map(\.space))
+        noteListedWindows(snaps)
         for i in snaps.indices where activeCount[snaps[i].space, default: 0] > 1 {
             snaps[i].space = Self.perDisplaySpaceID(space: snaps[i].space, display: snaps[i].display)
         }
