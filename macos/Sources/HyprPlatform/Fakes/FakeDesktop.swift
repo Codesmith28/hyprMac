@@ -461,7 +461,7 @@ public final class FakeDesktop: @unchecked Sendable {
     }
 
     func onscreen(_ w: Window) -> Bool {
-        guard !w.minimized, appTable[w.ref.pid]?.info.isHidden == false, w.selectedTab,
+        guard !w.minimized, !w.quirks.orderedOut, appTable[w.ref.pid]?.info.isHidden == false, w.selectedTab,
               let d = displayOwning(space: w.space) else { return false }
         return d.active == w.space
     }

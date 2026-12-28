@@ -24,7 +24,7 @@ A Hyprland-style BSP tiler for macOS that uses **native** Spaces:
 | Special chars | Install sets `ApplePressAndHoldEnabled` to false and maps `~a`–`~z`, `~A`–`~Z`, `~0`–`~9` to `"noop:"` in `~/Library/KeyBindings/DefaultKeyBinding.dict` (Cocoa/AppKit only; keeps Option+Left/Right/Delete; skips symlinks/unparseable files). Does not touch keyboard layouts, `mru-spaces`, or `spans-displays`. Uninstall restores or deletes both |
 | Stage Manager | Install records the value and sets it off. Uninstall restores the recorded value. The user turned it off by hand on 2026-10-31, so the recorded original is OFF. The pref write doesn't apply live: toggle it in Control Center or log out |
 | Signing | Ad-hoc by default. Install and upgrade both reset the Accessibility entry (`tccutil reset`), since the cdhash changes each build. Opt-in stable identity: `make sign-identity` (see [limitations](LIMITATIONS.md#accessibility-permission-resets-on-reinstall)) |
-| Insertion | Dwindle: split the focused tile along its longer side; the new window goes second |
+| Insertion | Dwindle: split the tile under the cursor (since v0.3.8; else the focused or newest one) along its longer side; the new window goes second |
 | Login | LaunchAgent `~/Library/LaunchAgents/dev.codesmith28.hyprmac.plist` |
 | Rectangle | Warn once, never touch it |
 | Stack | C++20 core (`core/`), Swift/AppKit shell (`macos/`), vendored Lua 5.4.7, GNU make. Command Line Tools only, no Xcode |

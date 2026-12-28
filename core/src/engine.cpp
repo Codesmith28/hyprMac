@@ -165,7 +165,8 @@ Space *Engine::tiled_space(WindowId w) {
 WindowId Engine::choose_target(const Space &space, const Snapshot &s,
                                const std::unordered_set<WindowId> &pending) const {
     const LayoutTree &t = space.tree;
-    if (s.focused != 0 && !pending.count(s.focused) && t.contains(s.focused)) return s.focused;
+    for (WindowId w : {s.under_cursor, s.focused})
+        if (w != 0 && !pending.count(w) && t.contains(w)) return w;
     if (space.last_inserted != 0 && t.contains(space.last_inserted)) return space.last_inserted;
     for (const WindowInfo &w : s.windows)
         if (t.contains(w.id)) return w.id;
@@ -258,6 +259,7 @@ hm_status Engine::reconcile(const Snapshot &s, Plan &out) {
     snap.space = s.space;
     snap.usable = s.usable;
     snap.focused = s.focused;
+    snap.under_cursor = s.under_cursor;
     snap.windows.reserve(s.windows.size());
     {
         std::unordered_set<WindowId> seen;
@@ -327,6 +329,49 @@ hm_status Engine::swap(WindowId a, WindowId b, Plan &out) {
     Space &space = *model_.find_space(sa);
     space.zoomed = 0;
     make_plan(space, out);
+    return HM_OK;
+}
+
+hm_status Engine::check_drop(WindowId w, WindowId target, double x, double y) const {
+    if (w == 0 || target == 0 || w == target || !is_valid_scalar(x) || !is_valid_scalar(y))
+        return HM_ERR_INVALID_ARGUMENT;
+    const SpaceId sid = model_.tree_space_of(w);
+    const SpaceId target_sid = model_.tree_space_of(target);
+    if (sid == 0 || target_sid == 0) return HM_ERR_UNKNOWN_WINDOW;
+    return sid == target_sid ? HM_OK : HM_ERR_INVALID_ARGUMENT;
+}
+
+std::pair<Orientation, bool> Engine::drop_split(const Space &space, WindowId target, double x, double y) const {
+    const LayoutResult l = layout(space, false);
+    const Rect r = find_frame(l, target).value_or(l.root);
+    // The tile's diagonals cut it into four triangles, one per side (Hyprland's smart_split).
+    const double dx = (x - r.x) / r.w - 0.5, dy = (y - r.y) / r.h - 0.5;
+    if (std::abs(dx) >= std::abs(dy)) return {Orientation::Vertical, dx < 0};
+    return {Orientation::Horizontal, dy < 0};
+}
+
+hm_status Engine::drop(WindowId w, WindowId target, double x, double y, Plan &out) {
+    if (hm_status st = check_drop(w, target, x, y); st != HM_OK) return st;
+    Space &space = *tiled_space(w);
+    space.zoomed = 0;
+    model_.remove(w, false);
+    const auto [o, first] = drop_split(space, target, x, y);
+    model_.split_leaf(space, target, w, o, cfg_.split_ratio, first);
+    make_plan(space, out);
+    return HM_OK;
+}
+
+hm_status Engine::preview_drop(WindowId w, WindowId target, double x, double y, Rect &out) const {
+    if (hm_status st = check_drop(w, target, x, y); st != HM_OK) return st;
+    const Space &space = *model_.find_space(model_.tree_space_of(w));
+    Space trial;
+    trial.display = space.display;
+    trial.usable = space.usable;
+    trial.tree = space.tree.clone();
+    trial.tree.remove(w);
+    const auto [o, first] = drop_split(trial, target, x, y);
+    trial.tree.split_leaf(target, w, o, cfg_.split_ratio, first);
+    out = find_frame(layout(trial), w).value_or(Rect{});
     return HM_OK;
 }
 

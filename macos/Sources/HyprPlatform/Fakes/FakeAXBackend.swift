@@ -41,6 +41,7 @@ public final class FakeAXBackend: AXBackend, @unchecked Sendable {
             }
             if let r = ref {
                 guard let w = desk.windowTable[r] else { failure = .invalidUIElement; return }
+                if w.quirks.unknownToAX { failure = .unknownWindow; return }
                 if w.quirks.notReadyCalls > 0 {
                     desk.windowTable[r]!.quirks.notReadyCalls -= 1
                     failure = .cannotComplete
@@ -80,7 +81,12 @@ public final class FakeAXBackend: AXBackend, @unchecked Sendable {
     }
 
     public func windows(pid: pid_t) throws -> [WindowRef] {
-        try call(.windows(pid), pid: pid) { desk.zOrder.filter { $0.pid == pid && desk.windowTable[$0]?.inTransition != true } }
+        try call(.windows(pid), pid: pid) {
+            desk.zOrder.filter {
+                guard $0.pid == pid, let w = desk.windowTable[$0] else { return false }
+                return !w.inTransition && !w.quirks.unknownToAX && !w.quirks.orderedOut
+            }
+        }
     }
 
     public func facts(of r: WindowRef) throws -> WindowFacts {

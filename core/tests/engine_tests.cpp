@@ -100,6 +100,27 @@ TEST_CASE("target: the focused leaf") {
     CHECK_RECT(frame(p, 2), 724, 12, 704, 876);
 }
 
+TEST_CASE("target: the leaf under the cursor wins, also after a drop; anything else falls back to the focused one") {
+    Engine e = legacy_engine();
+    build(e, S1, 3); // 1 | (2 / 3)
+    Plan p;
+    REQUIRE(e.drop(3, 2, 1080, 60, p) == HM_OK); // 1 | (3 / 2), 3 is now the last inserted
+    Snapshot s = snap(S1, {{4}, {3}, {2}, {1}}, /*focused*/ 4);
+    s.under_cursor = 1;
+    p = reconcile_ok(e, s);
+    CHECK_RECT(frame(p, 1), 12, 12, 704, 434);
+    CHECK_RECT(frame(p, 4), 12, 454, 704, 434);
+    CHECK_RECT(frame(p, 3), 724, 12, 704, 434);
+    CHECK_RECT(frame(p, 2), 724, 454, 704, 434);
+    for (const WindowId elsewhere : {WindowId(5), WindowId(999)}) { // itself new; unknown
+        Engine f = legacy_engine();
+        build(f, S1, 2);
+        s = snap(S1, {{5}, {2}, {1}}, /*focused*/ 1);
+        s.under_cursor = elsewhere;
+        CHECK_RECT(frame(reconcile_ok(f, s), 5), 12, 454, 704, 434);
+    }
+}
+
 TEST_CASE("target: a focused window that is itself new is ignored") {
     Engine e = legacy_engine();
     build(e, S1, 2);

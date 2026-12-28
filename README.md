@@ -69,10 +69,10 @@ It lives in `~/.local/bin`. If that isn't on your `PATH`, the installer tells yo
 | ⌥⇧R | Flip the split (side by side or stacked) |
 | ⌥⇧/ | Show the shortcut cheatsheet (also in the menu, under **Keyboard Shortcuts…**) |
 
-You can also drag a tile's edge to resize it, or drag a window by its titlebar onto another tile to swap them. All shortcuts, the menu and troubleshooting are in [docs/USAGE.md](docs/USAGE.md).
+You can also drag a tile's edge to resize it, or drag a window by its titlebar onto another tile to split that tile and move in. All shortcuts, the menu and troubleshooting are in [docs/USAGE.md](docs/USAGE.md).
 
 ## What it does
-- A new window splits the focused tile along its longer side.
+- A new window splits the tile under the mouse cursor along its longer side.
 - Each display tiles from its own active Space.
 - Dialogs, sheets and small windows float. Fullscreen, minimized or hidden windows return to their tile.
 - Desktops are numbered across all displays. A fresh install creates up to 5; updates never add any.

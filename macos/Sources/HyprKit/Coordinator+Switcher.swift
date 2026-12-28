@@ -141,13 +141,23 @@ extension Coordinator {
             let ref = WindowRef(pid: w.pid, windowID: w.id)
             let current = currentSpace(of: w, known: known, showing: showing)
             let isElsewhere = current.map { !showing.contains($0) } ?? false
+            let lastScan = isElsewhere ? current.flatMap { scannedAt[$0]?[w.pid] } : nil
+            // Its Desktop was showing after it was last listed: closed or put away, though it may still answer.
+            if let lastScan, lastScan > listedAt[ref] ?? 0 { continue }
+            // Accessibility never had the chance to name it: scans skip ignored apps and Desktops not shown yet.
+            let isUnseen = isElsewhere && lastScan == nil
             // Off screen here, or without a Space: stowed, or a background tab, a helper or closed. AX lists the first.
             if !w.isOnscreen, !isElsewhere, !isListed(ref, &answers) { continue }
-            guard let (title, stowed) = describe(w, app: app, isElsewhere: isElsewhere, &answers),
+            guard let (title, stowed) = describe(w, app: app, isUnseen: isUnseen, &answers),
                   stowed != nil || isElsewhere || (w.isOnscreen && current != nil),
                   let space = current ?? homeSpaces(of: ref).first(where: known.contains) ?? spaceShowing(at: w.bounds)
             else { continue }
             found.append(Listed(ref: ref, space: space, bounds: w.bounds, title: title, stowed: stowed, isOnscreen: w.isOnscreen))
+            if isElsewhere { // tells a closed window that is still listed from an open one
+                let facts = "\(app.name ?? "?") \(w.id) on Space \(space), \(w.bounds), \(stowed?.rawValue ?? "open"), "
+                    + "last listed in scan \(listedAt[ref] ?? 0), its Desktop last scanned in \(lastScan ?? 0)"
+                logger.info("switcher lists \(facts, privacy: .public)")
+            }
         }
         let rank = Dictionary(uniqueKeysWithValues: focusHistory.refs.enumerated().map { ($1, $0) })
         func order(_ i: Int) -> (Int, Int, Int, Int) {
@@ -160,6 +170,17 @@ extension Coordinator {
                 $0.ref.pid == w.ref.pid && $0.space == w.space && $0.bounds.isApproximately(w.bounds, tolerance: 0.5)
             }
         }.map(\.element)
+    }
+
+    /// After each scan. Accessibility lists only the windows on the Desktops showing, and none that were closed,
+    /// even if they still answer (apps that keep running hide theirs) and still have a Space.
+    func noteListedWindows(_ snaps: [DiscoverySnapshot]) {
+        scanCount += 1
+        for ref in discovery.listed.values.joined() { listedAt[ref] = scanCount }
+        // Not if the Desktop changed during the scan: the lists may be the next one's.
+        for snap in snaps where deps.spaces.activeSpace(display: snap.display) == snap.space {
+            for pid in discovery.listed.keys { scannedAt[snap.space, default: [:]][pid] = scanCount }
+        }
     }
 
     /// The Space a window is on, the visible one if it is on several. Nil for minimized and closed windows.
@@ -195,8 +216,8 @@ extension Coordinator {
     }
 
     /// The window's title ("" when unknown) and whether it is stowed; nil when it doesn't belong in the switcher
-    /// (dialogs, popovers…). `isElsewhere`: it is on a Desktop that isn't showing.
-    private func describe(_ window: OnscreenWindow, app: AppInfo, isElsewhere: Bool,
+    /// (dialogs, popovers, closed windows…). `isUnseen`: Accessibility can't be expected to know it.
+    private func describe(_ window: OnscreenWindow, app: AppInfo, isUnseen: Bool,
                           _ answers: inout Answers) -> (title: String, stowed: SwitcherSnapshot.Stowed?)? {
         let ref = WindowRef(pid: window.pid, windowID: window.id)
         let whenShowing: SwitcherSnapshot.Stowed? = app.isHidden ? .hidden : nil
@@ -209,12 +230,14 @@ extension Coordinator {
                 answers.silent.insert(ref.pid)
             } catch AXBackendError.invalidUIElement {
                 return nil // closed
+            } catch AXBackendError.unknownWindow where !isUnseen {
+                return nil // closed earlier, or a helper: the window server can keep listing those
             } catch {}
         }
         if let state = idByRef[ref].flatMap({ lastStates[$0] }) { return ("", state == .minimized ? .minimized : whenShowing) }
         // shortcut: AX can't describe a window whose Desktop hasn't been shown since launch, so go by size;
         // an app's invisible helper window of that size would be listed too.
-        return isElsewhere && window.bounds.width >= 100 && window.bounds.height >= 100 ? ("", whenShowing) : nil
+        return isUnseen && window.bounds.width >= 100 && window.bounds.height >= 100 ? ("", whenShowing) : nil
     }
 
     /// Tiled windows first, so floating ones are drawn over them; each group left to right, then top to bottom.
@@ -232,10 +255,8 @@ extension Coordinator {
         }
         let showing = windows.filter { $0.stowed == nil }.sorted { order($0) < order($1) }
         let stowed = windows.filter { $0.stowed != nil }
-        let slot = 1 / CGFloat(max(4, stowed.count)) // a few stay small instead of filling the shelf
-        return showing.map { ($0, frame($0)) } + stowed.enumerated().map { i, w in
-            (w, CGRect(x: CGFloat(i) * slot, y: 1, width: slot, height: 0.2))
-        }
+        return showing.map { ($0, frame($0)) }
+            + zip(stowed, SwitcherSnapshot.shelfFrames(stowed.count, showing: showing.count))
     }
 
     /// Titles come from other apps: without control and text-direction characters they can't garble the panel.

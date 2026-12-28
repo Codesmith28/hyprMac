@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
     private var controller: TilingController?
     private let notifier = Notifier()
     private let osdNotifier = OSDNotifier()
+    private lazy var dropPreview = DropPreviewPanel()
     private lazy var noticePresenter = NoticePresenter(notifier: notifier, osd: osdNotifier,
                                                        osdEnabled: { [weak self] in self?.osdEnabled ?? false })
     private var signalSources: [DispatchSourceSignal] = []
@@ -282,6 +283,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Tiling
 
     func tiling(_ controller: TilingController, didPost notice: TilingNotice) {
         DispatchQueue.main.async { [weak self] in self?.handle(notice, from: controller) }
+    }
+
+    func tiling(_ controller: TilingController, didPreviewDrop frame: CGRect?) {
+        DispatchQueue.main.async { [weak self] in self?.dropPreview.show(frame) }
     }
 
     /// Comes straight from the hotkey handler on main, not from the coordinator queue: no async hop needed.

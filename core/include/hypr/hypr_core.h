@@ -137,6 +137,7 @@ typedef struct hm_space_snapshot {
     hm_window_id focused;    /* 0 if no focused window on this space */
     const hm_window_info *windows;
     size_t window_count;
+    hm_window_id under_cursor; /* window whose tile the cursor is on, 0 if none (v0.3.8, additive) */
 } hm_space_snapshot;
 
 typedef struct hm_placement {
@@ -157,8 +158,9 @@ typedef struct hm_plan {
 void hm_plan_free(hm_plan *plan); /* safe on zeroed / already-freed plan */
 
 /* Diff the snapshot against the stored tree for snapshot->space, mutate the
- * tree (insert new TILED windows dwindle-style at the focused leaf, remove
- * missing ones, ghost/restore MINIMIZED/FULLSCREEN/HIDDEN ones) and write the
+ * tree (insert new TILED windows dwindle-style at the leaf under the cursor,
+ * else the focused one, remove missing ones, ghost/restore
+ * MINIMIZED/FULLSCREEN/HIDDEN ones) and write the
  * full target geometry of every TILED window on that space into *out. */
 hm_status hm_engine_reconcile(hm_engine *engine, const hm_space_snapshot *snapshot, hm_plan *out);
 
@@ -175,9 +177,22 @@ hm_status hm_engine_report_min_size(hm_engine *engine, hm_window_id window, doub
  * reconcile/relayout. */
 void hm_engine_reset_min_sizes(hm_engine *engine);
 
-/* Swap the tiles of two windows on the same space (used by future keybinds and
- * by drag-to-swap). Returns HM_ERR_UNKNOWN_WINDOW if either isn't tiled. */
+/* Swap the tiles of two windows on the same space (used by the move keys).
+ * Returns HM_ERR_UNKNOWN_WINDOW if either isn't tiled. */
 hm_status hm_engine_swap(hm_engine *engine, hm_window_id a, hm_window_id b, hm_plan *out);
+
+/* The user dropped `window` on `target`'s tile with the cursor at (x, y) (v0.3.8, additive). `window`
+ * leaves its place, whose sibling takes the room; then target's tile is split at config.split_ratio
+ * and `window` gets the half (left, right, top or bottom) whose side the cursor is nearest, relative to
+ * the tile's size. HM_ERR_UNKNOWN_WINDOW unless both are
+ * tiled leaves; HM_ERR_INVALID_ARGUMENT for the same window, different spaces or a non-finite point.
+ * Clears zoom. */
+hm_status hm_engine_drop(hm_engine *engine, hm_window_id window, hm_window_id target, double x, double y,
+                         hm_plan *out);
+
+/* The frame hm_engine_drop would give `window` (v0.3.8, additive); same statuses, changes nothing. */
+hm_status hm_engine_preview_drop(const hm_engine *engine, hm_window_id window, hm_window_id target, double x,
+                                 double y, hm_rect *out);
 
 /* The user dragged `window`'s edges so it now occupies `desired`. For every edge that moved, the
  * nearest ancestor split on that axis (window in the SECOND child for left/top, FIRST child for
@@ -215,7 +230,7 @@ hm_status hm_engine_rotate_split(hm_engine *engine, hm_window_id window, hm_plan
 /* Monocle: toggle zoom for `window`. A zoomed window is placed on the space's whole usable area
  * minus the outer gap; the other tiles keep their tree frames underneath. Zoom is per space and
  * clears when the window leaves the tree, when other windows join or the layout is edited
- * (resize, rotate, equalize, swap), and with hm_engine_clear_zoom. */
+ * (resize, rotate, equalize, swap, drop), and with hm_engine_clear_zoom. */
 hm_status hm_engine_toggle_zoom(hm_engine *engine, hm_window_id window, hm_plan *out);
 
 /* The zoomed window of `space`, or 0. */
@@ -247,7 +262,7 @@ size_t hm_engine_tiled_count(const hm_engine *engine, hm_space_id space);
  * Returns the number of bytes that would have been written (snprintf style). */
 size_t hm_engine_debug_dump(const hm_engine *engine, hm_space_id space, char *buf, size_t cap);
 
-/* Library version string, e.g. "0.3.7". */
+/* Library version string, e.g. "0.3.8". */
 const char *hm_version(void);
 
 #ifdef __cplusplus

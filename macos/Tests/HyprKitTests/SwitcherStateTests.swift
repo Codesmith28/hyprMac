@@ -101,6 +101,17 @@ private func after(_ s: SwitcherState, _ commands: SwitcherCommand...) -> Switch
         #expect(after(s, .move(.right), .move(.right)) == .desktop(1))
     }
 
+    @Test func arrowsWalkTheRowsOfTheShelf() {
+        let shelved = zip(CGWindowID(2)..., SwitcherSnapshot.shelfFrames(6, showing: 1)).map {
+            SwitcherSnapshot.Window(ref: ref($0), app: "A", title: "", frame: $1, stowed: .minimized)
+        }
+        let s = state([[win(1)] + shelved], focused: 1) // 2 3 4 5 over 6 7
+        #expect(after(s, .window(3), .move(.right)) == .window(ref(4)))
+        #expect(after(s, .window(3), .move(.down)) == .window(ref(7)))
+        #expect(after(s, .window(3), .move(.down), .move(.up)) == .window(ref(3)))
+        #expect(after(s, .window(3), .move(.up)) == .window(ref(1)))
+    }
+
     @Test(arguments: [7, 8])
     func upAndDownChangeRows(_ count: Int) {
         let s = state((1...count).map { [win(CGWindowID($0))] }, focused: 1)

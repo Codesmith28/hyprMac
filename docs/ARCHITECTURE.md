@@ -22,7 +22,7 @@ The C++ core does the layout math and never touches Accessibility. HyprPlatform 
 
 ## Layout rules
 - Each split satisfies `L1 + L2 + inner = L`.
-- Dwindle insertion: the focused tile splits along its longer axis, and the new window goes second.
+- Dwindle insertion: the tile under the cursor (else the focused or newest one) splits along its longer axis, and the new window goes second.
 - The outer gap is applied once, to the usable rectangle. A single window fills that rectangle minus the outer gap.
 - Each display and each native Space has its own tree.
 - Fullscreen, minimized and hidden windows leave a ghost slot in the tree and return to it later.

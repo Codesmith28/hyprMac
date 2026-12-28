@@ -23,9 +23,9 @@
 //  * A ghost whose window shows up TILED in a DIFFERENT space's snapshot is
 //    dropped and the window is dwindle-inserted there.
 //  * A FLOATING window drops its ghost slot (it is visible and untiled).
-//  * Dwindle target, evaluated before each insertion: the focused window if it
-//    is a leaf of this space and not inserted in this reconcile; otherwise the
-//    most recently inserted window of this space if it is still a leaf;
+//  * Dwindle target, evaluated before each insertion: the window under the
+//    cursor, else the focused one, if it is a leaf of this space and not
+//    inserted in this reconcile; otherwise the most recently inserted window of this space if it is still a leaf;
 //    otherwise the front-most snapshot window that is a leaf; otherwise the
 //    first leaf in tree order. Orientation uses the target's current computed
 //    rectangle (with the snapshot's usable rect).
@@ -72,6 +72,7 @@ struct Snapshot {
     Rect usable;
     WindowId focused = 0;
     std::vector<WindowInfo> windows; // front to back
+    WindowId under_cursor = 0;       // the window whose tile the cursor is on
 };
 
 struct Plan {
@@ -99,6 +100,12 @@ public:
     hm_status report_min_size(WindowId w, double min_w, double min_h);
     void reset_min_sizes();
     hm_status swap(WindowId a, WindowId b, Plan &out);
+    // The user dropped `w` on `target` with the cursor at (x, y): take `w` out of its place, then split
+    // target's reflowed tile; `w` gets the half (left, right, top or bottom) whose side the cursor is nearest,
+    // relative to the tile's size.
+    hm_status drop(WindowId w, WindowId target, double x, double y, Plan &out);
+    // The frame `drop` would give `w`; changes nothing.
+    hm_status preview_drop(WindowId w, WindowId target, double x, double y, Rect &out) const;
     // The user resized `w` to `desired`: move the adjacent split boundaries (see engine_resize.cpp) and
     // return the plan for the window's space. HM_ERR_UNKNOWN_WINDOW unless `w` is a tiled leaf.
     hm_status resize(WindowId w, const Rect &desired, Plan &out);
@@ -135,6 +142,9 @@ private:
     Config effective_config(const Space &space, bool smart) const;
     MinSize subtree_min(const Node *n, double gap) const;
     double clamp_to_child_mins(const Node *split, bool vertical, double avail, double gap, double l1) const;
+    hm_status check_drop(WindowId w, WindowId target, double x, double y) const;
+    // How target's tile splits for a window dropped at (x, y), once that window has left `space`.
+    std::pair<Orientation, bool> drop_split(const Space &space, WindowId target, double x, double y) const;
     Space *tiled_space(WindowId w); // space whose tree holds w, or nullptr
     void make_plan(Space &space, Plan &out);
     void restore(Space &space, WindowId w, const Snapshot &s, const std::unordered_set<WindowId> &pending);

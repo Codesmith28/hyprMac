@@ -85,7 +85,7 @@ struct CheatsheetCatalogTests {
 
     @Test func extrasIncludeMouseGestures() {
         #expect(extra("Resize a tile") == .gesture("drag its edge"))
-        #expect(extra("Swap tiles") == .gesture("drag its titlebar"))
+        #expect(extra("Move a tile") == .gesture("drag its titlebar"))
     }
 
     @Test func helpShortcutIsPrefixSlash() {

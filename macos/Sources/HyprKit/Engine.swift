@@ -105,7 +105,7 @@ public final class Engine {
     }
 
     public func reconcile(display: UInt32, space: UInt64, usable: CGRect, focused: UInt64?,
-                          windows: [WindowEntry]) throws -> Plan {
+                          underCursor: UInt64? = nil, windows: [WindowEntry]) throws -> Plan {
         let infos = windows.map { w in
             hm_window_info(id: w.id, state: w.state.c, frame: hm_rect(Self.sanitized(w.frame)),
                            min_w: Self.sanitizedMin(w.minSize.width), min_h: Self.sanitizedMin(w.minSize.height))
@@ -114,7 +114,7 @@ public final class Engine {
             infos.withUnsafeBufferPointer { buf in
                 var snap = hm_space_snapshot(display: display, space: space, usable: hm_rect(usable),
                                              focused: focused ?? 0, windows: buf.baseAddress,
-                                             window_count: buf.count)
+                                             window_count: buf.count, under_cursor: underCursor ?? 0)
                 return hm_engine_reconcile(handle, &snap, out)
             }
         }
@@ -164,6 +164,20 @@ public final class Engine {
         defer { hm_plan_free(&to); hm_plan_free(&from) }
         try check(hm_engine_move_to_space(handle, window, target, &to, &from))
         return (Plan(to), Plan(from))
+    }
+
+    /// The user dropped `window` on `target`'s tile with the cursor at `point`: `window` leaves its place
+    /// and gets the left, right, top or bottom half of that tile, whichever side the cursor is nearest. Throws
+    /// `.unknownWindow` unless both are tiled, `.invalidArgument` for the same window or different Spaces.
+    public func drop(window: UInt64, onto target: UInt64, at point: CGPoint) throws -> Plan {
+        try plan { hm_engine_drop(handle, window, target, Double(point.x), Double(point.y), $0) }
+    }
+
+    /// The frame `drop` would give `window`, nil where `drop` would throw. Changes nothing.
+    public func previewDrop(window: UInt64, onto target: UInt64, at point: CGPoint) -> CGRect? {
+        var r = hm_rect()
+        guard hm_engine_preview_drop(handle, window, target, Double(point.x), Double(point.y), &r) == HM_OK else { return nil }
+        return CGRect(x: r.x, y: r.y, width: r.w, height: r.h)
     }
 
     /// Swaps the tree positions of two tiled windows on the same Space and returns the

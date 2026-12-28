@@ -15,6 +15,7 @@ extension Coordinator {
             return
         }
         checkSystemState()
+        if paused { scannedAt.removeAll() } // nothing is scanned while paused, so what it says goes stale
         guard actionsAllowed() else { return updateFocusedMirror() }
         activity += 1
 
@@ -27,10 +28,12 @@ extension Coordinator {
         syncGaps(displays: displays)
         ensurePinBaseline()
         var snaps = discovery.snapshots(displays: displays.map(\.id))
+        noteListedWindows(snaps)
         for i in snaps.indices where activeCount[snaps[i].space, default: 0] > 1 {
             snaps[i].space = Self.perDisplaySpaceID(space: snaps[i].space, display: snaps[i].display)
         }
         followTabs(snaps)
+        let cursor = deps.poster.cursorLocation()
         for snap in snaps {
             activeSpaces.insert(snap.space)
             var (entries, seen) = windowEntries(for: snap, display: snap.display)
@@ -39,9 +42,11 @@ extension Coordinator {
             if snap.unresolved.isEmpty && snap.unresponsivePids.isEmpty { unresolvedRetries = 0 } else { retryUnresolved() }
             if let f = snap.focused { trackedFocusedRef = f }
             let focused = snap.focused.flatMap { idByRef[$0] }
+            // New windows split this tile. A zoomed window covers the others.
+            let underCursor = engine.zoomedWindow(space: snap.space) ?? tiledWindow(at: cursor, space: snap.space)
             do {
                 let plan = try engine.reconcile(display: snap.display, space: snap.space, usable: snap.usable,
-                                                focused: focused, windows: entries)
+                                                focused: focused, underCursor: underCursor, windows: entries)
                 apply(plan)
             } catch {
                 logger.error("reconcile failed for space \(snap.space): \(String(describing: error))")

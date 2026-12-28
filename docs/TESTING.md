@@ -181,3 +181,19 @@ Only a real Mac can check these. Run `make test` and `make test-e2e E2E_ARGS="--
 12. Desktops with 0, 1 and 5 windows: the cards get wider, are equally high, and nothing is cut off.
 13. Tile Ghostty beside another app. Open a tab (⌘T), switch tabs, close tabs, drag a tab out: only the last one changes the layout. Then open, switch and close tabs in fullscreen: it returns to the same tile.
 14. ⌥⇧/: the cheatsheet has two columns and fits the screen.
+
+## v0.3.8 manual checklist
+Only a real Mac can check these. Run `make test` first.
+
+1. Three tiles, one left and two right. Drag the bottom-right window by its titlebar to the top of the left tile: it takes the top half there, and the top-right window grows to full height. Repeat on the bottom half, then near the left and right sides: the tiles end up side by side.
+2. Two tiles side by side: drag one onto the other. Near the far side they trade places; near the top or bottom they stack.
+3. Drop a window on its own tile or in a gap: it snaps back.
+4. Repeat 1 with a fast flick, and with Chrome, Ghostty and an Electron app.
+5. Drag a tiled window to a second display: it splits the tile under the cursor there. Drag a floating window over tiles: nothing changes.
+6. While dragging, the highlight follows the cursor, matches where the window lands, and is gone after the drop. Check it on a second display too.
+7. No highlight while resizing by an edge, selecting text across tiles, or paused.
+8. Hold a window and switch Desktops with ⌥N: the highlight disappears and the window is tiled on the new Desktop.
+9. Drag a tile somewhere else, then put the cursor on another tile and press ⌘N: the tile under the cursor splits. With the cursor in the menu bar, the newest tile splits.
+10. ⌥Tab, then open and close a few windows and press it again each time: the overlay gets bigger and smaller, and nothing is cut off with many windows.
+11. Close a Chrome, a Teams and a LocalSend window on Desktop 2, go to Desktop 1 and press ⌥Tab twice: none of them is listed. Windows still open on Desktop 2 are, also one you threw or dragged there.
+12. Minimize one window, then six or more on one Desktop: the card doesn't get wider, the icons wrap into rows, every card gets taller, and ↓ ↑ reach each row.

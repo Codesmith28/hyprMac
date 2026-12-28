@@ -88,7 +88,7 @@ enum CheatsheetCatalog {
         }
         return actions + [
             CheatsheetExtra(title: "Resize a tile", binding: .gesture("drag its edge")),
-            CheatsheetExtra(title: "Swap tiles", binding: .gesture("drag its titlebar")),
+            CheatsheetExtra(title: "Move a tile", binding: .gesture("drag its titlebar")),
         ]
     }
 

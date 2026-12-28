@@ -132,6 +132,7 @@ public:
             snap.focused = 0;
         else
             snap.focused = random_window();
+        if (chance(0.5)) snap.under_cursor = random_window();
         return snap;
     }
 
@@ -263,7 +264,15 @@ TEST_CASE("random operations keep every invariant (C++ engine)") {
                 const WindowId a = world.random_window(), b = world.random_window();
                 const SpaceId sa = e.model().tree_space_of(a), sb = e.model().tree_space_of(b);
                 Plan p;
-                const hm_status st = e.swap(a, b, p);
+                const bool drop = world.uniform(0, 1) == 1 && a != b;
+                const double x = world.real(0, 1440), y = world.real(0, 900);
+                Rect preview;
+                const std::string before = drop ? e.debug_dump(sa) : "";
+                const hm_status previewed = drop ? e.preview_drop(a, b, x, y, preview) : HM_OK;
+                if (drop) REQUIRE(e.debug_dump(sa) == before);
+                const hm_status st = drop ? e.drop(a, b, x, y, p) : e.swap(a, b, p);
+                if (drop) REQUIRE(previewed == st);
+                if (drop && st == HM_OK) REQUIRE(frame(p, a) == preview);
                 if (!sa || !sb) {
                     REQUIRE(st == HM_ERR_UNKNOWN_WINDOW);
                 } else if (sa != sb) {
@@ -446,7 +455,7 @@ TEST_CASE("random operations through the C API leak nothing") {
                 c.min_h = w.min_h;
                 ws.push_back(c);
             }
-            hm_space_snapshot cs{s.display, s.space, s.usable.to_c(), s.focused, ws.data(), ws.size()};
+            hm_space_snapshot cs{s.display, s.space, s.usable.to_c(), s.focused, ws.data(), ws.size(), s.under_cursor};
             hm_plan p{};
             REQUIRE(hm_engine_reconcile(e, &cs, &p) == HM_OK);
             known.insert(s.space);

@@ -47,6 +47,58 @@ import Testing
         #expect([tab, last].contains(s.desktops[1].windows[0].ref))
     }
 
+    @Test func manyStowedWindowsWrapIntoRows() throws {
+        let h = Harness(); h.start()
+        h.open(1)
+        for id in 2...6 { h.desk.setMinimized(h.open(CGWindowID(id)), true) }
+        h.settle()
+        let desktop = try snapshot(h).desktops[0]
+        #expect(desktop.showingCount == 1)
+        #expect(desktop.windows.map(\.shelfRow) == [nil, 0, 0, 0, 0, 1])
+        #expect(desktop.shelfRows == 2)
+        #expect(SwitcherSnapshot.shelfFrames(5, showing: 2).allSatisfy { $0.minY == 1 }) // a wider card fits more
+    }
+
+    /// The window server keeps listing some closed windows, on the Desktop they were on.
+    @Test func closedWindowsAreNotListedOnceTheirDesktopWasShown() throws {
+        let h = Harness(); h.start()
+        let a = h.open(1)
+        var quirks = FakeWindowQuirks()
+        quirks.unknownToAX = true
+        let ghost = h.open(2, frame: rect(200, 200, 120, 600), space: h.s2, focus: false, quirks: quirks)
+        #expect(try snapshot(h).recent == [a, ghost]) // could be a real window: its Desktop was never shown
+        h.c.focus(.desktop(h.s2)); h.settle()
+        h.c.focus(.desktop(h.s1)); h.settle()
+        #expect(try snapshot(h).recent == [a])
+    }
+
+    /// Teams and LocalSend only hide their window when it is closed: it still answers, with its last tile's frame.
+    @Test func windowsPutAwayOnCloseAreNotListed() throws {
+        let h = Harness(); h.start()
+        let a = h.open(1)
+        h.c.focus(.desktop(h.s2)); h.settle()
+        let b = h.open(2)
+        h.c.focus(.desktop(h.s1)); h.settle()
+        #expect(try Set(snapshot(h).recent) == [a, b])
+        h.c.focus(.desktop(h.s2)); h.settle()
+        h.desk.updateQuirks(b) { $0.orderedOut = true }
+        h.reconcile()
+        h.c.focus(.desktop(h.s1)); h.settle()
+        #expect(try snapshot(h).recent == [a])
+    }
+
+    /// Accessibility stops listing a window that moves to a Desktop that isn't showing; it is still there.
+    @Test func aWindowMovedToADesktopShownBeforeIsListed() throws {
+        let h = Harness(); h.start()
+        let a = h.open(1), b = h.open(2)
+        h.c.focus(.desktop(h.s2)); h.settle()
+        h.c.focus(.desktop(h.s1)); h.settle()
+        h.desk.moveWindow(b, toSpace: h.s2)
+        h.desk.updateQuirks(b) { $0.orderedOut = true }
+        h.reconcile()
+        #expect(try Set(snapshot(h).recent) == [a, b])
+    }
+
     /// Ignored apps are never moved, but ⌥Tab must still reach them; and nothing here depends on tiling.
     @Test func worksWhilePausedAndForIgnoredApps() throws {
         let h = Harness(config: "config = { rules = { ignore = { 'com.example.other' } } }\n"); h.start()

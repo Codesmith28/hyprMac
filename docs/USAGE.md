@@ -23,11 +23,11 @@ hyprMac lives in the menu bar (the 2×2 grid icon). It has no Dock icon. After `
 | *unbound* `move_display_next` / `prev` | Move the focused window to the next / previous display (left to right, wrapping), into that display's current Space. |
 | *unbound* `toggle_pause` | Pause or resume tiling, like the menu item. |
 
-These are the built-in defaults. The rows marked *unbound* have no shortcut until you set one under `keys`; `config/init.lua.example` has suggested ⌥⇧ bindings. You can change them under [keys](#keys-and-app-rules). The example config lists the H/J/K/L keys explicitly. Each arrow key stays bound next to its letter key, with the same modifiers. The menu's **Keyboard Shortcuts…** (or ⌥⇧/) opens an animated cheatsheet of your active shortcuts. Its **More** section lists every opt-in action too: bound ones show their keys, and unbound ones are listed with the `keys.` entry that binds them, and the mouse gestures (drag an edge to resize, drag a titlebar to swap) are there as well.
+These are the built-in defaults. The rows marked *unbound* have no shortcut until you set one under `keys`; `config/init.lua.example` has suggested ⌥⇧ bindings. You can change them under [keys](#keys-and-app-rules). The example config lists the H/J/K/L keys explicitly. Each arrow key stays bound next to its letter key, with the same modifiers. The menu's **Keyboard Shortcuts…** (or ⌥⇧/) opens an animated cheatsheet of your active shortcuts. Its **More** section lists every opt-in action too: bound ones show their keys, and unbound ones are listed with the `keys.` entry that binds them, and the mouse gestures (drag an edge to resize, drag a titlebar to move a tile) are there as well.
 
 Desktop numbers run across all displays, as in Mission Control. A fresh install creates Desktops until the main display has 5; hyprMac never adds any after that.
 
-New windows split the focused window along its longer side and take the second half. Close, minimize, hide or fullscreen a window and the rest reflow. When it comes back, it gets its old tile.
+New windows split the tile under the mouse cursor along its longer side and take the second half. If the cursor isn't on a tile (menu bar, Dock, a gap), the focused or newest tile splits. Close, minimize, hide or fullscreen a window and the rest reflow. When it comes back, it gets its old tile.
 
 ### Resizing by hand
 Drag a tiled window's edge and let go. hyprMac keeps the new size.
@@ -35,7 +35,7 @@ Drag a tiled window's edge and let go. hyprMac keeps the new size.
 - The split next to that edge moves with it, and the neighbours reflow. The new ratio sticks for later layouts.
 - Ratios stay between 10 % and 90 %, and within the windows' minimum sizes.
 - An edge on the screen boundary, or a window with no split on that axis, snaps back.
-- Dragging a tiled window by its titlebar and dropping it onto another tile swaps the two tiles in the tree.
+- Drag a tiled window by its titlebar and drop it on another tile to move it there. That tile splits in two, and the window takes the left, right, top or bottom half, whichever side the cursor is nearest. A highlight shows the spot while you drag. The tiles it left fill its old place. To swap two tiles instead, use ⌥⇧⌘ with a direction.
 - Dragging a floating window keeps its new position without snapping back.
 - Moving a tiled window within its own tile snaps it back.
 - A window that resizes itself, without the mouse, still counts as a fight.
@@ -49,8 +49,8 @@ The log line is `{"event":"user_resize",...}`.
 - Letting go of ⌥ switches. Return and Space do too.
 - Esc or a click outside cancels. Focus only changes when you switch.
 - Click a window or a Desktop card to go there.
-- The more windows a Desktop has, the wider its card (up to 6 windows).
-- Minimized and hidden windows are the dimmed icons at the bottom of their card. Picking one brings it back. They come last when you press Tab.
+- The more open windows a Desktop has, the wider its card (up to 6 windows). The overlay grows and shrinks with them, as far as the screen allows.
+- Minimized and hidden windows are the small dimmed icons at the bottom of their card, in as many rows as they need. They make the overlay taller, not wider. Picking one brings it back. They come last when you press Tab.
 - Empty Desktops are shown and can be picked. More than 6 Desktops use two rows. Fullscreen Spaces get a card too, with no letter.
 - It works while tiling is paused. It lists apps in `rules.ignore` too, and only focuses them.
 

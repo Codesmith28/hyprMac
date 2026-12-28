@@ -19,6 +19,8 @@ public enum PlatformEvent: Equatable, Sendable {
     case activeSpaceChanged
     case screenParametersChanged
     case userDragBegan(CGPoint)
+    /// The mouse moved with the button down (throttled).
+    case userDragMoved(CGPoint)
     case userDragEnded(CGPoint)
     /// AX observer registration kept failing after every retry.
     case observerRegistrationFailed(pid_t)
