@@ -18,7 +18,7 @@ The tiler's input is the live desktop and its output is other apps' windows, so 
                   no permissions, seconds
 ```
 
-`make test` runs the bottom four layers. CI (`.github/workflows/ci.yml`) runs `make test` and `make test-asan` on every push and PR; the e2e layer never runs there. None of them needs a permission or touches the real system.
+`make test` runs the bottom four layers. CI (`.github/workflows/ci.yml`) runs `make test` and `make test-asan` on every PR that changes more than docs; the e2e layer never runs there. None of them needs a permission or touches the real system.
 
 ## 1. C++ core (doctest)
 `make core-test` runs `core/tests/*` with [doctest](https://github.com/doctest/doctest), vendored in the repo. It covers the layout tree, BSP geometry, geometry helpers, the engine (reconcile, ghost slots, multiple Spaces), the workspace model, the C API, and config validation and the Lua loader.
