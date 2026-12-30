@@ -53,11 +53,28 @@ Fake windows can have the quirks hyprMac has to survive:
 **Coordinator tests** (`macos/Tests/HyprKitTests/`) run the real coordinator and C++ engine against the same fake desktop. They cover exact layouts and reflow, ghosts returning to their rectangle, per-Space trees and two displays, min-size relayout, floating after 3 fights, echo filtering, a hung app not blocking another, every throw result, Stage Manager, Rectangle, lost permission, config reload, and re-entrancy.
 
 ## 4. Install scripts in a sandbox
-`make scripts-test` runs `scripts/tests/run.sh`. Each scenario gets a fresh fake `HOME` and a fake `hyprMac.app`. Every system command goes through a variable (`DEFAULTS`, `LAUNCHCTL`, `TCCUTIL`, `LSREGISTER`, …), and the tests point each one at a shim in `scripts/tests/shims/`.
+`make scripts-test` runs `scripts/tests/run.sh`. Each scenario gets a fresh fake `HOME` and a fake `hyprMac.app`. Every system command goes through a variable (`DEFAULTS`, `LAUNCHCTL`, `TCCUTIL`, `LSREGISTER`, …), and the tests point each one at a shim in `scripts/tests/shims/`. Scenarios run in parallel, one per core (`JOBS=1 make scripts-test` runs them one at a time).
 
 A guard (`HYPR_SANDBOX=1`) refuses to run if any command points at a real system path, or if `HOME` is the real home.
 
 The scenarios cover a clean install and uninstall with zero snapshot diff, upgrades (preserving older manifests and printing a note if they predate the new steps), a failure injected via `HYPR_FAIL_AT` at **every** install step (including `press_and_hold` and `keybindings`, each must roll back), ⌥1–⌥9 (`118–126`) bindings (adding absent ones, backing up and replacing non-matching ones, leaving matching ones alone, and preserving unrelated shortcut changes on uninstall), `ApplePressAndHoldEnabled` (absent, `true`, int, `false`), `DefaultKeyBinding.dict` (create, XML/OpenStep merge, symlink/unparseable skip, custom bindings preserved), `hyprMac.lock` cleanup, pre-existing `launchd` disabled override and preloaded LaunchAgent restore, pre-existing config and app data, Stage Manager on and off, notification settings, dry runs, uninstalling from inside the bundle, `verify-rollback` catching a deliberate change, and the opt-in signing identity (`make sign-identity`, with shimmed `security`, `codesign` and `openssl`, never the real keychain). `scripts/tests/release.sh` covers the release-notes and Homebrew cask helpers.
+
+### macOS VM on Linux
+`compose.macos.yml` runs macOS 15 in a VM ([dockur/macos](https://github.com/dockur/macos), needs KVM). Apple's license only allows macOS on Apple hardware.
+
+One-time setup:
+1. `docker compose -f compose.macos.yml up -d`, then open http://127.0.0.1:8006.
+2. In Disk Utility, erase the largest "Apple Inc. VirtIO Block Media" disk as APFS. Then choose Reinstall macOS and create a user.
+3. In the VM, turn on System Settings → General → Sharing → Remote Login, and run `xcode-select --install`.
+
+Run the tests from the repo root on Linux (`USER_IN_VM` is the user you created):
+
+```sh
+rsync -a --delete --exclude .git --filter=':- .gitignore' -e 'ssh -p 2222' ./ USER_IN_VM@127.0.0.1:hyprMac/
+ssh -p 2222 USER_IN_VM@127.0.0.1 'cd hyprMac && make test'
+```
+
+The VM is an Intel Mac, so scenarios 41 and 42 fail there: the curl installer refuses Intel. CI on Apple silicon stays the reference.
 
 ## 5. End-to-end on a real Mac
 Two extra executables are built with the app:
