@@ -88,7 +88,7 @@ long hypr::diag::live_plan_buffers() { return g_live_plan_buffers.load(std::memo
 
 extern "C" {
 
-const char *hm_version(void) { return "0.3.8"; }
+const char *hm_version(void) { return "0.3.9"; }
 
 hm_engine *hm_engine_create(const hm_config *cfg) {
     try {
