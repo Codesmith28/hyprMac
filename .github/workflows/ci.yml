@@ -30,7 +30,7 @@ jobs:
           path: third_party/lua-5.4.7
           key: lua-${{ hashFiles('scripts/fetch_lua.sh') }}
       - name: make test-asan
-        run: make test-asan
+        run: make -j"$(nproc)" test-asan
 
   # Does this PR change more than docs, and could it affect the slow macOS sandbox tests below?
   # The jobs test for != 'false', so they still run if this job fails.
@@ -76,7 +76,7 @@ jobs:
           xcode-select -p
           swift --version
       - name: make core-test swift-test
-        run: make core-test swift-test
+        run: make -j"$(sysctl -n hw.ncpu)" core-test && make swift-test
 
   # install/uninstall sandbox tests (fake HOME, shimmed system tools). About 10 of the 12 macOS minutes
   # in the old single job, so they run in parallel with the job above and only when they could change.

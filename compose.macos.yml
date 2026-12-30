@@ -1,0 +1,23 @@
+# macOS VM for running the macOS-only tests from Linux: `docker compose -f compose.macos.yml up -d`.
+# Setup and use: docs/TESTING.md, "macOS VM on Linux".
+services:
+  macos:
+    image: dockurr/macos:3.12
+    container_name: hyprmac-macos
+    environment:
+      VERSION: "15" # same major version as CI (macos-15)
+      CPU_CORES: "8"
+      RAM_SIZE: "6G"
+      DISK_SIZE: "80G"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports: # localhost only: the web screen has no password
+      - 127.0.0.1:8006:8006 # screen, in the browser
+      - 127.0.0.1:2222:22 # ssh
+    volumes:
+      # Outside the repo: the disk image grows to tens of GB.
+      - ${HOME}/.local/share/hyprmac-macos:/storage
+    stop_grace_period: 2m

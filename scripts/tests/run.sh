@@ -4,10 +4,12 @@
 # Every scenario gets a fresh fake HOME under $TMPDIR, shims for every command
 # variable (scripts/tests/shims) and a fake hyprMac.app whose binary, when
 # "launched" by the fake launchctl, creates the usual runtime residue.
-# Nothing here touches the real system. Output is TAP.
+# Nothing here touches the real system. Output is TAP, in completion order;
+# what the scenarios printed (failures, VERBOSE) comes at the end.
 #
 #   scripts/tests/run.sh [name-filter]      VERBOSE=1 shows all output
 #                                           KEEP_TMP=1 keeps the sandboxes
+#                                           JOBS=n scenarios at once (default: all cores)
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -18,9 +20,13 @@ REAL_TMP="${TMPDIR:-/tmp}"
 REAL_TMP="${REAL_TMP%/}"
 ROOT_TMP="$(/usr/bin/mktemp -d "$REAL_TMP/hyprmac-tests.XXXXXX")"
 [ "${KEEP_TMP:-0}" = 1 ] || trap 'rm -rf "$ROOT_TMP"' EXIT
+# Background scenarios ignore Ctrl-C, so stop the whole process group.
+trap 'trap "" TERM; kill 0; wait; exit 130' INT
+JOBS="${JOBS:-$(/usr/bin/getconf _NPROCESSORS_ONLN)}"
 
 BID="dev.codesmith28.hyprmac"
 N=0
+NAMES=()
 FAILED=0
 FAILED_NAMES=""
 
@@ -432,6 +438,10 @@ t_failure_at_each_step() {
         check "[$s] no state dir left" test ! -e "$HOME/Library/Application Support/hyprMac"
         same_fp "failure at $s" "$fp"
     done
+}
+
+t_failure_of_each_command() {
+    local s fp
     for s in "launchctl bootstrap" "lsregister -f" "defaults import com.apple.symbolichotkeys" \
              "defaults write -g ApplePressAndHoldEnabled -bool false" \
              "defaults write com.apple.WindowManager GloballyEnabled -bool false" "tccutil reset" "plutil -lint"; do
@@ -1566,27 +1576,27 @@ MAN
 }
 
 # ------------------------------------------------------------------ runner --
+run_one() { # number name function
+    local st="not ok"
+    if (
+        setup_sandbox "$(printf '%s' "$2" | tr -c 'a-zA-Z0-9\n' '-')"
+        CUR_OK=1
+        "$3"
+        [ "$CUR_OK" = 1 ]
+    ) >"$ROOT_TMP/$1.log" 2>&1; then
+        st=ok
+        : >"$ROOT_TMP/$1.ok"
+    fi
+    echo "$st $1/$TOTAL - $2"
+}
+
 tap() { # name function
     case "$1" in *"$FILTER"*) ;; *) return 0 ;; esac
     N=$((N + 1))
-    local out rc
-    out="$(
-        setup_sandbox "$(printf '%s' "$1" | tr -c 'a-zA-Z0-9\n' '-')"
-        CUR_OK=1
-        "$2"
-        [ "$CUR_OK" = 1 ] && exit 0 || exit 1
-    )"
-    rc=$?
-    if [ "$rc" = 0 ]; then
-        echo "ok $N/$TOTAL - $1"
-        [ -z "$out" ] || printf '%s\n' "$out"
-    else
-        echo "not ok $N/$TOTAL - $1"
-        printf '%s\n' "$out"
-        FAILED=$((FAILED + 1))
-        FAILED_NAMES="$FAILED_NAMES
-#   - $1"
-    fi
+    NAMES[N]="$1"
+    # Polling, because macOS's bash 3.2 has no `wait -n`.
+    while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.1; done
+    run_one "$N" "$1" "$2" &
 }
 
 TOTAL="$(sed -n 's/^tap "\([^"]*\)".*/\1/p' "$HERE/run.sh" | grep -cF -- "$FILTER")"
@@ -1598,6 +1608,7 @@ tap "3 uninstall without install is a no-op" t_uninstall_without_install
 tap "4 preexisting hotkeys 118..126: replaced backed up & restored, matching untouched, absent added & removed" t_hotkey_preexisting
 tap "5 Stage Manager absent/true/false/int/float/no-domain restored exactly" t_stage_manager_values
 tap "6 failure injected at each install step rolls back to zero diff" t_failure_at_each_step
+tap "6b failure injected in each system command rolls back to zero diff" t_failure_of_each_command
 tap "7 pre-existing ~/.config/hyprmac is preserved" t_config_preexisting
 tap "8 KEEP_CONFIG=1 keeps the config" t_keep_config
 tap "9 changed ncprefs entry removed, other apps untouched" t_ncprefs_changed_entry
@@ -1651,6 +1662,20 @@ tap "56 create-desktops marker: fresh install only, removed by uninstall and rol
 tap "57 hyprmac --update: same version is a no-op, failed download exits non-zero" t_hyprmac_update
 tap "58 hyprmac --doctor, --version, --check-config" t_hyprmac_doctor_version_check_config
 tap "59 curl installer refuses Intel, accepts a Rosetta shell" t_curl_installer_arch
+wait
+i=1
+while [ "$i" -le "$N" ]; do
+    if [ ! -e "$ROOT_TMP/$i.ok" ]; then
+        FAILED=$((FAILED + 1))
+        FAILED_NAMES="$FAILED_NAMES
+#   - ${NAMES[i]}"
+    fi
+    if [ -s "$ROOT_TMP/$i.log" ]; then
+        echo "# --- ${NAMES[i]}"
+        cat "$ROOT_TMP/$i.log"
+    fi
+    i=$((i + 1))
+done
 if [ "$FAILED" -gt 0 ]; then
     echo "# FAILED $FAILED of $N:$FAILED_NAMES"
     exit 1
