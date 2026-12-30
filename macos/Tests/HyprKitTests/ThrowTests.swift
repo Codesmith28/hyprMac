@@ -122,6 +122,43 @@ import Testing
         #expect(h.recorder.notices == [.windowThrown(app: "com.example.editor", fromSpace: 1, toSpace: 2), .windowThrown(app: "com.example.editor", fromSpace: 2, toSpace: 3)])
     }
 
+    /// Like macOS: showing `window`'s Desktop focuses it.
+    private func focusOnArrival(_ h: Harness, _ window: Ref) {
+        let forward = h.desk.eventHandler
+        h.desk.eventHandler = { [weak desk = h.desk] e in
+            forward?(e)
+            guard case .activeSpaceChanged = e, let desk,
+                  desk.space(of: window) == desk.activeSpaceRaw(display: 1) else { return }
+            desk.focus(window)
+        }
+    }
+
+    @Test func thrownWindowKeepsFocusOverTheOneAlreadyThere() {
+        let (h, a, _, c) = setup()
+        focusOnArrival(h, c)
+        throwFocused(h, 2)
+        #expect(h.desk.events.contains(.window(.focused, pid: 100, window: c))) // macOS did take it
+        #expect((try? h.desk.ax.focusedWindow(pid: 100)) == a)
+        h.desk.clock.advance(by: 2)
+        throwFocused(h, 3)
+        #expect(h.desk.space(of: a) == h.s3 && h.desk.space(of: c) == h.s2)
+    }
+
+    /// The second press moves the window in flight, even while macOS still reports the other one as focused.
+    @Test func throwQueuedDuringAThrowMovesTheSameWindow() {
+        let (h, a, _, c) = setup()
+        h.c.throwFocusedWindow(toSpace: 2)
+        h.c.throwFocusedWindow(toSpace: 3)
+        h.c.queue.sync {} // the first throw has picked its window
+        h.desk.ax.focusedWindowOverride = { _ in c }
+        for _ in 0..<100 where h.desk.space(of: a) != h.s3 {
+            h.desk.clock.advance(by: 1)
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        h.settle()
+        #expect(h.desk.space(of: a) == h.s3 && h.desk.space(of: c) == h.s2)
+    }
+
     @Test func throwDuringTransitionIsRetriedAfterSettling() {
         let (h, a, _, _) = setup()
         h.send(.activeSpaceChanged) // a transition just started

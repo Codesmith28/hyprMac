@@ -54,12 +54,13 @@ extension Coordinator {
         return found
     }
 
-    func throwFocusedWindow(toSpace n: Int, attempt: Int = 0) {
+    /// Throws the focused window, or `thrown` when the press was meant for a window already in flight.
+    func throwFocusedWindow(toSpace n: Int, attempt: Int = 0, thrown: WindowRef? = nil) {
         queue.async { [self] in
             // A press while another throw runs is queued (last one wins), never lost: real E2E
             // (throw-rapid) showed a second ⌥⇧N 200 ms after the first vanished without any event.
             guard !throwInFlight else { pendingThrow = n; return }
-            guard let (pid, window) = resolveFocusedWindow() else {
+            guard let (pid, window) = thrown.map({ ($0.pid, $0) }) ?? resolveFocusedWindow() else {
                 EventLog.shared.emit("throw", ["n": n, "result": "noFocusedWindow"])
                 return
             }
@@ -116,14 +117,15 @@ extension Coordinator {
             notify(.throwFailed(requested: n, reason: "The app didn't let hyprMac move its window (Accessibility error: \(e)). Try again."))
         }
         scheduleReconcile(after: tuning.debounce)
-        drainPendingThrow()
+        drainPendingThrow(of: window)
     }
 
-    /// Runs the ⌥⇧N that arrived while a throw, pin or Desktop move was in flight. On `queue`.
-    func drainPendingThrow() {
+    /// Runs the ⌥⇧N that arrived while a throw, pin or Desktop move was in flight. After a throw it
+    /// moves the same `window`: macOS may not report it as focused yet. On `queue`.
+    func drainPendingThrow(of window: WindowRef? = nil) {
         guard let next = pendingThrow else { return }
         pendingThrow = nil
-        schedule(after: transitionWait()) { [weak self] in self?.throwFocusedWindow(toSpace: next) }
+        schedule(after: transitionWait()) { [weak self] in self?.throwFocusedWindow(toSpace: next, thrown: window) }
     }
 
     /// Move Desktop hotkey: the Desktop shown on the focused window's display takes position `n`.
@@ -165,14 +167,16 @@ extension Coordinator {
     }
 
     /// After a successful move: tile the window into the target Space now, then close the hole it
-    /// left in the source Space (no longer visible, so no reconcile would reach it). Shared by
-    /// throws and `rules.desktop` pins.
+    /// left in the source Space (no longer visible, so no reconcile would reach it), then focus it:
+    /// macOS focuses the window that was in front on the target Desktop. Shared by throws and
+    /// `rules.desktop` pins.
     func settleAfterMove(_ window: WindowRef, from sourceSpace: UInt64?) {
         reconcileNow()
         if !paused, let src = sourceSpace, let id = idByRef[window], engine.space(of: id) != src,
            let plan = try? engine.relayout(space: src) {
             apply(plan)
         }
+        focusPicked(window, thrown: true)
     }
 
     private func transitionWait() -> TimeInterval {
