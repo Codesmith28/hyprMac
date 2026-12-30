@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### 🐛 Fixed
+- 🎯 **Focus after a Throw**: A window moved with `⌥⇧1–9` keeps focus when the target Desktop already has windows. A second press right after moves the same window, not the one that was there.
+
+---
+
 ## [0.3.8] - 2026-12-27
 
 ### 🚀 Added

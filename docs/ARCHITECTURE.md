@@ -35,6 +35,7 @@ A Carbon hotkey opens it. The Coordinator takes one frozen snapshot on its queue
 1. The Dock takes hold of the window (`CoreDockSendDragWindowMessage`).
 2. Post the native ⌥N and wait for the Space to change.
 3. Release the window (always), then confirm its Space.
+4. Retile, then raise and activate the window: macOS focuses whatever was in front on that Desktop.
 
 The fallback drags the titlebar: mouse-down on an empty spot, ⌥N, mouse-up, cursor back. A throw to a Desktop on another display moves the window by Accessibility. Focus follows the window. Details and failure cases are in [limitations](LIMITATIONS.md#moving-windows-between-spaces).
 
