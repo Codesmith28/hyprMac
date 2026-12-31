@@ -49,14 +49,15 @@ extension Coordinator {
         }
     }
 
-    private func focusPicked(_ window: WindowRef, retries: Int = 5) {
+    /// Raises and activates `window`: the switcher's pick, or one just `thrown` (the cursor then stays put).
+    func focusPicked(_ window: WindowRef, thrown: Bool = false, retries: Int = 5) {
         if deps.apps.application(pid: window.pid)?.isHidden == true {
             NSRunningApplication(processIdentifier: window.pid)?.unhide()
         }
         if (try? deps.ax.bool(.minimized, of: window)) == true { try? deps.ax.setBool(.minimized, false, of: window) }
         let raised = (try? deps.ax.raise(window)) != nil
         if !raised, retries > 0 { // AX lists the windows of a Desktop a moment after it comes up
-            return schedule(after: 0.1) { [weak self] in self?.focusPicked(window, retries: retries - 1) }
+            return schedule(after: 0.1) { [weak self] in self?.focusPicked(window, thrown: thrown, retries: retries - 1) }
         }
         activity += 1
         activate(pid: window.pid)
@@ -64,9 +65,9 @@ extension Coordinator {
             focusHistory.settle(on: window, until: deps.clock.now() + 0.5)
             trackedFocusedRef = window
             updateFocusedMirror()
-            if let frame = try? deps.ax.frame(of: window) { warpCursor(to: frame) }
+            if !thrown, let frame = try? deps.ax.frame(of: window) { warpCursor(to: frame) }
         }
-        EventLog.shared.emit("focus_switcher", ["window": Int(window.windowID), "raised": raised])
+        EventLog.shared.emit(thrown ? "focus_throw" : "focus_switcher", ["window": Int(window.windowID), "raised": raised])
     }
 
     // MARK: - snapshot (on `queue`)
